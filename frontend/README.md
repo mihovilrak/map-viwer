@@ -81,7 +81,7 @@ The application will be available at `http://localhost:5173`.
 | `npm run typecheck` | Type check with TypeScript compiler |
 | `npm run format` | Format code with Prettier |
 | `npm run format:check` | Check code formatting |
-| `npm run docs:ts` | Generate TSDoc documentation |
+| `npm run docs` | Generate TypeDoc documentation from TSDoc comments |
 | `npm run e2e` | Run end-to-end tests (Playwright) |
 
 ### Code Quality
@@ -90,7 +90,7 @@ The project uses:
 - **ESLint**: Linting with Google TypeScript style guide
 - **Prettier**: Code formatting
 - **TypeScript**: Strict type checking
-- **TSDoc**: Documentation generation
+- **TypeDoc**: Documentation generation from TSDoc comments
 
 Run code quality checks:
 ```bash
@@ -149,12 +149,36 @@ npm run e2e
 
 ### Documentation
 
-Generate TypeScript documentation:
+Generate TypeScript documentation from TSDoc comments:
 ```bash
-npm run docs:ts
+npm run docs
 ```
 
-Documentation will be generated in the `docs/` directory.
+Documentation will be generated in the `docs/` directory as an HTML site. Open `docs/index.html` in a browser to view.
+
+The documentation is generated using [TypeDoc](https://typedoc.org/), which reads TSDoc comments from the source code. Key documentation includes:
+
+- **App Component**: Main application component with layer management and map integration
+- **LayerMetadata Type**: Type definitions for geospatial layer metadata
+- **API Integration**: Details about backend API communication
+
+#### Writing Documentation
+
+Use TSDoc comments for all public APIs:
+
+```typescript
+/**
+ * Brief description of the function/component.
+ *
+ * More detailed explanation if needed.
+ *
+ * @param paramName - Description of parameter
+ * @returns Description of return value
+ * @public
+ */
+```
+
+See [TSDoc documentation](https://tsdoc.org/) for more details on comment syntax.
 
 ## Architecture
 
@@ -198,7 +222,7 @@ API base URL is configurable via `VITE_API_BASE_URL` environment variable.
 - `@playwright/test`: End-to-end testing
 - `eslint` / `@typescript-eslint/*`: Linting
 - `prettier`: Code formatting
-- `@microsoft/tsdoc`: Documentation generation
+- `typedoc`: Documentation generation tool
 
 See `package.json` for complete list.
 

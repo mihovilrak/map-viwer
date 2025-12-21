@@ -4,8 +4,10 @@ import maplibregl, { Map, type StyleSpecification } from "maplibre-gl";
 
 /**
  * Metadata for a geospatial layer.
+ *
+ * @public
  */
-type LayerMetadata = {
+export type LayerMetadata = {
   /** Unique identifier for the layer. */
   id: string;
   /** Human-readable layer name. */
@@ -18,7 +20,12 @@ type LayerMetadata = {
 
 /**
  * Base URL for the backend API.
- * Reads from VITE_API_BASE_URL environment variable or defaults to current origin.
+ *
+ * Reads from `VITE_API_BASE_URL` environment variable or defaults to:
+ * 1. Current window origin (if available)
+ * 2. `http://localhost:8000` (fallback)
+ *
+ * @internal
  */
 const apiBase =
   (import.meta.env["VITE_API_BASE_URL"] as string | undefined) ??
@@ -28,10 +35,24 @@ const apiBase =
 /**
  * Main application component for the map viewer.
  *
- * Displays a list of available layers and renders them on a MapLibre map.
+ * Displays a list of available layers and renders them on a MapLibre GL map.
  * Supports both vector (PostGIS) and raster (COG) layers.
  *
- * @returns React component with sidebar and map view.
+ * ## Features
+ * - Fetches layer metadata from backend API (`/api/layers`)
+ * - Displays layers in a sidebar with provider information
+ * - Renders interactive MapLibre GL map with OpenStreetMap base layer
+ * - Supports vector tile layers (PostGIS via Tegola)
+ * - Supports raster tile layers (COG via rio-tiler)
+ * - Click "View" button to zoom to layer extent and add to map
+ *
+ * ## Map Integration
+ * - Vector layers: Added as vector tile sources with fill and line layers
+ * - Raster layers: Added as raster tile sources
+ * - Automatic zoom to layer bounding box when selected
+ *
+ * @returns React component with sidebar and map view
+ * @public
  */
 function App() {
   const mapRef = useRef<Map | null>(null);
@@ -77,11 +98,19 @@ function App() {
   /**
    * Focuses the map on a layer and adds it to the map if not already present.
    *
-   * For vector layers: adds vector tile source and fill/line layers.
-   * For raster layers: adds raster tile source and raster layer.
-   * Zooms the map to the layer's bounding box if available.
+   * For vector layers (PostGIS):
+   * - Adds vector tile source from `/tiles/vector/{layer.name}/{z}/{x}/{y}.pbf`
+   * - Creates fill layer with blue semi-transparent fill
+   * - Creates line layer with darker blue outline
    *
-   * @param layer - Layer metadata to focus on.
+   * For raster layers (COG):
+   * - Adds raster tile source from `/tiles/raster/{layer.id}/{z}/{x}/{y}.png`
+   * - Creates raster layer with 80% opacity
+   *
+   * If the layer has a bounding box, zooms the map to fit the extent.
+   *
+   * @param layer - Layer metadata to focus on
+   * @internal
    */
   const focusLayer = (layer: LayerMetadata) => {
     setSelected(layer.id);
@@ -172,4 +201,9 @@ function App() {
   );
 }
 
+/**
+ * Default export of the main App component.
+ *
+ * @public
+ */
 export default App;
