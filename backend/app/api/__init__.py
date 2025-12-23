@@ -14,4 +14,3 @@ Submodules:
 Routers are grouped by major feature domain to promote clarity and
 independent testing.
 """
-
