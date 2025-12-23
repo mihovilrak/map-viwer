@@ -79,19 +79,15 @@ def add_layer_to_tegola_config(
 
     content = config_path.read_text(encoding="utf-8")
 
-    # Check if layer already exists
     layer_pattern = rf'\[\[maps\.layers\]\]\s+name\s*=\s*["\']?{re.escape(layer_name)}["\']?'
     if re.search(layer_pattern, content, re.IGNORECASE):
         return
 
-    # Find the first [[maps]] section and its layers
-    # We'll add the new layer after the last existing [[maps.layers]] entry
     maps_pattern = r"\[\[maps\]\]"
     maps_match = re.search(maps_pattern, content)
     if not maps_match:
         raise ValueError("No [[maps]] section found in Tegola config")
 
-    # Find the last [[maps.layers]] entry to insert after it
     layers_pattern = r"\[\[maps\.layers\]\]"
     layers_matches = list(re.finditer(layers_pattern, content))
 
@@ -105,8 +101,6 @@ def add_layer_to_tegola_config(
     else:
         insert_pos = maps_match.end()
 
-    # Build the new layer entry
-    # Normalize geometry type for Tegola (capitalize first letter)
     normalized_geom_type = geom_type.capitalize() if geom_type else "Geometry"
 
     sql_content = (
