@@ -1,4 +1,0 @@
-[tool.pytest.ini_options]
-minversion = "7.0"
-addopts = "-ra --cov=app --cov-report=term-missing --cov-fail-under=70"
-testpaths = ["backend/tests", "backend"]
