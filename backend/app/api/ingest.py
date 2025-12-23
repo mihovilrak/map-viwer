@@ -54,7 +54,7 @@ import fastapi
 
 from app.core import config
 from app.db import database
-from app.services import ingest_raster, ingest_vector
+from app.services import ingest_raster, ingest_vector, tegola_config
 
 if TYPE_CHECKING:
     import pathlib
@@ -156,6 +156,7 @@ def _convert_to_string(result: dict[str, Any]) -> dict[str, Any]:
     if result.get("bbox") is not None:
         result["bbox"] = list(result["bbox"])
     return result
+
 
 @router.post("/upload")
 async def upload_layer(
@@ -291,11 +292,25 @@ async def ingest_layer(
                 status_code=400,
                 detail="layer_name required for vector",
             )
+        validated_name = _validate_layer_name(layer_name)
         metadata = ingest_vector.ingest_vector_to_postgis(
             source_path,
-            _validate_layer_name(layer_name),
+            validated_name,
             settings,
         )
+        # Update Tegola config if path is configured
+        if settings.tegola_config_path:
+            try:
+                tegola_config.add_layer_to_tegola_config(
+                    layer_name=validated_name,
+                    table_name=metadata.table_name or validated_name,
+                    geom_type=metadata.geom_type or "Geometry",
+                    config_path=settings.tegola_config_path,
+                )
+            except (FileNotFoundError, ValueError):
+                # Log error but don't fail ingestion
+                # In production, consider proper logging
+                pass
     else:
         metadata = ingest_raster.ingest_raster(source_path, settings)
 
