@@ -1,0 +1,87 @@
+import { Meta } from "@storybook/blocks";
+import * as AppStories from "./App.stories";
+
+<Meta of={AppStories} />
+
+# LayerMetadata Type
+
+The `LayerMetadata` type defines the structure of geospatial layer metadata returned by the backend API.
+
+## Type Definition
+
+```typescript
+export type LayerMetadata = {
+  /** Unique identifier for the layer. */
+  id: string;
+  /** Human-readable layer name. */
+  name: string;
+  /** Data provider type (postgis, geopackage, cog, or mbtiles). */
+  provider: "postgis" | "geopackage" | "cog" | "mbtiles";
+  /** Bounding box in Web Mercator (EPSG:3857) as [minx, miny, maxx, maxy]. */
+  bbox?: [number, number, number, number];
+};
+```
+
+## Properties
+
+### `id: string`
+
+Unique identifier for the layer. Used internally for layer management and as part of raster tile URLs.
+
+### `name: string`
+
+Human-readable layer name. Displayed in the sidebar and used as part of vector tile URLs and source-layer names.
+
+### `provider: "postgis" | "geopackage" | "cog" | "mbtiles"`
+
+Data provider type that determines how the layer is rendered:
+
+- **`postgis`**: Vector layer served via Tegola as vector tiles
+- **`geopackage`**: Vector layer from GeoPackage file (not yet implemented)
+- **`cog`**: Raster layer from Cloud Optimized GeoTIFF, served via rio-tiler
+- **`mbtiles`**: Raster layer from MBTiles file (not yet implemented)
+
+### `bbox?: [number, number, number, number]`
+
+Optional bounding box in Web Mercator (EPSG:3857) coordinates as `[minx, miny, maxx, maxy]`.
+When present, the map will automatically zoom to this extent when the layer is selected.
+
+## Usage Example
+
+```typescript
+import type { LayerMetadata } from "./App";
+
+const layer: LayerMetadata = {
+  id: "1",
+  name: "roads",
+  provider: "postgis",
+  bbox: [-180, -85, 180, 85],
+};
+```
+
+## API Integration
+
+Layer metadata is fetched from the backend API endpoint:
+
+```
+GET /api/layers
+```
+
+The response is an array of `LayerMetadata` objects:
+
+```json
+[
+  {
+    "id": "1",
+    "name": "roads",
+    "provider": "postgis",
+    "bbox": [-180, -85, 180, 85]
+  },
+  {
+    "id": "2",
+    "name": "satellite",
+    "provider": "cog",
+    "bbox": [-100, 30, -80, 50]
+  }
+]
+```
