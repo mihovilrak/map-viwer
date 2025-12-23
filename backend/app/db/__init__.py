@@ -13,4 +13,3 @@ Example:
         >>> from app.db import LayerRepositoryProtocol, get_layer_repository
         >>> repo = get_layer_repository(settings)
 """
-
