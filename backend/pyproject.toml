@@ -1,0 +1,114 @@
+[project]
+name = "map-viewer-backend"
+version = "0.1.0"
+description = "FastAPI backend for map viewer with vector and raster ingestion"
+requires-python = ">=3.12"
+dependencies = [
+    "anyio==4.12.0",
+    "aiofiles==25.1.0",
+    "fastapi==0.126.0",
+    "httpx==0.28.1",
+    "myst-parser==4.0.1",
+    "psycopg2==2.9.11",
+    "pydantic==2.12.5",
+    "pydantic-settings==2.12.0",
+    "python-dotenv==1.2.1",
+    "python-multipart==0.0.21",
+    "rio-tiler==8.0.4",
+    "uvicorn[standard]==0.38.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.0.2",
+    "pytest-asyncio==1.3.0",
+    "pytest-cov==7.0.0",
+    "ruff==0.14.10",
+    "sphinx==8.2.3",
+    "sphinx-autodoc-typehints==3.5.0",
+    "sphinx-rtd-theme==3.0.2",
+    "ty==0.0.5",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+[tool.pytest.ini_options]
+minversion = "7.0"
+addopts = "-ra --cov=app --cov-report=term-missing --cov-fail-under=70"
+testpaths = ["tests"]
+pythonpath = ["."]
+env = [
+    "PROJ_LIB=",
+    "PYTHONNOUSERSITE=1",
+]
+
+[tool.ruff]
+exclude = [
+    ".eggs",
+    ".git",
+    ".git-rewrite",
+    ".ipynb_checkpoints",
+    ".mypy_cache",
+    ".pytest_cache",
+    ".pytype",
+    ".ruff_cache",
+    ".venv",
+    ".vscode",
+    "__pypackages__",
+    "_build",
+    "buck-out",
+    "build",
+    "dist",
+    "node_modules",
+    "site-packages",
+    "venv",
+]
+line-length = 80
+indent-width = 4
+target-version = "py312"
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+line-ending = "auto"
+
+[tool.ruff.lint]
+fixable = ["ALL"]
+unfixable = []
+select = [
+    "E",
+    "W",
+    "F",
+    "I",
+    "B",
+    "D",
+    "N",
+    "UP",
+    "C4",
+    "FA",
+    "PTH",
+]
+ignore = [
+    "E501",
+    "D1",
+]
+dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.isort]
+known-first-party = ["backend"]
+section-order = [
+    "future",
+    "standard-library",
+    "third-party",
+    "first-party",
+    "local-folder",
+]
