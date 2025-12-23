@@ -85,8 +85,10 @@ async def list_layers(
             >>> #     ...
             >>> # ]
     """
-    return [ingest._convert_to_string(dataclasses.asdict(layer))
-            for layer in repo.all()]
+    return [
+        ingest._convert_to_string(dataclasses.asdict(layer))
+        for layer in repo.all()
+    ]
 
 
 @router.get("/{layer_id}/bbox")
