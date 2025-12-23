@@ -12,7 +12,6 @@ const { addSource, addLayer, getSource, fitBounds, MockMap, axiosGet } =
     const fitBounds = vi.fn();
     const addControl = vi.fn();
 
-    // Create mock Map constructor
     const MockMap = vi.fn().mockImplementation(() => ({
       addControl,
       addSource,
@@ -88,13 +87,14 @@ describe("App", () => {
 
   it("adds raster source on click", async () => {
     axiosGet.mockResolvedValue({
-      data: [{
-        id: "r1",
-        name: "raster",
-        provider: "cog",
-        bbox: [1, 2, 3, 4],
-      },
-    ],
+      data: [
+        {
+          id: "r1",
+          name: "raster",
+          provider: "cog",
+          bbox: [1, 2, 3, 4],
+        },
+      ],
     });
     getSource.mockReturnValue(undefined);
     render(<App />);
