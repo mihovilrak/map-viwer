@@ -167,14 +167,33 @@
 <section id="installation">
 <h3>Installation<a class="headerlink" href="#installation" title="Link to this heading"></a></h3>
 <ol class="arabic simple">
-<li><p>Create a virtual environment using <code class="docutils literal notranslate"><span class="pre">uv</span></code>:</p></li>
+<li><p>Install <code class="docutils literal notranslate"><span class="pre">uv</span></code> if you haven’t already:</p></li>
 </ol>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">cd</span><span class="w"> </span>backend
-uv<span class="w"> </span>venv
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># On Windows (PowerShell)</span>
+powershell<span class="w"> </span>-ExecutionPolicy<span class="w"> </span>ByPass<span class="w"> </span>-c<span class="w"> </span><span class="s2">&quot;irm https://astral.sh/uv/install.ps1 | iex&quot;</span>
+
+<span class="c1"># On Unix/macOS</span>
+curl<span class="w"> </span>-LsSf<span class="w"> </span>https://astral.sh/uv/install.sh<span class="w"> </span><span class="p">|</span><span class="w"> </span>sh
+
+<span class="c1"># Or via pip</span>
+pip<span class="w"> </span>install<span class="w"> </span>uv
 </pre></div>
 </div>
 <ol class="arabic simple" start="2">
-<li><p>Activate the virtual environment:</p></li>
+<li><p>Navigate to the backend directory and sync dependencies:</p></li>
+</ol>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">cd</span><span class="w"> </span>backend
+uv<span class="w"> </span>sync
+</pre></div>
+</div>
+<p>This will:</p>
+<ul class="simple">
+<li><p>Create a virtual environment (<code class="docutils literal notranslate"><span class="pre">.venv</span></code>) if it doesn’t exist</p></li>
+<li><p>Install all dependencies from <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code></p></li>
+<li><p>Install development dependencies (pytest, ruff, etc.)</p></li>
+</ul>
+<ol class="arabic simple" start="3">
+<li><p>(Optional) Activate the virtual environment manually:</p></li>
 </ol>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># On Windows (PowerShell)</span>
 .venv<span class="se">\S</span>cripts<span class="se">\A</span>ctivate.ps1
@@ -183,10 +202,10 @@ uv<span class="w"> </span>venv
 <span class="nb">source</span><span class="w"> </span>.venv/bin/activate
 </pre></div>
 </div>
-<ol class="arabic simple" start="3">
-<li><p>Install dependencies:</p></li>
-</ol>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </span>requirements.txt
+<p>Note: With <code class="docutils literal notranslate"><span class="pre">uv</span></code>, you can also run commands directly without activating:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>run<span class="w"> </span>pytest
+uv<span class="w"> </span>run<span class="w"> </span>ruff<span class="w"> </span>check<span class="w"> </span>.
+uv<span class="w"> </span>run<span class="w"> </span>uvicorn<span class="w"> </span>app.main:app<span class="w"> </span>--reload
 </pre></div>
 </div>
 <ol class="arabic simple" start="4">
@@ -204,7 +223,7 @@ uv<span class="w"> </span>venv
 <ol class="arabic simple" start="5">
 <li><p>Run the development server:</p></li>
 </ol>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>uvicorn<span class="w"> </span>app.main:app<span class="w"> </span>--reload
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>run<span class="w"> </span>uvicorn<span class="w"> </span>app.main:app<span class="w"> </span>--reload
 </pre></div>
 </div>
 <p>The API will be available at <code class="docutils literal notranslate"><span class="pre">http://localhost:8000</span></code> with interactive docs at <code class="docutils literal notranslate"><span class="pre">http://localhost:8000/docs</span></code>.</p>
@@ -256,7 +275,7 @@ uv<span class="w"> </span>venv
 <p>The project uses:</p>
 <ul class="simple">
 <li><p><strong>ruff</strong>: Formatting and linting (replaces Black/isort)</p></li>
-<li><p><strong>ty</strong>: Type checking (NOT mypy)</p></li>
+<li><p><strong>ty</strong>: Type checking</p></li>
 <li><p><strong>pytest</strong>: Unit and e2e testing</p></li>
 </ul>
 <p>Run code quality checks:</p>

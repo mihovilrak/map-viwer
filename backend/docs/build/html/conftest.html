@@ -46,7 +46,14 @@
 <li class="toctree-l1"><a class="reference internal" href="README.html">Map Viewer Backend</a></li>
 <li class="toctree-l1 current"><a class="reference internal" href="modules.html">backend</a><ul class="current">
 <li class="toctree-l2"><a class="reference internal" href="app.html">app package</a></li>
-<li class="toctree-l2 current"><a class="current reference internal" href="#">conftest module</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">conftest module</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#conftest.app_with_overrides"><code class="docutils literal notranslate"><span class="pre">app_with_overrides()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#conftest.mock_raster_ingest"><code class="docutils literal notranslate"><span class="pre">mock_raster_ingest()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#conftest.mock_vector_ingest"><code class="docutils literal notranslate"><span class="pre">mock_vector_ingest()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#conftest.test_repo"><code class="docutils literal notranslate"><span class="pre">test_repo()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#conftest.test_settings"><code class="docutils literal notranslate"><span class="pre">test_settings()</span></code></a></li>
+</ul>
+</li>
 </ul>
 </li>
 </ul>
@@ -79,6 +86,100 @@
   <section id="module-conftest">
 <span id="conftest-module"></span><h1>conftest module<a class="headerlink" href="#module-conftest" title="Link to this heading"></a></h1>
 <p>Pytest configuration to expose the backend package for imports.</p>
+<p>This module provides reusable fixtures for testing, including:
+- Test settings configuration
+- In-memory repository instances
+- Mock ingestion functions
+- FastAPI app and test client setup</p>
+<dl class="py function">
+<dt class="sig sig-object py" id="conftest.app_with_overrides">
+<span class="sig-prename descclassname"><span class="pre">conftest.</span></span><span class="sig-name descname"><span class="pre">app_with_overrides</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">monkeypatch</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">test_settings</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">test_repo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mock_vector_ingest</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mock_raster_ingest</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/conftest.html#app_with_overrides"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#conftest.app_with_overrides" title="Link to this definition"></a></dt>
+<dd><p>Create FastAPI app with dependency overrides for testing.</p>
+<p>Sets up:
+- Test settings
+- In-memory repository
+- Mock ingestion functions</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>monkeypatch</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">MonkeyPatch</span></code></span>) – Pytest monkeypatch fixture.</p></li>
+<li><p><strong>test_settings</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Settings</span></code></span>) – Test settings fixture.</p></li>
+<li><p><strong>test_repo</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="app.db.html#app.db.database.InMemoryLayerRepository" title="app.db.database.InMemoryLayerRepository"><code class="xref py py-class docutils literal notranslate"><span class="pre">InMemoryLayerRepository</span></code></a></span>) – Test repository fixture.</p></li>
+<li><p><strong>mock_vector_ingest</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></span>) – Mock vector ingestion fixture.</p></li>
+<li><p><strong>mock_raster_ingest</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></span>) – Mock raster ingestion fixture.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterator</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">FastAPI</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">TestClient</span></code>]]</span></p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Tuple of (FastAPI app, TestClient) with all dependencies overridden.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="conftest.mock_raster_ingest">
+<span class="sig-prename descclassname"><span class="pre">conftest.</span></span><span class="sig-name descname"><span class="pre">mock_raster_ingest</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tmp_path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/conftest.html#mock_raster_ingest"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#conftest.mock_raster_ingest" title="Link to this definition"></a></dt>
+<dd><p>Create a mock raster ingestion function.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>tmp_path</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code></span>) – Pytest temporary directory fixture.</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></span></p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Mock function that returns test LayerMetadata for raster layers.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="conftest.mock_vector_ingest">
+<span class="sig-prename descclassname"><span class="pre">conftest.</span></span><span class="sig-name descname"><span class="pre">mock_vector_ingest</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/conftest.html#mock_vector_ingest"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#conftest.mock_vector_ingest" title="Link to this definition"></a></dt>
+<dd><p>Create a mock vector ingestion function.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></span></p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Mock function that returns test LayerMetadata for vector layers.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="conftest.test_repo">
+<span class="sig-prename descclassname"><span class="pre">conftest.</span></span><span class="sig-name descname"><span class="pre">test_repo</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/conftest.html#test_repo"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#conftest.test_repo" title="Link to this definition"></a></dt>
+<dd><p>Create an in-memory layer repository for testing.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="app.db.html#app.db.database.InMemoryLayerRepository" title="app.db.database.InMemoryLayerRepository"><code class="xref py py-class docutils literal notranslate"><span class="pre">InMemoryLayerRepository</span></code></a></span></p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>InMemoryLayerRepository instance for isolated testing.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="conftest.test_settings">
+<span class="sig-prename descclassname"><span class="pre">conftest.</span></span><span class="sig-name descname"><span class="pre">test_settings</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tmp_path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/conftest.html#test_settings"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#conftest.test_settings" title="Link to this definition"></a></dt>
+<dd><p>Create test settings pointing to temporary directories.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>tmp_path</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code></span>) – Pytest temporary directory fixture.</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Settings</span></code></span></p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Settings instance with temporary storage directories.</p>
+</dd>
+</dl>
+</dd></dl>
+
 </section>
 
 

@@ -51,13 +51,30 @@ backend/
 
 ### Installation
 
-1. Create a virtual environment using `uv`:
+1. Install `uv` if you haven't already:
 ```bash
-cd backend
-uv venv
+# On Windows (PowerShell)
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+
+# On Unix/macOS
+curl -LsSf https://astral.sh/uv/install.sh | sh
+
+# Or via pip
+pip install uv
 ```
 
-2. Activate the virtual environment:
+2. Navigate to the backend directory and sync dependencies:
+```bash
+cd backend
+uv sync
+```
+
+This will:
+- Create a virtual environment (`.venv`) if it doesn't exist
+- Install all dependencies from `pyproject.toml`
+- Install development dependencies (pytest, ruff, etc.)
+
+3. (Optional) Activate the virtual environment manually:
 ```bash
 # On Windows (PowerShell)
 .venv\Scripts\Activate.ps1
@@ -66,9 +83,11 @@ uv venv
 source .venv/bin/activate
 ```
 
-3. Install dependencies:
+Note: With `uv`, you can also run commands directly without activating:
 ```bash
-uv pip install -r requirements.txt
+uv run pytest
+uv run ruff check .
+uv run uvicorn app.main:app --reload
 ```
 
 4. Set up environment variables:
@@ -84,7 +103,7 @@ uv pip install -r requirements.txt
 
 5. Run the development server:
 ```bash
-uvicorn app.main:app --reload
+uv run uvicorn app.main:app --reload
 ```
 
 The API will be available at `http://localhost:8000` with interactive docs at `http://localhost:8000/docs`.
@@ -115,7 +134,7 @@ The API will be available at `http://localhost:8000` with interactive docs at `h
 
 The project uses:
 - **ruff**: Formatting and linting (replaces Black/isort)
-- **ty**: Type checking (NOT mypy)
+- **ty**: Type checking
 - **pytest**: Unit and e2e testing
 
 Run code quality checks:

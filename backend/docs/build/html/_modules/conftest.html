@@ -1,0 +1,310 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>conftest &mdash; Map View API 0.1.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=80d5e7a1" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=e59714d7" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=01f34227"></script>
+      <script src="../_static/doctools.js?v=9bcbadda"></script>
+      <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            Map View API
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Contents:</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../README.html">Map Viewer Backend</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../modules.html">backend</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">Map View API</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="index.html">Module code</a></li>
+      <li class="breadcrumb-item active">conftest</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for conftest</h1><div class="highlight"><pre>
+<span></span><span class="sd">&quot;&quot;&quot;Pytest configuration to expose the backend package for imports.</span>
+
+<span class="sd">This module provides reusable fixtures for testing, including:</span>
+<span class="sd">- Test settings configuration</span>
+<span class="sd">- In-memory repository instances</span>
+<span class="sd">- Mock ingestion functions</span>
+<span class="sd">- FastAPI app and test client setup</span>
+<span class="sd">&quot;&quot;&quot;</span>
+
+<span class="kn">from</span> <span class="nn">__future__</span> <span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span> <span class="nn">os</span>
+<span class="kn">import</span> <span class="nn">pathlib</span>
+<span class="kn">import</span> <span class="nn">sys</span>
+
+<span class="k">if</span> <span class="s2">&quot;PROJ_LIB&quot;</span> <span class="ow">in</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">:</span>
+    <span class="n">proj_lib</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">&quot;PROJ_LIB&quot;</span><span class="p">]</span>
+    <span class="k">if</span> <span class="s2">&quot;OSGeo4W&quot;</span> <span class="ow">in</span> <span class="n">proj_lib</span><span class="p">:</span>
+        <span class="k">del</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">&quot;PROJ_LIB&quot;</span><span class="p">]</span>
+
+<span class="kn">from</span> <span class="nn">typing</span> <span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span>
+
+<span class="kn">import</span> <span class="nn">pytest</span>
+
+<span class="n">BACKEND_DIR</span> <span class="o">=</span> <span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parent</span>
+<span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">BACKEND_DIR</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="p">:</span>
+    <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">BACKEND_DIR</span><span class="p">))</span>
+
+<span class="kn">from</span> <span class="nn">fastapi</span> <span class="kn">import</span> <span class="n">testclient</span>  <span class="c1"># noqa: E402</span>
+
+<span class="kn">from</span> <span class="nn">app</span> <span class="kn">import</span> <span class="n">main</span>  <span class="c1"># noqa: E402</span>
+<span class="kn">from</span> <span class="nn">app.api</span> <span class="kn">import</span> <span class="n">ingest</span> <span class="k">as</span> <span class="n">api_ingest</span>  <span class="c1"># noqa: E402</span>
+<span class="kn">from</span> <span class="nn">app.api</span> <span class="kn">import</span> <span class="n">layers</span> <span class="k">as</span> <span class="n">api_layers</span>  <span class="c1"># noqa: E402</span>
+<span class="kn">from</span> <span class="nn">app.api</span> <span class="kn">import</span> <span class="n">tiles</span> <span class="k">as</span> <span class="n">api_tiles</span>  <span class="c1"># noqa: E402</span>
+<span class="kn">from</span> <span class="nn">app.core</span> <span class="kn">import</span> <span class="n">config</span>  <span class="c1"># noqa: E402</span>
+<span class="kn">from</span> <span class="nn">app.db</span> <span class="kn">import</span> <span class="n">database</span>  <span class="c1"># noqa: E402</span>
+<span class="kn">from</span> <span class="nn">app.db</span> <span class="kn">import</span> <span class="n">models</span> <span class="k">as</span> <span class="n">db_models</span>  <span class="c1"># noqa: E402</span>
+
+<span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
+    <span class="kn">from</span> <span class="nn">collections.abc</span> <span class="kn">import</span> <span class="n">Iterator</span>
+
+    <span class="kn">import</span> <span class="nn">fastapi</span>
+
+
+<div class="viewcode-block" id="test_settings">
+<a class="viewcode-back" href="../conftest.html#conftest.test_settings">[docs]</a>
+<span class="nd">@pytest</span><span class="o">.</span><span class="n">fixture</span>
+<span class="k">def</span> <span class="nf">test_settings</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">:</span> <span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">config</span><span class="o">.</span><span class="n">Settings</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Create test settings pointing to temporary directories.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        tmp_path: Pytest temporary directory fixture.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Settings instance with temporary storage directories.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">settings</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">Settings</span><span class="p">(</span>
+        <span class="n">storage_dir</span><span class="o">=</span><span class="n">tmp_path</span> <span class="o">/</span> <span class="s2">&quot;uploads&quot;</span><span class="p">,</span>
+        <span class="n">raster_cache_dir</span><span class="o">=</span><span class="n">tmp_path</span> <span class="o">/</span> <span class="s2">&quot;cog&quot;</span><span class="p">,</span>
+        <span class="n">allow_origins</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;*&quot;</span><span class="p">],</span>
+    <span class="p">)</span>
+    <span class="n">settings</span><span class="o">.</span><span class="n">ensure_directories</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">settings</span></div>
+
+
+
+<div class="viewcode-block" id="test_repo">
+<a class="viewcode-back" href="../conftest.html#conftest.test_repo">[docs]</a>
+<span class="nd">@pytest</span><span class="o">.</span><span class="n">fixture</span>
+<span class="k">def</span> <span class="nf">test_repo</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">database</span><span class="o">.</span><span class="n">InMemoryLayerRepository</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Create an in-memory layer repository for testing.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        InMemoryLayerRepository instance for isolated testing.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">database</span><span class="o">.</span><span class="n">InMemoryLayerRepository</span><span class="p">()</span></div>
+
+
+
+<div class="viewcode-block" id="mock_vector_ingest">
+<a class="viewcode-back" href="../conftest.html#conftest.mock_vector_ingest">[docs]</a>
+<span class="nd">@pytest</span><span class="o">.</span><span class="n">fixture</span>
+<span class="k">def</span> <span class="nf">mock_vector_ingest</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Create a mock vector ingestion function.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Mock function that returns test LayerMetadata for vector layers.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="nf">_mock_ingest</span><span class="p">(</span>
+        <span class="n">source_path</span><span class="p">:</span> <span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="p">,</span>
+        <span class="n">layer_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">_settings</span><span class="p">:</span> <span class="n">config</span><span class="o">.</span><span class="n">Settings</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">db_models</span><span class="o">.</span><span class="n">LayerMetadata</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Mock ingest_vector_to_postgis to return test metadata.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="n">db_models</span><span class="o">.</span><span class="n">LayerMetadata</span><span class="p">(</span>
+            <span class="nb">id</span><span class="o">=</span><span class="s2">&quot;test-vector-1&quot;</span><span class="p">,</span>
+            <span class="n">name</span><span class="o">=</span><span class="n">layer_name</span><span class="p">,</span>
+            <span class="n">source</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">source_path</span><span class="p">),</span>
+            <span class="n">provider</span><span class="o">=</span><span class="s2">&quot;postgis&quot;</span><span class="p">,</span>
+            <span class="n">table_name</span><span class="o">=</span><span class="n">layer_name</span><span class="p">,</span>
+            <span class="n">geom_type</span><span class="o">=</span><span class="s2">&quot;Polygon&quot;</span><span class="p">,</span>
+            <span class="n">srid</span><span class="o">=</span><span class="mi">3857</span><span class="p">,</span>  <span class="c1"># Should be 3857 after transformation</span>
+            <span class="n">bbox</span><span class="o">=</span><span class="p">(</span><span class="o">-</span><span class="mf">20037508.34</span><span class="p">,</span> <span class="o">-</span><span class="mf">20037508.34</span><span class="p">,</span> <span class="mf">20037508.34</span><span class="p">,</span> <span class="mf">20037508.34</span><span class="p">),</span>
+            <span class="n">local_path</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">_mock_ingest</span></div>
+
+
+
+<div class="viewcode-block" id="mock_raster_ingest">
+<a class="viewcode-back" href="../conftest.html#conftest.mock_raster_ingest">[docs]</a>
+<span class="nd">@pytest</span><span class="o">.</span><span class="n">fixture</span>
+<span class="k">def</span> <span class="nf">mock_raster_ingest</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">:</span> <span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Create a mock raster ingestion function.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        tmp_path: Pytest temporary directory fixture.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Mock function that returns test LayerMetadata for raster layers.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="nf">_mock_ingest</span><span class="p">(</span>
+        <span class="n">source_path</span><span class="p">:</span> <span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="p">,</span>
+        <span class="n">settings</span><span class="p">:</span> <span class="n">config</span><span class="o">.</span><span class="n">Settings</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">db_models</span><span class="o">.</span><span class="n">LayerMetadata</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Mock ingest_raster to return test metadata.&quot;&quot;&quot;</span>
+        <span class="n">cog_path</span> <span class="o">=</span> <span class="n">tmp_path</span> <span class="o">/</span> <span class="s2">&quot;test_cog.tif&quot;</span>
+        <span class="n">cog_path</span><span class="o">.</span><span class="n">write_bytes</span><span class="p">(</span><span class="sa">b</span><span class="s2">&quot;fake_cog_data&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">db_models</span><span class="o">.</span><span class="n">LayerMetadata</span><span class="p">(</span>
+            <span class="nb">id</span><span class="o">=</span><span class="s2">&quot;test-raster-1&quot;</span><span class="p">,</span>
+            <span class="n">name</span><span class="o">=</span><span class="n">source_path</span><span class="o">.</span><span class="n">stem</span><span class="p">,</span>
+            <span class="n">source</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">source_path</span><span class="p">),</span>
+            <span class="n">provider</span><span class="o">=</span><span class="s2">&quot;cog&quot;</span><span class="p">,</span>
+            <span class="n">table_name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+            <span class="n">geom_type</span><span class="o">=</span><span class="s2">&quot;raster&quot;</span><span class="p">,</span>
+            <span class="n">srid</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+            <span class="n">bbox</span><span class="o">=</span><span class="p">(</span><span class="o">-</span><span class="mf">20037508.34</span><span class="p">,</span> <span class="o">-</span><span class="mf">20037508.34</span><span class="p">,</span> <span class="mf">20037508.34</span><span class="p">,</span> <span class="mf">20037508.34</span><span class="p">),</span>
+            <span class="n">local_path</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">cog_path</span><span class="p">),</span>
+        <span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">_mock_ingest</span></div>
+
+
+
+<div class="viewcode-block" id="app_with_overrides">
+<a class="viewcode-back" href="../conftest.html#conftest.app_with_overrides">[docs]</a>
+<span class="nd">@pytest</span><span class="o">.</span><span class="n">fixture</span>
+<span class="k">def</span> <span class="nf">app_with_overrides</span><span class="p">(</span>
+    <span class="n">monkeypatch</span><span class="p">:</span> <span class="n">pytest</span><span class="o">.</span><span class="n">MonkeyPatch</span><span class="p">,</span>
+    <span class="n">test_settings</span><span class="p">:</span> <span class="n">config</span><span class="o">.</span><span class="n">Settings</span><span class="p">,</span>
+    <span class="n">test_repo</span><span class="p">:</span> <span class="n">database</span><span class="o">.</span><span class="n">InMemoryLayerRepository</span><span class="p">,</span>
+    <span class="n">mock_vector_ingest</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="n">mock_raster_ingest</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">fastapi</span><span class="o">.</span><span class="n">FastAPI</span><span class="p">,</span> <span class="n">testclient</span><span class="o">.</span><span class="n">TestClient</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Create FastAPI app with dependency overrides for testing.</span>
+
+<span class="sd">    Sets up:</span>
+<span class="sd">    - Test settings</span>
+<span class="sd">    - In-memory repository</span>
+<span class="sd">    - Mock ingestion functions</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        monkeypatch: Pytest monkeypatch fixture.</span>
+<span class="sd">        test_settings: Test settings fixture.</span>
+<span class="sd">        test_repo: Test repository fixture.</span>
+<span class="sd">        mock_vector_ingest: Mock vector ingestion fixture.</span>
+<span class="sd">        mock_raster_ingest: Mock raster ingestion fixture.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Tuple of (FastAPI app, TestClient) with all dependencies overridden.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="nf">_get_settings</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">config</span><span class="o">.</span><span class="n">Settings</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">test_settings</span>
+
+    <span class="k">def</span> <span class="nf">_get_repo</span><span class="p">(</span>
+        <span class="n">_settings</span><span class="p">:</span> <span class="n">config</span><span class="o">.</span><span class="n">Settings</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">database</span><span class="o">.</span><span class="n">LayerRepositoryProtocol</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">test_repo</span>
+
+    <span class="n">monkeypatch</span><span class="o">.</span><span class="n">setattr</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="s2">&quot;get_settings&quot;</span><span class="p">,</span> <span class="n">_get_settings</span><span class="p">)</span>
+    <span class="n">monkeypatch</span><span class="o">.</span><span class="n">setattr</span><span class="p">(</span><span class="n">database</span><span class="p">,</span> <span class="s2">&quot;get_layer_repository&quot;</span><span class="p">,</span> <span class="n">_get_repo</span><span class="p">)</span>
+    <span class="n">monkeypatch</span><span class="o">.</span><span class="n">setattr</span><span class="p">(</span><span class="s2">&quot;app.db.database.get_layer_repository&quot;</span><span class="p">,</span> <span class="n">_get_repo</span><span class="p">)</span>
+    <span class="n">monkeypatch</span><span class="o">.</span><span class="n">setattr</span><span class="p">(</span><span class="s2">&quot;app.core.config.get_settings&quot;</span><span class="p">,</span> <span class="n">_get_settings</span><span class="p">)</span>
+
+    <span class="n">monkeypatch</span><span class="o">.</span><span class="n">setattr</span><span class="p">(</span>
+        <span class="s2">&quot;app.services.ingest_vector.ingest_vector_to_postgis&quot;</span><span class="p">,</span>
+        <span class="n">mock_vector_ingest</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">monkeypatch</span><span class="o">.</span><span class="n">setattr</span><span class="p">(</span>
+        <span class="s2">&quot;app.services.ingest_raster.ingest_raster&quot;</span><span class="p">,</span>
+        <span class="n">mock_raster_ingest</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="n">app</span> <span class="o">=</span> <span class="n">main</span><span class="o">.</span><span class="n">create_app</span><span class="p">()</span>
+    <span class="n">app</span><span class="o">.</span><span class="n">dependency_overrides</span><span class="p">[</span><span class="n">api_ingest</span><span class="o">.</span><span class="n">_get_repo</span><span class="p">]</span> <span class="o">=</span> <span class="k">lambda</span><span class="p">:</span> <span class="n">test_repo</span>
+    <span class="n">app</span><span class="o">.</span><span class="n">dependency_overrides</span><span class="p">[</span><span class="n">api_layers</span><span class="o">.</span><span class="n">_get_repo</span><span class="p">]</span> <span class="o">=</span> <span class="k">lambda</span><span class="p">:</span> <span class="n">test_repo</span>
+    <span class="n">app</span><span class="o">.</span><span class="n">dependency_overrides</span><span class="p">[</span><span class="n">api_tiles</span><span class="o">.</span><span class="n">_get_repo</span><span class="p">]</span> <span class="o">=</span> <span class="k">lambda</span><span class="p">:</span> <span class="n">test_repo</span>
+
+    <span class="n">client</span> <span class="o">=</span> <span class="n">testclient</span><span class="o">.</span><span class="n">TestClient</span><span class="p">(</span><span class="n">app</span><span class="p">)</span>
+
+    <span class="k">yield</span> <span class="n">app</span><span class="p">,</span> <span class="n">client</span>
+
+    <span class="n">app</span><span class="o">.</span><span class="n">dependency_overrides</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span></div>
+
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2025, Mihovil Rak.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
