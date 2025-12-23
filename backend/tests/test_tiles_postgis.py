@@ -1,4 +1,4 @@
-"""Unit tests for backend.app.services.tiles_postgis tile SQL generation.
+"""Unit tests for app.services.tiles_postgis tile SQL generation.
 
 This module tests the build_mvt_sql function, validating:
     - Correct inclusion of the requested PostGIS layer (table) name.
@@ -15,7 +15,7 @@ See Also:
 
 from __future__ import annotations
 
-from backend.app.services import tiles_postgis
+from app.services import tiles_postgis
 
 
 def test_build_mvt_sql_contains_layer_name() -> None:

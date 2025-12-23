@@ -26,8 +26,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from backend.app.db import models as db_models
-from backend.app.services import tiles_postgis
+from app.db import models as db_models
+from app.services import tiles_postgis
 
 if TYPE_CHECKING:
     import types

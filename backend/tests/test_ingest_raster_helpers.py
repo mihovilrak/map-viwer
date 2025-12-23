@@ -1,4 +1,4 @@
-"""Tests for raster ingestion utilities in backend.app.services.ingest_raster.
+"""Tests for raster ingestion utilities in app.services.ingest_raster.
 
 This test module covers helpers used during the raster (COG) ingestion
 workflow, including bounding box computation and validation of EPSG:3857
@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from backend.app.services import ingest_raster
+from app.services import ingest_raster
 
 if TYPE_CHECKING:
     import pathlib

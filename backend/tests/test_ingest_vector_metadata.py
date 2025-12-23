@@ -22,8 +22,8 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from backend.app.core import config
-from backend.app.services import ingest_vector
+from app.core import config
+from app.services import ingest_vector
 
 if TYPE_CHECKING:
     pass

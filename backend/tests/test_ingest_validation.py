@@ -23,9 +23,9 @@ from typing import TYPE_CHECKING, Any
 import fastapi
 import pytest
 
-from backend.app.api import ingest
-from backend.app.core import config
-from backend.app.services import ingest_raster, ingest_vector
+from app.api import ingest
+from app.core import config
+from app.services import ingest_raster, ingest_vector
 
 if TYPE_CHECKING:
     import pathlib

@@ -18,9 +18,9 @@ import datetime
 
 import pytest
 
-from backend.app.core import config
-from backend.app.db import database
-from backend.app.db import models as db_models
+from app.core import config
+from app.db import database
+from app.db import models as db_models
 
 
 def test_in_memory_repository_add() -> None:

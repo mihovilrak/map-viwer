@@ -1,4 +1,4 @@
-"""Unit tests for utilities in backend.app.utils.gdal_helpers.
+"""Unit tests for utilities in app.utils.gdal_helpers.
 
 This module tests the low-level GDAL/ogr command execution helpers,
 specifically the `run_command` function and CommandError handling.
@@ -18,7 +18,7 @@ from typing import Any
 
 import pytest
 
-from backend.app.utils import gdal_helpers
+from app.utils import gdal_helpers
 
 
 def test_run_command_success(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -1,7 +1,7 @@
 """Tests for application configuration and settings.
 
 This module contains unit tests for the Settings Pydantic model and
-application configuration logic in backend.app.core.config. It ensures
+application configuration logic in app.core.config. It ensures
 that default values, directory creation logic, and get_settings
 caching work as expected.
 
@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import pathlib
 
-from backend.app.core import config
+from app.core import config
 
 
 def test_settings_defaults() -> None:

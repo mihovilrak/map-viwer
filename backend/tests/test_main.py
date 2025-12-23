@@ -19,7 +19,7 @@ from typing import cast
 
 from fastapi import testclient
 
-from backend.app import main
+from app import main
 
 
 def test_create_app() -> None:

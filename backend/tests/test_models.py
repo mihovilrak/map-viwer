@@ -1,4 +1,4 @@
-"""Unit tests for backend.app.db.models domain models.
+"""Unit tests for app.db.models domain models.
 
 This module validates the LayerMetadata structure and typing contract,
 ensuring correct initialization, field defaults, and invariants for both
@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import datetime
 
-from backend.app.db import models as db_models
+from app.db import models as db_models
 
 
 def test_layer_metadata_creation() -> None:

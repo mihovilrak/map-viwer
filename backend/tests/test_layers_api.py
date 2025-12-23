@@ -18,7 +18,7 @@ See Also:
 
 from __future__ import annotations
 
-from backend.app.db import models as db_models
+from app.db import models as db_models
 
 
 def test_list_layers_empty(

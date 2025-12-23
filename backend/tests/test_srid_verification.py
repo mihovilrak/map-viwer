@@ -17,9 +17,9 @@ import pathlib
 
 import pytest
 
-from backend.app.core import config
-from backend.app.db import models as db_models
-from backend.app.services import ingest_vector
+from app.core import config
+from app.db import models as db_models
+from app.services import ingest_vector
 
 
 def test_vector_ingestion_srid_is_3857(
@@ -49,10 +49,10 @@ def test_vector_ingestion_srid_is_3857(
         )
 
     monkeypatch.setattr(
-        "backend.app.utils.gdal_helpers.run_command", mock_run_command
+        "app.utils.gdal_helpers.run_command", mock_run_command
     )
     monkeypatch.setattr(
-        "backend.app.services.ingest_vector._fetch_metadata",
+        "app.services.ingest_vector._fetch_metadata",
         mock_fetch_metadata,
     )
 
@@ -107,12 +107,13 @@ def test_raster_ingestion_bbox_in_3857(
     Rasters are transformed to EPSG:3857 before COG creation,
     so the bounding box should be in Web Mercator coordinates.
     """
-    from backend.app.services import ingest_raster
+    from app.services import ingest_raster
 
     def mock_convert_to_cog(
         source_path: pathlib.Path, output_dir: pathlib.Path
     ) -> pathlib.Path:
         """Mock COG conversion."""
+        output_dir.mkdir(parents=True, exist_ok=True)
         cog_path = output_dir / "test_cog.tif"
         cog_path.write_bytes(b"fake_cog")
         return cog_path
@@ -124,10 +125,10 @@ def test_raster_ingestion_bbox_in_3857(
         return (-20037508.34, -20037508.34, 20037508.34, 20037508.34)
 
     monkeypatch.setattr(
-        "backend.app.services.ingest_raster.convert_to_cog", mock_convert_to_cog
+        "app.services.ingest_raster.convert_to_cog", mock_convert_to_cog
     )
     monkeypatch.setattr(
-        "backend.app.services.ingest_raster._compute_bbox", mock_compute_bbox
+        "app.services.ingest_raster._compute_bbox", mock_compute_bbox
     )
 
     settings = config.Settings(
@@ -165,11 +166,11 @@ def test_ogr2ogr_command_includes_srid_transformation(
         captured_command.append(cmd)
 
     monkeypatch.setattr(
-        "backend.app.utils.gdal_helpers.run_command", capture_command
+        "app.utils.gdal_helpers.run_command", capture_command
     )
 
-    from backend.app.core import config
-    from backend.app.services import ingest_vector
+    from app.core import config
+    from app.services import ingest_vector
 
     settings = config.Settings(
         database_url="postgresql://gis:gis@localhost:5432/gis",
@@ -185,7 +186,7 @@ def test_ogr2ogr_command_includes_srid_transformation(
         )
 
     monkeypatch.setattr(
-        "backend.app.services.ingest_vector._fetch_metadata", mock_fetch
+        "app.services.ingest_vector._fetch_metadata", mock_fetch
     )
 
     test_file = pathlib.Path("/tmp/test.geojson")
@@ -215,10 +216,10 @@ def test_gdalwarp_command_includes_srid_transformation(
         captured_commands.append(cmd)
 
     monkeypatch.setattr(
-        "backend.app.utils.gdal_helpers.run_command", capture_command
+        "app.utils.gdal_helpers.run_command", capture_command
     )
 
-    from backend.app.services import ingest_raster
+    from app.services import ingest_raster
 
     def mock_bbox(
         _cog_path: pathlib.Path,
@@ -226,7 +227,7 @@ def test_gdalwarp_command_includes_srid_transformation(
         return (-20037508.34, -20037508.34, 20037508.34, 20037508.34)
 
     monkeypatch.setattr(
-        "backend.app.services.ingest_raster._compute_bbox", mock_bbox
+        "app.services.ingest_raster._compute_bbox", mock_bbox
     )
 
     test_file = pathlib.Path("/tmp/test.tif")
