@@ -31,4 +31,6 @@
 **/.idea/
 **/.DS_Store
 **/.env.*
+!**/.env.example
+**/*.storybook/
 Instructions.md
