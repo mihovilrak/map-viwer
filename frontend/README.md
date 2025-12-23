@@ -197,6 +197,7 @@ npm run docs:serve
 ```
 
 This will:
+
 - Start a local web server on port 8080
 - Automatically open the documentation in your browser
 - Serve the docs from the `docs/` directory
@@ -204,6 +205,7 @@ This will:
 **Alternative: Manual web server:**
 
 1. **Using Python**:
+
    ```bash
    cd docs
    python -m http.server 8000
@@ -216,6 +218,7 @@ This will:
    ```
 
 The built documentation includes:
+
 - **App Component**: Complete documentation with interactive stories
 - **LayerMetadata Type**: Type definitions and usage examples
 - **Component Stories**: Multiple states and scenarios
