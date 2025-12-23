@@ -9,7 +9,13 @@ module.exports = [
   js.configs.recommended,
   ...tseslint.configs["flat/recommended"],
   {
-    ignores: ["coverage/**", "dist/**", "node_modules/**"],
+    ignores: [
+      "coverage/**",
+      "dist/**",
+      "node_modules/**",
+      "docs/**",
+      "storybook-static/**",
+    ],
   },
   {
     files: ["**/*.{js,jsx,ts,tsx}"],
