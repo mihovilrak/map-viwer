@@ -18,46 +18,28 @@ See Also:
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
-from fastapi import testclient
-
-from backend.app import main
-from backend.app.api import layers as api_layers
-from backend.app.core import config
-from backend.app.db import database
 from backend.app.db import models as db_models
 
-if TYPE_CHECKING:
-    import pytest
 
-
-def test_list_layers_empty(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_list_layers_empty(
+    app_with_overrides: tuple,
+) -> None:
     """Test listing layers when repository is empty."""
-    repo = database.InMemoryLayerRepository()
+    app, client = app_with_overrides
 
-    def get_repo(
-        _settings: config.Settings,
-    ) -> database.LayerRepositoryProtocol:
-        return repo
-
-    monkeypatch.setattr(database, "get_layer_repository", get_repo)
-    monkeypatch.setattr("app.db.database.get_layer_repository", get_repo)
-
-    app = main.create_app()
-    app.dependency_overrides[api_layers._get_repo] = lambda: repo
-    client = testclient.TestClient(app)
-    try:
-        response = client.get("/api/layers")
-        assert response.status_code == 200
-        assert response.json() == []
-    finally:
-        app.dependency_overrides.clear()
+    response = client.get("/api/layers")
+    assert response.status_code == 200
+    assert response.json() == []
 
 
-def test_list_layers_multiple(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_list_layers_multiple(
+    app_with_overrides: tuple,
+    test_repo,
+) -> None:
     """Test listing multiple layers."""
-    repo = database.InMemoryLayerRepository()
+    app, client = app_with_overrides
+    repo = test_repo
+
     layer1 = db_models.LayerMetadata(
         id="layer1",
         name="cities",
@@ -83,46 +65,33 @@ def test_list_layers_multiple(monkeypatch: pytest.MonkeyPatch) -> None:
     repo.add(layer1)
     repo.add(layer2)
 
-    monkeypatch.setattr(database, "get_layer_repository", lambda _: repo)
-
-    app = main.create_app()
-    from app.api import layers
-
-    app.dependency_overrides[layers._get_repo] = lambda: repo
-    client = testclient.TestClient(app)
-    try:
-        response = client.get("/api/layers")
-        assert response.status_code == 200
-        layers_data = response.json()
-        assert len(layers_data) == 2
-        names = {layer["name"] for layer in layers_data}
-        assert names == {"cities", "rivers"}
-    finally:
-        app.dependency_overrides.clear()
+    response = client.get("/api/layers")
+    assert response.status_code == 200
+    layers_data = response.json()
+    assert len(layers_data) == 2
+    names = {layer["name"] for layer in layers_data}
+    assert names == {"cities", "rivers"}
 
 
-def test_get_layer_bbox_not_found(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_get_layer_bbox_not_found(
+    app_with_overrides: tuple,
+) -> None:
     """Test getting bbox for non-existent layer returns 404."""
-    repo = database.InMemoryLayerRepository()
+    app, client = app_with_overrides
 
-    monkeypatch.setattr(database, "get_layer_repository", lambda _: repo)
-
-    app = main.create_app()
-    from app.api import layers
-
-    app.dependency_overrides[layers._get_repo] = lambda: repo
-    client = testclient.TestClient(app)
-    try:
-        response = client.get("/api/layers/nonexistent/bbox")
-        assert response.status_code == 404
-        assert "not found" in response.json()["detail"].lower()
-    finally:
-        app.dependency_overrides.clear()
+    response = client.get("/api/layers/nonexistent/bbox")
+    assert response.status_code == 404
+    assert "not found" in response.json()["detail"].lower()
 
 
-def test_get_layer_bbox_with_bbox(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_get_layer_bbox_with_bbox(
+    app_with_overrides: tuple,
+    test_repo,
+) -> None:
     """Test getting bbox for layer with bounding box."""
-    repo = database.InMemoryLayerRepository()
+    app, client = app_with_overrides
+    repo = test_repo
+
     layer = db_models.LayerMetadata(
         id="layer1",
         name="test",
@@ -136,29 +105,24 @@ def test_get_layer_bbox_with_bbox(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     repo.add(layer)
 
-    monkeypatch.setattr(database, "get_layer_repository", lambda _: repo)
-
-    app = main.create_app()
-    from app.api import layers
-
-    app.dependency_overrides[layers._get_repo] = lambda: repo
-    client = testclient.TestClient(app)
-    try:
-        response = client.get("/api/layers/layer1/bbox")
-        assert response.status_code == 200
-        assert response.json()["bbox"] == [
-            -20037508.34,
-            -20037508.34,
-            20037508.34,
-            20037508.34,
-        ]
-    finally:
-        app.dependency_overrides.clear()
+    response = client.get("/api/layers/layer1/bbox")
+    assert response.status_code == 200
+    assert response.json()["bbox"] == [
+        -20037508.34,
+        -20037508.34,
+        20037508.34,
+        20037508.34,
+    ]
 
 
-def test_get_layer_bbox_none_bbox(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_get_layer_bbox_none_bbox(
+    app_with_overrides: tuple,
+    test_repo,
+) -> None:
     """Test getting bbox for layer with None bbox."""
-    repo = database.InMemoryLayerRepository()
+    app, client = app_with_overrides
+    repo = test_repo
+
     layer = db_models.LayerMetadata(
         id="layer2",
         name="test",
@@ -172,16 +136,6 @@ def test_get_layer_bbox_none_bbox(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     repo.add(layer)
 
-    monkeypatch.setattr(database, "get_layer_repository", lambda _: repo)
-
-    app = main.create_app()
-    from app.api import layers
-
-    app.dependency_overrides[layers._get_repo] = lambda: repo
-    client = testclient.TestClient(app)
-    try:
-        response = client.get("/api/layers/layer2/bbox")
-        assert response.status_code == 200
-        assert response.json()["bbox"] is None
-    finally:
-        app.dependency_overrides.clear()
+    response = client.get("/api/layers/layer2/bbox")
+    assert response.status_code == 200
+    assert response.json()["bbox"] is None

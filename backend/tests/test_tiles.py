@@ -26,16 +26,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from fastapi import testclient
-
-from backend.app import main
-from backend.app.core import config
-from backend.app.db import database
 from backend.app.db import models as db_models
 from backend.app.services import tiles_postgis
 
 if TYPE_CHECKING:
-    import pathlib
     import types
 
     import pytest
@@ -49,11 +43,15 @@ def test_build_mvt_sql_contains_layer() -> None:
 
 
 def test_raster_tile_redirect(
+    app_with_overrides: tuple,
+    test_repo,
+    test_settings,
     monkeypatch: pytest.MonkeyPatch,
-    tmp_path: pathlib.Path,
 ) -> None:
     """Test that the raster tile endpoint redirects to the correct URL."""
-    repo = database.InMemoryLayerRepository()
+    app, client = app_with_overrides
+    repo = test_repo
+
     layer = db_models.LayerMetadata(
         id="layer1",
         name="raster",
@@ -63,7 +61,7 @@ def test_raster_tile_redirect(
         geom_type="raster",
         srid=None,
         bbox=None,
-        local_path=str(tmp_path / "fake_cog.tif"),
+        local_path=str(test_settings.raster_cache_dir / "fake_cog.tif"),
     )
     repo.add(layer)
 
@@ -94,26 +92,8 @@ def test_raster_tile_redirect(
         def tile(self, x: int, y: int, z: int) -> FakeTile:
             return FakeTile()
 
-    def get_test_settings() -> config.Settings:
-        return config.get_settings()
-
-    def get_test_repo(
-        _settings: config.Settings,
-    ) -> database.LayerRepositoryProtocol:
-        return repo
-
-    monkeypatch.setattr(config, "get_settings", get_test_settings)
-    monkeypatch.setattr(database, "get_layer_repository", get_test_repo)
-    monkeypatch.setattr("app.db.database.get_layer_repository", get_test_repo)
     monkeypatch.setattr("rio_tiler.io.COGReader", FakeCOGReader)
-    app = main.create_app()
-    from backend.app.api import tiles as api_tiles
 
-    app.dependency_overrides[api_tiles._get_repo] = lambda: repo
-    client = testclient.TestClient(app)
-    try:
-        resp = client.get("/tiles/raster/layer1/0/0/0.png")
-        assert resp.status_code == 200
-        assert resp.content == b"pngdata"
-    finally:
-        app.dependency_overrides.clear()
+    resp = client.get("/tiles/raster/layer1/0/0/0.png")
+    assert resp.status_code == 200
+    assert resp.content == b"pngdata"
