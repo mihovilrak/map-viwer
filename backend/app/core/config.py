@@ -36,6 +36,8 @@ class Settings(pydantic_settings.BaseSettings):
         storage_dir: Directory for temporary file uploads.
         raster_cache_dir: Directory for Cloud Optimized GeoTIFF storage.
         tegola_base_url: Base URL for Tegola vector tile service.
+        tegola_config_path: Path to Tegola configuration file (optional,
+            used for automatic map generation).
         allow_origins: List of allowed CORS origins (["*"] allows all).
         max_upload_size_bytes: Maximum file upload size (default 512MB).
 
@@ -58,6 +60,7 @@ class Settings(pydantic_settings.BaseSettings):
     storage_dir: pathlib.Path = pathlib.Path("/tmp/map_viewer/uploads")
     raster_cache_dir: pathlib.Path = pathlib.Path("/tmp/map_viewer/cog")
     tegola_base_url: pydantic.AnyHttpUrl | str = "http://localhost:8080"
+    tegola_config_path: pathlib.Path | None = None
     allow_origins: list[str] = ["*"]
     max_upload_size_bytes: int = 512 * 1024 * 1024
 
