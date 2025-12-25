@@ -101,12 +101,18 @@ def run_command(
             ...     workdir=pathlib.Path("/tmp")
             ... )
     """
+    cmd_list = list(command)
     result = subprocess.run(
-        list(command),
+        cmd_list,
         cwd=workdir,
         capture_output=True,
         text=True,
         check=False,
     )
     if result.returncode != 0:
-        raise CommandError(result.stderr.strip() or "Unknown command failure")
+        error_msg = result.stderr.strip() or "Unknown command failure"
+        if not result.stderr.strip() and result.stdout.strip():
+            error_msg = result.stdout.strip()
+        if result.stdout.strip() and "driver" in error_msg.lower():
+            error_msg = f"{error_msg}\nSTDOUT: {result.stdout.strip()}"
+        raise CommandError(error_msg)
