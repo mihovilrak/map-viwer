@@ -13,11 +13,14 @@ from __future__ import annotations
 
 import pathlib
 
+import pytest
+
 from app.core import config
 
 
-def test_settings_defaults() -> None:
+def test_settings_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test that Settings has expected default values."""
+    monkeypatch.delenv("DATABASE_URL", raising=False)
     settings = config.Settings()
     assert settings.database_url == "postgresql://gis:gis@localhost:5432/gis"
     assert settings.max_upload_size_bytes == 512 * 1024 * 1024
