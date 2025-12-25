@@ -33,4 +33,4 @@
 **/.env.*
 !**/.env.example
 **/*.storybook/
-Instructions.md
+Instructions*.md
