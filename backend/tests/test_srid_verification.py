@@ -39,7 +39,8 @@ def test_vector_ingestion_srid_is_3857(
         assert "EPSG:3857" in cmd
 
     def mock_fetch_metadata(
-        table_name: str, _settings: config.Settings
+        table_name: str,
+        _settings: config.Settings,
     ) -> ingest_vector.VectorMetadata:
         """Mock metadata fetch that returns SRID 3857."""
         return ingest_vector.VectorMetadata(
@@ -48,9 +49,7 @@ def test_vector_ingestion_srid_is_3857(
             bbox=(-20037508.34, -20037508.34, 20037508.34, 20037508.34),
         )
 
-    monkeypatch.setattr(
-        "app.utils.gdal_helpers.run_command", mock_run_command
-    )
+    monkeypatch.setattr("app.utils.gdal_helpers.run_command", mock_run_command)
     monkeypatch.setattr(
         "app.services.ingest_vector._fetch_metadata",
         mock_fetch_metadata,
@@ -64,7 +63,13 @@ def test_vector_ingestion_srid_is_3857(
 
     test_file = tmp_path / "test.geojson"
     test_file.write_text(
-        '{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[0,0]}}]}'
+        "{"
+            '"type":"FeatureCollection",'
+            '"features":[{'
+                '"type":"Feature",'
+                '"geometry":{"type":"Point","coordinates":[0,0]},'
+            "}]"
+        "}"
     )
 
     metadata = ingest_vector.ingest_vector_to_postgis(
@@ -125,10 +130,12 @@ def test_raster_ingestion_bbox_in_3857(
         return (-20037508.34, -20037508.34, 20037508.34, 20037508.34)
 
     monkeypatch.setattr(
-        "app.services.ingest_raster.convert_to_cog", mock_convert_to_cog
+        "app.services.ingest_raster.convert_to_cog",
+        mock_convert_to_cog,
     )
     monkeypatch.setattr(
-        "app.services.ingest_raster._compute_bbox", mock_compute_bbox
+        "app.services.ingest_raster._compute_bbox",
+        mock_compute_bbox,
     )
 
     settings = config.Settings(
@@ -165,9 +172,7 @@ def test_ogr2ogr_command_includes_srid_transformation(
         """Capture the command for verification."""
         captured_command.append(cmd)
 
-    monkeypatch.setattr(
-        "app.utils.gdal_helpers.run_command", capture_command
-    )
+    monkeypatch.setattr("app.utils.gdal_helpers.run_command", capture_command)
 
     from app.core import config
     from app.services import ingest_vector
@@ -177,8 +182,10 @@ def test_ogr2ogr_command_includes_srid_transformation(
     )
 
     def mock_fetch(
-        _table: str, _settings: config.Settings
+        _table: str,
+        _settings: config.Settings,
     ) -> ingest_vector.VectorMetadata:
+        """Mock fetch metadata."""
         return ingest_vector.VectorMetadata(
             geom_type="Point",
             srid=3857,
@@ -186,7 +193,8 @@ def test_ogr2ogr_command_includes_srid_transformation(
         )
 
     monkeypatch.setattr(
-        "app.services.ingest_vector._fetch_metadata", mock_fetch
+        "app.services.ingest_vector._fetch_metadata",
+        mock_fetch,
     )
 
     test_file = pathlib.Path("/tmp/test.geojson")
@@ -215,9 +223,7 @@ def test_gdalwarp_command_includes_srid_transformation(
         """Capture commands for verification."""
         captured_commands.append(cmd)
 
-    monkeypatch.setattr(
-        "app.utils.gdal_helpers.run_command", capture_command
-    )
+    monkeypatch.setattr("app.utils.gdal_helpers.run_command", capture_command)
 
     from app.services import ingest_raster
 
@@ -226,9 +232,7 @@ def test_gdalwarp_command_includes_srid_transformation(
     ) -> tuple[float, float, float, float]:
         return (-20037508.34, -20037508.34, 20037508.34, 20037508.34)
 
-    monkeypatch.setattr(
-        "app.services.ingest_raster._compute_bbox", mock_bbox
-    )
+    monkeypatch.setattr("app.services.ingest_raster._compute_bbox", mock_bbox)
 
     test_file = pathlib.Path("/tmp/test.tif")
     ingest_raster.convert_to_cog(
