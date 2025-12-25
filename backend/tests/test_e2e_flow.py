@@ -105,6 +105,6 @@ def test_full_flow(
 
     vector_tile = client.get(
         "/tiles/vector/demo/0/0/0.pbf",
-        allow_redirects=False,
+        follow_redirects=False,
     )
     assert vector_tile.status_code in (302, 307)
