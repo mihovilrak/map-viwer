@@ -36,6 +36,7 @@ import uuid
 from typing import TYPE_CHECKING, NamedTuple, cast
 
 import psycopg2.extensions
+
 from app.db import database
 from app.db import models as db_models
 from app.utils import gdal_helpers
@@ -78,23 +79,19 @@ def _fetch_metadata(
         cur.execute(
             """SELECT GeometryType(geom),
                     ST_SRID(geom)
-                FROM %(table_name)s
+                FROM %(table)s
                 LIMIT 1;""",
-            {"table_name": quoted_table},
+            ({"table": quoted_table}),
         )
         row = cur.fetchone()
         geom_type, srid = row if row is not None else (None, None)
 
-        quoted_table = psycopg2.extensions.quote_ident(  # type: ignore[arg-type]
-            table_name,
-            conn,
-        )
         cur.execute(
             """
             SELECT ST_XMin(ext), ST_YMin(ext), ST_XMax(ext), ST_YMax(ext)
-            FROM (SELECT ST_Extent(geom) AS ext FROM %(table_name)s) AS b;
+            FROM (SELECT ST_Extent(geom) AS ext FROM %(table)s) AS b;
             """,
-            {"table_name": quoted_table},
+            ({"table": quoted_table}),
         )
         bbox_row = cur.fetchone()
         bbox: BBox | None = None
@@ -159,11 +156,15 @@ def ingest_vector_to_postgis(
             $ ogr2ogr -f PostgreSQL "postgresql://..." cities.geojson \\
             $    -t_srs EPSG:3857 -nln cities -lco GEOMETRY_NAME=geom -overwrite
     """
+    ogr_db_url = settings.database_url.replace(
+        "postgresql+psycopg2://", "postgresql://"
+    )
+
     command = (
         "ogr2ogr",
         "-f",
         "PostgreSQL",
-        settings.database_url,
+        ogr_db_url,
         str(source_path),
         "-t_srs",
         "EPSG:3857",
