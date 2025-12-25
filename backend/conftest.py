@@ -9,15 +9,8 @@ This module provides reusable fixtures for testing, including:
 
 from __future__ import annotations
 
-import os
 import pathlib
 import sys
-
-if "PROJ_LIB" in os.environ:
-    proj_lib = os.environ["PROJ_LIB"]
-    if "OSGeo4W" in proj_lib:
-        del os.environ["PROJ_LIB"]
-
 from typing import TYPE_CHECKING, Any
 
 import pytest
