@@ -101,10 +101,26 @@ def add_layer_to_tegola_config(
     else:
         insert_pos = maps_match.end()
 
-    normalized_geom_type = geom_type.capitalize() if geom_type else "Geometry"
+    if not geom_type:
+        normalized_geom_type = "Geometry"
+    else:
+        geom_lower = geom_type.lower()
+        geom_type_map = {
+            "point": "Point",
+            "linestring": "LineString",
+            "polygon": "Polygon",
+            "multipoint": "MultiPoint",
+            "multilinestring": "MultiLineString",
+            "multipolygon": "MultiPolygon",
+            "geometrycollection": "GeometryCollection",
+        }
+        normalized_geom_type = geom_type_map.get(
+            geom_lower, geom_type.capitalize()
+        )
 
     sql_content = (
-        f"    SELECT\n      gid,\n      geom\n    FROM {table_name}\n  "
+        "    SELECT\n      gid,\n      geom\n    FROM %s\n  "  # noqa: UP031
+        % table_name
     )
     new_layer = f"""  [[maps.layers]]
   name = "{layer_name}"
@@ -112,10 +128,9 @@ def add_layer_to_tegola_config(
   geometry_type = "{normalized_geom_type}"
   id_fieldname = "gid"
   sql = \"\"\"
-{sql_content}
+  %s
   \"\"\"
-"""
+""" % sql_content
 
-    # Insert the new layer
     updated_content = content[:insert_pos] + new_layer + content[insert_pos:]
     config_path.write_text(updated_content, encoding="utf-8")
