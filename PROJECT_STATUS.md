@@ -8,11 +8,14 @@
 ## Milestones
 - [x] Create project skeleton and configs.
 - [x] Implement ingestion pipeline wired to PostGIS with metadata persistence.
-- [ ] Wire Tegola map definitions to uploaded layers (template provided, needs per-layer map).
+- [x] Wire Tegola map definitions to uploaded layers (automated per-layer map generation).
 - [x] Raster COG ingestion and XYZ endpoint.
 - [x] Frontend layer list + zoom-to-bbox and tile overlays.
-- [ ] CI pipeline (lint + test) and sample datasets.
-- [ ] Add automated Tegola map generation aligned with ingested layers.
+- [x] CI pipeline (lint + test) and sample datasets.
+- [x] Add automated Tegola map generation aligned with ingested layers.
+- [x] Sample datasets for testing (GeoJSON in multiple CRS).
+- [x] Tegola integration tests with testcontainers.
+- [x] Comprehensive unit test coverage for all services.
 
 ## Notes
 - Follow Google Style Guide for Python docstrings and TS linting.
