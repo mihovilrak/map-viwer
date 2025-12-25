@@ -5,15 +5,34 @@ ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends gdal-bin libgdal-dev curl \
+    && apt-get install -y --no-install-recommends \
+        gdal-bin \
+        libgdal-dev \
+        curl \
+        postgresql-client \
+        gcc \
+        g++ \
+        python3-dev \
+        libpq-dev \
     && rm -rf /var/lib/apt/lists/*
+
+ENV CPLUS_INCLUDE_PATH=/usr/include/gdal
+ENV C_INCLUDE_PATH=/usr/include/gdal
 
 WORKDIR /app
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir uv
+
+COPY pyproject.toml uv.lock ./
+COPY requirements.txt ./
+
+RUN uv pip install --system -r requirements.txt \
+   && uv pip install --system pytest pytest-cov pytest-asyncio testcontainers[postgres]
 
 COPY app ./app
+COPY tests ./tests
+COPY conftest.py ./
+COPY sample-data ./sample-data
 
 EXPOSE 8000
 
