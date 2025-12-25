@@ -38,6 +38,7 @@ import uuid
 from typing import TYPE_CHECKING
 
 import rio_tiler.io as rio_tiler_io
+
 from app.db import models as db_models
 from app.utils import gdal_helpers
 
