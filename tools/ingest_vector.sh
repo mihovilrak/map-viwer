@@ -17,6 +17,7 @@ if [[ -z "${DATABASE_URL:-}" ]]; then
   exit 1
 fi
 
-ogr2ogr -f "PostgreSQL" "$DATABASE_URL" "$INPUT" -nln "$LAYER" -lco GEOMETRY_NAME=geom -overwrite
-echo "Ingested $INPUT into $LAYER"
+ogr2ogr -f "PostgreSQL" "$DATABASE_URL" "$INPUT" -nln "$LAYER" \
+  -lco GEOMETRY_NAME=geom -t_srs EPSG:3857 -overwrite
+echo "Ingested $INPUT into $LAYER (transformed to EPSG:3857)"
 
