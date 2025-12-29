@@ -77,21 +77,19 @@ def _fetch_metadata(
             conn,
         )
         cur.execute(
-            """SELECT GeometryType(geom),
+            f"""SELECT GeometryType(geom),
                     ST_SRID(geom)
-                FROM %(table)s
+                FROM {quoted_table}
                 LIMIT 1;""",
-            ({"table": quoted_table}),
         )
         row = cur.fetchone()
         geom_type, srid = row if row is not None else (None, None)
 
         cur.execute(
-            """
+            f"""
             SELECT ST_XMin(ext), ST_YMin(ext), ST_XMax(ext), ST_YMax(ext)
-            FROM (SELECT ST_Extent(geom) AS ext FROM %(table)s) AS b;
+            FROM (SELECT ST_Extent(geom) AS ext FROM {quoted_table}) AS b;
             """,
-            ({"table": quoted_table}),
         )
         bbox_row = cur.fetchone()
         bbox: BBox | None = None
