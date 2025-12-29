@@ -1,23 +1,41 @@
-#!/usr/bin/env bash
+#!/bin/bash
+#
+# Ingest a vector file into PostGIS database.
+# Transforms the input vector data to EPSG:3857 (Web Mercator) during ingestion.
+#
+# Requires GDAL/OGR installed and DATABASE_URL environment variable set.
+#
+# Usage: ./tools/ingest_vector.sh <vector_file> <layer_name>
+#
+
 set -euo pipefail
 
-# Usage: ./tools/ingest_vector.sh input.geojson my_layer
-# Requires GDAL/OGR installed and DATABASE_URL env var set.
+err() {
+  echo "[$(date +'%Y-%m-%dT%H:%M:%S%z')]: $*" >&2
+}
 
-if [[ $# -lt 2 ]]; then
-  echo "Usage: $0 <vector_file> <layer_name>"
-  exit 1
-fi
+main() {
+  if [[ $# -lt 2 ]]; then
+    err "Usage: $0 <vector_file> <layer_name>"
+    exit 1
+  fi
 
-INPUT="$1"
-LAYER="$2"
+  local input="$1"
+  local layer="$2"
 
-if [[ -z "${DATABASE_URL:-}" ]]; then
-  echo "DATABASE_URL env var is required (e.g., postgresql://gis:gis@localhost:5432/gis)"
-  exit 1
-fi
+  if [[ -z "${DATABASE_URL:-}" ]]; then
+    err "DATABASE_URL env var is required (e.g., postgresql://gis:gis@localhost:5432/gis)"
+    exit 1
+  fi
 
-ogr2ogr -f "PostgreSQL" "$DATABASE_URL" "$INPUT" -nln "$LAYER" \
-  -lco GEOMETRY_NAME=geom -t_srs EPSG:3857 -overwrite
-echo "Ingested $INPUT into $LAYER (transformed to EPSG:3857)"
+  if ! ogr2ogr -f "PostgreSQL" "${DATABASE_URL}" "${input}" -nln "${layer}" \
+    -lco GEOMETRY_NAME=geom -t_srs EPSG:3857 -overwrite; then
+    err "Failed to ingest vector file"
+    exit 1
+  fi
+
+  echo "Ingested ${input} into ${layer} (transformed to EPSG:3857)"
+}
+
+main "$@"
 

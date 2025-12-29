@@ -1,15 +1,31 @@
 #!/bin/bash
-# Generate Redoc HTML documentation from OpenAPI spec
+#
+# Generate Redoc HTML documentation from OpenAPI spec.
+#
 # Usage: ./scripts/generate-redoc.sh [openapi-url] [output-path]
+#
 
-OPENAPI_URL="${1:-http://localhost:8000/openapi.json}"
-OUTPUT_PATH="${2:-docs/_generated/redoc.html}"
+set -euo pipefail
 
-# Create output directory if it doesn't exist
-mkdir -p "$(dirname "$OUTPUT_PATH")"
+err() {
+  echo "[$(date +'%Y-%m-%dT%H:%M:%S%z')]: $*" >&2
+}
 
-# Generate Redoc HTML
-npx --yes redoc-cli bundle "$OPENAPI_URL" -o "$OUTPUT_PATH"
+main() {
+  local openapi_url="${1:-http://localhost:8000/openapi.json}"
+  local output_path="${2:-docs/_generated/redoc.html}"
 
-echo "Redoc documentation generated at: $OUTPUT_PATH"
+  # Create output directory if it doesn't exist
+  mkdir -p "$(dirname "${output_path}")"
+
+  # Generate Redoc HTML
+  if ! npx --yes redoc-cli bundle "${openapi_url}" -o "${output_path}"; then
+    err "Failed to generate Redoc documentation"
+    exit 1
+  fi
+
+  echo "Redoc documentation generated at: ${output_path}"
+}
+
+main "$@"
 
