@@ -40,7 +40,9 @@ if TYPE_CHECKING:
     import psycopg2
 
 
-def build_mvt_sql(layer_name: str, connection: psycopg2.extensions.connection) -> str:
+def build_mvt_sql(
+    layer_name: str, connection: psycopg2.extensions.connection
+) -> str:
     """Return an ST_AsMVT query for a given layer name.
 
     Generates a PostGIS SQL query that produces Mapbox Vector Tiles (MVT)
@@ -81,8 +83,7 @@ def build_mvt_sql(layer_name: str, connection: psycopg2.extensions.connection) -
         - ST_AsMVT for MVT binary output
     """
     quoted_name = psycopg2.extensions.quote_ident(layer_name, connection)
-    return (
-        f"""
+    return f"""
 WITH
   bounds AS (
     SELECT ST_TileEnvelope($1, $2, $3) AS geom
@@ -100,4 +101,3 @@ WITH
   )
 SELECT ST_AsMVT(mvtgeom.*, {quoted_name}, 4096, 'geom') FROM mvtgeom;
 """.strip()
-    )

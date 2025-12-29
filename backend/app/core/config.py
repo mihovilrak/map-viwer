@@ -20,7 +20,6 @@ Example:
 import functools
 import json
 import pathlib
-from typing import Annotated
 
 import pydantic
 import pydantic_settings
@@ -84,7 +83,9 @@ class Settings(pydantic_settings.BaseSettings):
                         if isinstance(parsed, list):
                             data["allow_origins"] = parsed
                         else:
-                            data["allow_origins"] = [parsed] if parsed else ["*"]
+                            data["allow_origins"] = (
+                                [parsed] if parsed else ["*"]
+                            )
                     except (json.JSONDecodeError, TypeError):
                         data["allow_origins"] = [v] if v else ["*"]
         return data

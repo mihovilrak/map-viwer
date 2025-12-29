@@ -122,7 +122,8 @@ def add_layer_to_tegola_config(
         "    SELECT\n      gid,\n      geom\n    FROM %s\n  "  # noqa: UP031
         % table_name
     )
-    new_layer = f"""  [[maps.layers]]
+    new_layer = (
+        f"""  [[maps.layers]]
   name = "{layer_name}"
   provider_layer = "postgis.{table_name}"
   geometry_type = "{normalized_geom_type}"
@@ -130,7 +131,9 @@ def add_layer_to_tegola_config(
   sql = \"\"\"
   %s
   \"\"\"
-""" % sql_content
+"""
+        % sql_content
+    )
 
     updated_content = content[:insert_pos] + new_layer + content[insert_pos:]
     config_path.write_text(updated_content, encoding="utf-8")

@@ -64,11 +64,11 @@ def test_vector_ingestion_srid_is_3857(
     test_file = tmp_path / "test.geojson"
     test_file.write_text(
         "{"
-            '"type":"FeatureCollection",'
-            '"features":[{'
-                '"type":"Feature",'
-                '"geometry":{"type":"Point","coordinates":[0,0]},'
-            "}]"
+        '"type":"FeatureCollection",'
+        '"features":[{'
+        '"type":"Feature",'
+        '"geometry":{"type":"Point","coordinates":[0,0]},'
+        "}]"
         "}"
     )
 

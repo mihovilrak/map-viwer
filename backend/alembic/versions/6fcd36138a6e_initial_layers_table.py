@@ -16,7 +16,7 @@ import sqlalchemy as sa  # noqa: F401
 
 from alembic import op
 
-revision: str = '6fcd36138a6e'
+revision: str = "6fcd36138a6e"
 down_revision: str | None = None
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
