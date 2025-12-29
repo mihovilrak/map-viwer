@@ -1,0 +1,15 @@
+{
+  "id": "frontend/README",
+  "title": "README",
+  "description": "map-viewer v0.1.0",
+  "source": "@site/docs/frontend/README.md",
+  "sourceDirName": "frontend",
+  "slug": "/frontend/",
+  "permalink": "/docs/frontend/",
+  "draft": false,
+  "unlisted": false,
+  "editUrl": "https://github.com/your-org/map-viewer/tree/main/docs/docs/frontend/README.md",
+  "tags": [],
+  "version": "current",
+  "frontMatter": {}
+}

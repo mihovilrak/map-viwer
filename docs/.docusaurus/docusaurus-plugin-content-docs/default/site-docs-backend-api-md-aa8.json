@@ -1,0 +1,24 @@
+{
+  "id": "backend/api",
+  "title": "Backend API Reference",
+  "description": "The backend API is documented using Redoc.",
+  "source": "@site/docs/backend/api.md",
+  "sourceDirName": "backend",
+  "slug": "/backend/api",
+  "permalink": "/docs/backend/api",
+  "draft": false,
+  "unlisted": false,
+  "editUrl": "https://github.com/your-org/map-viewer/tree/main/docs/docs/backend/api.md",
+  "tags": [],
+  "version": "current",
+  "frontMatter": {},
+  "sidebar": "tutorialSidebar",
+  "previous": {
+    "title": "Backend Documentation",
+    "permalink": "/docs/backend/introduction"
+  },
+  "next": {
+    "title": "Database Schema Documentation",
+    "permalink": "/docs/database/schema"
+  }
+}

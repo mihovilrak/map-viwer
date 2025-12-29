@@ -1,0 +1,24 @@
+{
+  "id": "infrastructure/playbooks/troubleshooting",
+  "title": "Troubleshooting Runbook",
+  "description": "Common Issues",
+  "source": "@site/docs/infrastructure/playbooks/troubleshooting.md",
+  "sourceDirName": "infrastructure/playbooks",
+  "slug": "/infrastructure/playbooks/troubleshooting",
+  "permalink": "/docs/infrastructure/playbooks/troubleshooting",
+  "draft": false,
+  "unlisted": false,
+  "editUrl": "https://github.com/your-org/map-viewer/tree/main/docs/docs/infrastructure/playbooks/troubleshooting.md",
+  "tags": [],
+  "version": "current",
+  "frontMatter": {},
+  "sidebar": "tutorialSidebar",
+  "previous": {
+    "title": "Build and Deploy Runbook",
+    "permalink": "/docs/infrastructure/playbooks/build-and-deploy"
+  },
+  "next": {
+    "title": "Troubleshooting",
+    "permalink": "/docs/troubleshooting"
+  }
+}

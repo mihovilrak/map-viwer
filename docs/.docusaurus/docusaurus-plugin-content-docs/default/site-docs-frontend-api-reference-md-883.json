@@ -1,0 +1,24 @@
+{
+  "id": "frontend/api-reference",
+  "title": "TypeScript API Reference",
+  "description": "This page contains the complete TypeScript API reference generated from the frontend source code.",
+  "source": "@site/docs/frontend/api-reference.md",
+  "sourceDirName": "frontend",
+  "slug": "/frontend/api-reference",
+  "permalink": "/docs/frontend/api-reference",
+  "draft": false,
+  "unlisted": false,
+  "editUrl": "https://github.com/your-org/map-viewer/tree/main/docs/docs/frontend/api-reference.md",
+  "tags": [],
+  "version": "current",
+  "frontMatter": {},
+  "sidebar": "tutorialSidebar",
+  "previous": {
+    "title": "Frontend Documentation",
+    "permalink": "/docs/frontend/introduction"
+  },
+  "next": {
+    "title": "App",
+    "permalink": "/docs/frontend/functions/App"
+  }
+}

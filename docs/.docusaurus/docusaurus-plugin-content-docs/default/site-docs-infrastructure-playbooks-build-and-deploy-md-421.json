@@ -1,0 +1,24 @@
+{
+  "id": "infrastructure/playbooks/build-and-deploy",
+  "title": "Build and Deploy Runbook",
+  "description": "Prerequisites",
+  "source": "@site/docs/infrastructure/playbooks/build-and-deploy.md",
+  "sourceDirName": "infrastructure/playbooks",
+  "slug": "/infrastructure/playbooks/build-and-deploy",
+  "permalink": "/docs/infrastructure/playbooks/build-and-deploy",
+  "draft": false,
+  "unlisted": false,
+  "editUrl": "https://github.com/your-org/map-viewer/tree/main/docs/docs/infrastructure/playbooks/build-and-deploy.md",
+  "tags": [],
+  "version": "current",
+  "frontMatter": {},
+  "sidebar": "tutorialSidebar",
+  "previous": {
+    "title": "Nginx Configuration",
+    "permalink": "/docs/infrastructure/nginx-config"
+  },
+  "next": {
+    "title": "Troubleshooting Runbook",
+    "permalink": "/docs/infrastructure/playbooks/troubleshooting"
+  }
+}

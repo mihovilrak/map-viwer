@@ -1,0 +1,24 @@
+{
+  "id": "database/postgis-reference",
+  "title": "PostGIS Reference",
+  "description": "Spatial Reference Systems (SRID)",
+  "source": "@site/docs/database/postgis-reference.md",
+  "sourceDirName": "database",
+  "slug": "/database/postgis-reference",
+  "permalink": "/docs/database/postgis-reference",
+  "draft": false,
+  "unlisted": false,
+  "editUrl": "https://github.com/your-org/map-viewer/tree/main/docs/docs/database/postgis-reference.md",
+  "tags": [],
+  "version": "current",
+  "frontMatter": {},
+  "sidebar": "tutorialSidebar",
+  "previous": {
+    "title": "Database Schema Documentation",
+    "permalink": "/docs/database/schema"
+  },
+  "next": {
+    "title": "Database Migrations",
+    "permalink": "/docs/database/migrations"
+  }
+}

@@ -1,0 +1,26 @@
+.container {
+  margin-top: 1rem;
+}
+
+.iframe {
+  border: 1px solid var(--ifm-color-emphasis-200);
+  border-radius: 8px;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  width: 100%;
+}
+
+.link {
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--ifm-color-content-secondary);
+}
+
+.link a {
+  color: var(--ifm-color-primary);
+  text-decoration: none;
+}
+
+.link a:hover {
+  text-decoration: underline;
+}
+
