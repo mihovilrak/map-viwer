@@ -6,9 +6,9 @@ FastAPI ingests vector and raster data, stores vectors in PostGIS, converts rast
 
 1) Copy `.env.example` to `.env` and set credentials.  
 2) `docker compose -f infra/docker-compose.yml up --build`  
-3) Backend: http://localhost:8000/docs  
-4) Tegola tiles: http://localhost:8080/ (map name `mvt`, update config per layer)  
-5) Frontend dev server: http://localhost:5173
+3) Backend: <http://localhost:8000/docs>  
+4) Tegola tiles: <http://localhost:8080/> (map name `mvt`, update config per layer)  
+5) Frontend dev server: <http://localhost:5173>
 
 ## Key components
 
@@ -41,4 +41,3 @@ uv run pyright  # type checking
 - Python: Google Python Style Guide + docstrings; formatted with Black/isort.
 - TypeScript: Google style via ESLint + Prettier; strict TS config.
 - CI ready: add GitHub Actions per `Instructions.md` when repo is hosted.
-

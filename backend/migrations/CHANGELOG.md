@@ -9,6 +9,7 @@ This file documents all database schema changes made through Alembic migrations.
 **Description**: Creates the initial layers table for storing layer metadata.
 
 **Changes**:
+
 - Enables PostGIS extension if not already present
 - Creates `layers` table with the following schema:
   - `id` (TEXT, PRIMARY KEY): Unique identifier for the layer
@@ -65,4 +66,3 @@ uv run alembic current
 - All geometries stored in PostGIS must be in EPSG:3857 (Web Mercator)
 - The `layers` table is created automatically by `PostgresLayerRepository` on initialization
 - Migrations use raw SQL since the project doesn't use SQLAlchemy ORM models
-

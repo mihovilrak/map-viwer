@@ -13,4 +13,3 @@ Alembic migration files are stored in `backend/alembic/versions/`.
 ## Migration Management
 
 See `CHANGELOG.md` for migration workflow and commands.
-
