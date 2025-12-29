@@ -122,8 +122,7 @@ def test_tegola_integration_with_postgis(
                 conn,
             )
             cur.execute(
-                "SELECT DISTINCT ST_SRID(geom) FROM %s LIMIT 1",
-                (quoted_table,),
+                f"SELECT DISTINCT ST_SRID(geom) FROM {quoted_table} LIMIT 1",
             )
             result = cur.fetchone()
             assert result is not None
@@ -154,11 +153,11 @@ def test_tegola_integration_with_postgis(
             pk_column = pk_result[0] if pk_result else "gid"
 
             cur.execute(
-                """
+                f"""
                 SELECT ST_AsMVT(q, 'test_points', 4096, 'geom')
                 FROM (
                     SELECT
-                        %(pk_column)s,
+                        {pk_column},
                         ST_AsMVTGeom(
                             geom,
                             ST_TileEnvelope(0, 0, 0),
@@ -166,11 +165,10 @@ def test_tegola_integration_with_postgis(
                             256,
                             true
                         ) AS geom
-                    FROM %(table)s
+                    FROM {quoted_table}
                     WHERE geom && ST_TileEnvelope(0, 0, 0)
                 ) AS q
                 """,
-                {"pk_column": pk_column, "table": quoted_table},
             )
             mvt_result = cur.fetchone()
             assert mvt_result is not None
@@ -235,8 +233,7 @@ def test_tegola_integration_multiple_geometries(
                     conn,
                 )
                 cur.execute(
-                    "SELECT DISTINCT ST_SRID(geom) FROM %s LIMIT 1",
-                    (quoted_table,),
+                    f"SELECT DISTINCT ST_SRID(geom) FROM {quoted_table} LIMIT 1",
                 )
                 result = cur.fetchone()
                 assert result is not None
@@ -263,11 +260,11 @@ def test_tegola_integration_multiple_geometries(
                 pk_column = pk_result[0] if pk_result else "gid"
 
                 cur.execute(
-                    """
-                    SELECT ST_AsMVT(q, %(table)s, 4096, 'geom')
+                    f"""
+                    SELECT ST_AsMVT(q, '{table_name}', 4096, 'geom')
                     FROM (
                         SELECT
-                            %(pk_column)s,
+                            {pk_column},
                             ST_AsMVTGeom(
                                 geom,
                                 ST_TileEnvelope(0, 0, 0),
@@ -275,11 +272,10 @@ def test_tegola_integration_multiple_geometries(
                                 256,
                                 true
                             ) AS geom
-                        FROM %(table)s
+                        FROM {quoted_table}
                         WHERE geom && ST_TileEnvelope(0, 0, 0)
                     ) AS q
                     """,
-                    {"table": quoted_table, "pk_column": pk_column},
                 )
                 mvt_result = cur.fetchone()
                 assert mvt_result is not None

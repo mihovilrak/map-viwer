@@ -36,10 +36,20 @@ if TYPE_CHECKING:
 
 
 def test_build_mvt_sql_contains_layer() -> None:
-    """Test that the SQL contains the layer name."""
-    sql = tiles_postgis.build_mvt_sql("public.demo")
-    assert "public.demo" in sql
-    assert "ST_AsMVT" in sql
+    """Test that the SQL contains the quoted layer name."""
+    from unittest import mock
+
+    import psycopg2.extensions
+
+    mock_conn = mock.Mock(spec=psycopg2.extensions.connection)
+    mock_conn.get_dsn_parameters.return_value = {}
+    with mock.patch(
+        "psycopg2.extensions.quote_ident",
+        return_value='"public"."demo"',
+    ):
+        sql = tiles_postgis.build_mvt_sql("public.demo", mock_conn)
+        assert '"public"."demo"' in sql
+        assert "ST_AsMVT" in sql
 
 
 def test_raster_tile_redirect(
