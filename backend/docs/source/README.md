@@ -99,14 +99,19 @@ uv run uvicorn app.main:app --reload
 1. Set up environment variables:
 
 ```bash
-# Copy .env.example to .env and configure
+# Copy .env.example from project root to .env and configure
 # Required variables:
 # - DATABASE_URL: PostgreSQL connection string
 # - TEGOLA_BASE_URL: Tegola service URL (default: http://localhost:8080)
-# - ALLOW_ORIGINS: CORS allowed origins (comma-separated)
-# - UPLOAD_DIR: Directory for temporary file uploads
-# - MAX_UPLOAD_SIZE: Maximum file size in bytes (default: 536870912 = 512MB)
+# Optional variables:
+# - STORAGE_DIR: Directory for temporary file uploads (default: /tmp/map_viewer/uploads)
+# - RASTER_CACHE_DIR: Directory for COG storage (default: /tmp/map_viewer/cog)
+# - ALLOW_ORIGINS: CORS allowed origins, comma-separated (default: *)
+# - MAX_UPLOAD_SIZE_BYTES: Maximum file size in bytes (default: 536870912 = 512MB)
+# - TEGOLA_CONFIG_PATH: Path to Tegola config file (optional, for automated map generation)
 ```
+
+See `.env.example` in the project root for all available options with descriptions.
 
 1. Run the development server:
 
@@ -223,9 +228,13 @@ Business logic is separated into service modules:
 | ---------- | ------------- | --------- |
 | `DATABASE_URL` | PostgreSQL connection string | Required |
 | `TEGOLA_BASE_URL` | Tegola service URL | `http://localhost:8080` |
-| `ALLOW_ORIGINS` | CORS allowed origins (comma-separated) | `http://localhost:5173` |
-| `UPLOAD_DIR` | Temporary upload directory | `/tmp/uploads` |
-| `MAX_UPLOAD_SIZE` | Maximum file size in bytes | `536870912` (512MB) |
+| `STORAGE_DIR` | Temporary upload directory | `/tmp/map_viewer/uploads` |
+| `RASTER_CACHE_DIR` | COG storage directory | `/tmp/map_viewer/cog` |
+| `ALLOW_ORIGINS` | CORS allowed origins (comma-separated, use `*` for all) | `*` |
+| `MAX_UPLOAD_SIZE_BYTES` | Maximum file size in bytes | `536870912` (512MB) |
+| `TEGOLA_CONFIG_PATH` | Path to Tegola config file (optional) | `None` |
+
+**Note**: Copy `.env.example` from the project root to `.env` and update values as needed.
 
 ## Dependencies
 
