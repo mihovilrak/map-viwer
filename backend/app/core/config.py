@@ -18,7 +18,9 @@ Example:
 """
 
 import functools
+import json
 import pathlib
+from typing import Annotated
 
 import pydantic
 import pydantic_settings
@@ -61,13 +63,38 @@ class Settings(pydantic_settings.BaseSettings):
     raster_cache_dir: pathlib.Path = pathlib.Path("/tmp/map_viewer/cog")
     tegola_base_url: pydantic.AnyHttpUrl | str = "http://localhost:8080"
     tegola_config_path: pathlib.Path | None = None
-    allow_origins: list[str] = ["*"]
+    allow_origins: list[str] = pydantic.Field(
+        default=["*"],
+        exclude=True,
+    )
     max_upload_size_bytes: int = 512 * 1024 * 1024
+
+    @pydantic.model_validator(mode="before")
+    @classmethod
+    def parse_allow_origins(cls, data: dict | object) -> dict | object:
+        """Parse allow_origins from environment variable or use default."""
+        if isinstance(data, dict):
+            if "allow_origins" in data:
+                v = data["allow_origins"]
+                if v is None or v == "":
+                    data["allow_origins"] = ["*"]
+                elif isinstance(v, str):
+                    try:
+                        parsed = json.loads(v)
+                        if isinstance(parsed, list):
+                            data["allow_origins"] = parsed
+                        else:
+                            data["allow_origins"] = [parsed] if parsed else ["*"]
+                    except (json.JSONDecodeError, TypeError):
+                        data["allow_origins"] = [v] if v else ["*"]
+        return data
 
     model_config = pydantic_settings.SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
         case_sensitive=False,
+        env_ignore_empty=True,
+        env_prefix="",
     )
 
     def ensure_directories(self) -> None:
