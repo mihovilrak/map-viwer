@@ -26,7 +26,7 @@ uv pip install -r backend/requirements.txt
 uv run ruff check backend
 uv run ruff format backend
 uv run pytest
-uv run pyright  # type checking
+uv run ty
 ```
 
 ## Tests
@@ -38,6 +38,6 @@ uv run pyright  # type checking
 
 ## Style & quality
 
-- Python: Google Python Style Guide + docstrings; formatted with Black/isort.
+- Python: Google Python Style Guide + docstrings; formatted with Ruff.
 - TypeScript: Google style via ESLint + Prettier; strict TS config.
-- CI ready: add GitHub Actions per `Instructions.md` when repo is hosted.
+- CI ready: GitHub Actions.
