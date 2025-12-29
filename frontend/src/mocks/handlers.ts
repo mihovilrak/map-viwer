@@ -14,18 +14,19 @@ export const handlers: HttpHandler[] = [
         id: "1",
         name: "sample_vector_layer",
         provider: "postgis",
-        bbox: [-180, -85, 180, 85],
+        bbox: [-122.6, 37.4, -122.0, 38.0],
       },
       {
         id: "2",
         name: "sample_raster_layer",
         provider: "cog",
-        bbox: [-100, 30, -80, 50],
+        bbox: [-74.05, 40.70, -73.90, 40.80],
       },
       {
         id: "3",
         name: "sample_layer_no_bbox",
         provider: "geopackage",
+        bbox: [-73.98, 40.76, -73.94, 40.80],
       },
     ];
 
