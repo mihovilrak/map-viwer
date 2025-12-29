@@ -285,15 +285,28 @@ npm run preview
 
 ## Docker
 
-The frontend can be containerized. See the main project `docker-compose.yml` for the full setup, or build manually:
+### Dev
+
+The frontend is included in the main project `docker-compose.yml` for development. See the root `README.md` for instructions.
+
+### Production
+
+A production Dockerfile is provided that builds the frontend and serves it with nginx:
 
 ```bash
-# Build
+# Build production image
 docker build -t map-viewer-frontend .
 
-# Run
-docker run -p 5173:80 map-viewer-frontend
+# Run (serves on port 80)
+docker run -p 80:80 map-viewer-frontend
 ```
+
+The production image uses a multi-stage build:
+
+1. **Build stage**: Node.js builds the static assets
+2. **Production stage**: nginx serves the static files
+
+For production deployment with all services, use `infra/docker-compose.prod.yml`. The frontend container includes nginx which serves static files and proxies API/tile requests to backend and Tegola services.
 
 ## Troubleshooting
 
