@@ -8,7 +8,7 @@ The documentation generation requires the backend API to be running for OpenAPI/
 
 ```powershell
 # Start PostGIS + FastAPI backend
-docker compose -f docker-compose.docs.yml up -d
+docker compose -f infra/docker-compose.docs.yml up -d
 
 # Wait for services to be healthy (check status)
 docker compose -f docker-compose.docs.yml ps

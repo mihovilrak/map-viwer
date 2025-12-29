@@ -15,10 +15,10 @@ This directory contains the Docusaurus documentation site that unifies all gener
 1. **Start the backend services** (required for OpenAPI/Redoc generation):
 
    ```powershell
-   docker compose -f docker-compose.docs.yml up -d
+   docker compose -f infra/docker-compose.docs.yml up -d
    ```
 
-   Wait for services to be healthy (check with `docker compose -f docker-compose.docs.yml ps`).
+   Wait for services to be healthy (check with `docker compose -f infra/docker-compose.docs.yml ps`).
 
 2. **Install Docusaurus dependencies**:
 
@@ -87,7 +87,7 @@ These are then integrated into the Docusaurus site via static files and Markdown
 
 ### Backend not running
 
-If the backend services aren't running, some documentation generation steps will be skipped. Make sure `docker compose -f docker-compose.docs.yml up -d` is running.
+If the backend services aren't running, some documentation generation steps will be skipped. Make sure `docker compose -f infra/docker-compose.docs.yml up -d` is running.
 
 ### Port conflicts
 
