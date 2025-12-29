@@ -85,8 +85,8 @@ The application will be available at `http://localhost:5173`.
 | `npm run typecheck`       | Type check with TypeScript compiler            |
 | `npm run format`          | Format code with Prettier                      |
 | `npm run format:check`    | Check code formatting                          |
-| `npm run storybook`       | Start Storybook development server             |
-| `npm run build-storybook` | Build static Storybook documentation           |
+| `npm run ladle`           | Start Ladle development server                 |
+| `npm run ladle:build`     | Build static Ladle documentation               |
 | `npm run e2e`             | Run end-to-end tests (Playwright)              |
 
 ### Code Quality
@@ -96,7 +96,7 @@ The project uses:
 - **ESLint**: Linting with Google TypeScript style guide
 - **Prettier**: Code formatting
 - **TypeScript**: Strict type checking
-- **Storybook**: Interactive component documentation and development
+- **Ladle**: Interactive component documentation and development
 
 Run code quality checks:
 
@@ -160,63 +160,23 @@ npm run e2e
 
 ### Documentation
 
-The project uses [Storybook](https://storybook.js.org/) for interactive component documentation and development.
+The project uses [Ladle](https://ladle.dev/) for interactive component documentation and development.
 
-#### Start Storybook
+#### Start Ladle
 
 ```bash
-npm run storybook
+npm run ladle
 ```
 
-This will start the Storybook development server at `http://localhost:6006`.
+This will start the Ladle development server at `http://localhost:61000`.
 
 #### Build Static Documentation
 
 ```bash
-npm run build-storybook
+npm run ladle:build
 ```
 
-This generates a static build of Storybook in the `storybook-static/` directory that can be deployed to any static hosting service.
-
-**Build and copy to docs directory:**
-
-```bash
-npm run docs
-```
-
-This builds Storybook and automatically copies it to the `docs/` directory.
-
-**Viewing the built documentation:**
-
-⚠️ **Important**: Storybook static builds use ES modules which require a web server. Opening `docs/index.html` directly in a browser will show a blank screen due to CORS restrictions.
-
-**Recommended: Use the built-in serve script:**
-
-```bash
-npm run docs:serve
-```
-
-This will:
-
-- Start a local web server on port 8080
-- Automatically open the documentation in your browser
-- Serve the docs from the `docs/` directory
-
-**Alternative: Manual web server:**
-
-1. **Using Python**:
-
-   ```bash
-   cd docs
-   python -m http.server 8000
-   # Then open http://localhost:8000 in your browser
-   ```
-
-2. **Using Node.js http-server**:
-
-   ```bash
-   npx http-server docs -p 8000
-   ```
+This generates a static build of Ladle in the `build/ladle/` directory that can be deployed to any static hosting service.
 
 The built documentation includes:
 
@@ -227,7 +187,7 @@ The built documentation includes:
 
 #### Writing Stories
 
-Stories are written in `.stories.tsx` files alongside components. They provide:
+Stories are written in `.stories.tsx` or `.stories.mdx` files alongside components. They provide:
 
 - **Interactive Component Playground**: Test components in isolation
 - **Visual Documentation**: See all component states and variations
@@ -237,22 +197,18 @@ Stories are written in `.stories.tsx` files alongside components. They provide:
 Example story structure:
 
 ```typescript
-import type { Meta, StoryObj } from "@storybook/react";
 import MyComponent from "./MyComponent";
 
-const meta: Meta<typeof MyComponent> = {
-  title: "Components/MyComponent",
-  component: MyComponent,
-  tags: ["autodocs"],
+export const Default = () => {
+  return <MyComponent />;
 };
 
-export default meta;
-type Story = StoryObj<typeof MyComponent>;
-
-export const Default: Story = {};
+Default.meta = {
+  title: "Components/MyComponent",
+};
 ```
 
-See [Storybook documentation](https://storybook.js.org/docs) for more details.
+See [Ladle documentation](https://ladle.dev/docs) for more details.
 
 ## Architecture
 
@@ -299,7 +255,7 @@ API base URL is configurable via `VITE_API_BASE_URL` environment variable.
 - `@playwright/test`: End-to-end testing
 - `eslint` / `@typescript-eslint/*`: Linting
 - `prettier`: Code formatting
-- `@storybook/*`: Storybook for component documentation
+- `@ladle/react`: Ladle for component documentation
 
 See `package.json` for complete list.
 

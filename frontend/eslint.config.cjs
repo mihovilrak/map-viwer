@@ -13,8 +13,7 @@ module.exports = [
       "coverage/**",
       "dist/**",
       "node_modules/**",
-      "docs/**",
-      "storybook-static/**",
+      "build/**",
     ],
   },
   {

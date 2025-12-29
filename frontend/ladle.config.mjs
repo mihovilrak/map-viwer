@@ -20,12 +20,6 @@ export default {
       },
       conditions: ["import", "module", "browser", "default"],
     },
-    optimizeDeps: {
-      exclude: ["msw", "msw/browser"],
-    },
-    ssr: {
-      noExternal: ["msw"],
-    },
   },
 };
 
