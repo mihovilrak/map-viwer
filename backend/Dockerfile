@@ -33,6 +33,8 @@ COPY app ./app
 COPY tests ./tests
 COPY conftest.py ./
 COPY sample-data ./sample-data
+COPY alembic.ini ./
+COPY alembic ./alembic
 
 EXPOSE 8000
 
