@@ -10,12 +10,14 @@ Interactive component documentation is available via Ladle:
 
 import IframeEmbed from '@site/src/components/IframeEmbed';
 
+<!-- markdownlint-disable MD033 -->
 <IframeEmbed
   src="/ladle/index.html"
   title="Ladle Component Explorer"
   height="800px"
   linkText="Open in new tab"
 />
+<!-- markdownlint-enable MD033 -->
 
 ## TypeScript API Reference
 

@@ -8,12 +8,14 @@ The backend API is documented using Redoc.
 
 import IframeEmbed from '@site/src/components/IframeEmbed';
 
+<!-- markdownlint-disable MD033 -->
 <IframeEmbed
   src="/backend/api.html"
   title="FastAPI Redoc Documentation"
   height="800px"
   linkText="Open in new tab"
 />
+<!-- markdownlint-enable MD033 -->
 
 ## OpenAPI Specification
 
