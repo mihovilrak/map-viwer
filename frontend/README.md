@@ -15,7 +15,7 @@ The frontend provides:
 
 ## Project Structure
 
-```
+```bash
 frontend/
 ├── src/
 │   ├── App.tsx              # Main application component
@@ -45,14 +45,14 @@ frontend/
 
 ### Installation
 
-1. Install dependencies:
+#### 1. Install dependencies
 
 ```bash
 cd frontend
 npm install
 ```
 
-2. Set up environment variables:
+#### 2. Set up environment variables
 
 ```bash
 # Create .env file (optional)
@@ -61,7 +61,7 @@ npm install
 
 If `VITE_API_BASE_URL` is not set, the app defaults to the current origin or `http://localhost:8000`.
 
-3. Start the development server:
+#### 3. Start the development server
 
 ```bash
 npm run dev
@@ -213,6 +213,7 @@ This will:
    ```
 
 2. **Using Node.js http-server**:
+
    ```bash
    npx http-server docs -p 8000
    ```
