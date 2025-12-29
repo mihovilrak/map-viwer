@@ -20,6 +20,7 @@ Example:
 import functools
 import json
 import pathlib
+from typing import Any, cast
 
 import pydantic
 import pydantic_settings
@@ -70,24 +71,25 @@ class Settings(pydantic_settings.BaseSettings):
 
     @pydantic.model_validator(mode="before")
     @classmethod
-    def parse_allow_origins(cls, data: dict | object) -> dict | object:
+    def parse_allow_origins(cls, data: object) -> object:
         """Parse allow_origins from environment variable or use default."""
         if isinstance(data, dict):
-            if "allow_origins" in data:
-                v = data["allow_origins"]
+            data_dict = cast(dict[str, Any], data)
+            if "allow_origins" in data_dict:
+                v = data_dict.get("allow_origins")
                 if v is None or v == "":
-                    data["allow_origins"] = ["*"]
+                    data_dict["allow_origins"] = ["*"]
                 elif isinstance(v, str):
                     try:
                         parsed = json.loads(v)
                         if isinstance(parsed, list):
-                            data["allow_origins"] = parsed
+                            data_dict["allow_origins"] = parsed
                         else:
-                            data["allow_origins"] = (
+                            data_dict["allow_origins"] = (
                                 [parsed] if parsed else ["*"]
                             )
                     except (json.JSONDecodeError, TypeError):
-                        data["allow_origins"] = [v] if v else ["*"]
+                        data_dict["allow_origins"] = [v] if v else ["*"]
         return data
 
     model_config = pydantic_settings.SettingsConfigDict(
