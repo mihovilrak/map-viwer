@@ -35,7 +35,8 @@ backend/
 │   │   └── gdal_helpers.py   # GDAL/ogr2ogr utilities
 │   └── main.py           # FastAPI application entrypoint
 ├── tests/                # Test suite (pytest)
-├── requirements.txt      # Python dependencies
+├── pyproject.toml       # Python project configuration (uv)
+├── uv.lock              # Locked dependencies (uv)
 ├── Dockerfile           # Container image definition
 └── conftest.py          # Pytest configuration
 ```
@@ -249,7 +250,7 @@ Key dependencies:
 - `ruff`: Code formatting and linting
 - `ty`: Type checking
 
-See `requirements.txt` for complete list.
+See `pyproject.toml` for complete list. Dependencies are managed with `uv`.
 
 ## Docker
 

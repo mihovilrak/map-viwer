@@ -24,9 +24,8 @@ WORKDIR /app
 RUN pip install --no-cache-dir uv
 
 COPY pyproject.toml uv.lock ./
-COPY requirements.txt ./
 
-RUN uv pip install --system -r requirements.txt \
+RUN uv sync --frozen \
    && uv pip install --system pytest pytest-cov pytest-asyncio testcontainers[postgres]
 
 COPY app ./app

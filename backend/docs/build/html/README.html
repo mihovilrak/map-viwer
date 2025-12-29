@@ -127,28 +127,29 @@
 </section>
 <section id="project-structure">
 <h2>Project Structure<a class="headerlink" href="#project-structure" title="Link to this heading"></a></h2>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>backend/
-├── app/
-│   ├── api/              # FastAPI route handlers
-│   │   ├── ingest.py     # File upload and ingestion endpoints
-│   │   ├── layers.py     # Layer metadata endpoints
-│   │   └── tiles.py      # Vector/raster tile serving endpoints
-│   ├── core/
-│   │   └── config.py     # Settings and configuration management
-│   ├── db/
-│   │   ├── database.py   # Repository pattern for layer metadata
-│   │   └── models.py      # Database models and schemas
-│   ├── services/         # Business logic layer
-│   │   ├── ingest_raster.py  # Raster ingestion service
-│   │   ├── ingest_vector.py  # Vector ingestion service
-│   │   └── tiles_postgis.py  # PostGIS tile utilities
-│   ├── utils/
-│   │   └── gdal_helpers.py   # GDAL/ogr2ogr utilities
-│   └── main.py           # FastAPI application entrypoint
-├── tests/                # Test suite (pytest)
-├── requirements.txt      # Python dependencies
-├── Dockerfile           # Container image definition
-└── conftest.py          # Pytest configuration
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>backend/
+├──<span class="w"> </span>app/
+│<span class="w">   </span>├──<span class="w"> </span>api/<span class="w">              </span><span class="c1"># FastAPI route handlers</span>
+│<span class="w">   </span>│<span class="w">   </span>├──<span class="w"> </span>ingest.py<span class="w">     </span><span class="c1"># File upload and ingestion endpoints</span>
+│<span class="w">   </span>│<span class="w">   </span>├──<span class="w"> </span>layers.py<span class="w">     </span><span class="c1"># Layer metadata endpoints</span>
+│<span class="w">   </span>│<span class="w">   </span>└──<span class="w"> </span>tiles.py<span class="w">      </span><span class="c1"># Vector/raster tile serving endpoints</span>
+│<span class="w">   </span>├──<span class="w"> </span>core/
+│<span class="w">   </span>│<span class="w">   </span>└──<span class="w"> </span>config.py<span class="w">     </span><span class="c1"># Settings and configuration management</span>
+│<span class="w">   </span>├──<span class="w"> </span>db/
+│<span class="w">   </span>│<span class="w">   </span>├──<span class="w"> </span>database.py<span class="w">   </span><span class="c1"># Repository pattern for layer metadata</span>
+│<span class="w">   </span>│<span class="w">   </span>└──<span class="w"> </span>models.py<span class="w">      </span><span class="c1"># Database models and schemas</span>
+│<span class="w">   </span>├──<span class="w"> </span>services/<span class="w">         </span><span class="c1"># Business logic layer</span>
+│<span class="w">   </span>│<span class="w">   </span>├──<span class="w"> </span>ingest_raster.py<span class="w">  </span><span class="c1"># Raster ingestion service</span>
+│<span class="w">   </span>│<span class="w">   </span>├──<span class="w"> </span>ingest_vector.py<span class="w">  </span><span class="c1"># Vector ingestion service</span>
+│<span class="w">   </span>│<span class="w">   </span>└──<span class="w"> </span>tiles_postgis.py<span class="w">  </span><span class="c1"># PostGIS tile utilities</span>
+│<span class="w">   </span>├──<span class="w"> </span>utils/
+│<span class="w">   </span>│<span class="w">   </span>└──<span class="w"> </span>gdal_helpers.py<span class="w">   </span><span class="c1"># GDAL/ogr2ogr utilities</span>
+│<span class="w">   </span>└──<span class="w"> </span>main.py<span class="w">           </span><span class="c1"># FastAPI application entrypoint</span>
+├──<span class="w"> </span>tests/<span class="w">                </span><span class="c1"># Test suite (pytest)</span>
+├──<span class="w"> </span>pyproject.toml<span class="w">       </span><span class="c1"># Python project configuration (uv)</span>
+├──<span class="w"> </span>uv.lock<span class="w">              </span><span class="c1"># Locked dependencies (uv)</span>
+├──<span class="w"> </span>Dockerfile<span class="w">           </span><span class="c1"># Container image definition</span>
+└──<span class="w"> </span>conftest.py<span class="w">          </span><span class="c1"># Pytest configuration</span>
 </pre></div>
 </div>
 </section>
@@ -179,7 +180,7 @@ curl<span class="w"> </span>-LsSf<span class="w"> </span>https://astral.sh/uv/in
 pip<span class="w"> </span>install<span class="w"> </span>uv
 </pre></div>
 </div>
-<ol class="arabic simple" start="2">
+<ol class="arabic simple">
 <li><p>Navigate to the backend directory and sync dependencies:</p></li>
 </ol>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">cd</span><span class="w"> </span>backend
@@ -192,7 +193,7 @@ uv<span class="w"> </span>sync
 <li><p>Install all dependencies from <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code></p></li>
 <li><p>Install development dependencies (pytest, ruff, etc.)</p></li>
 </ul>
-<ol class="arabic simple" start="3">
+<ol class="arabic simple">
 <li><p>(Optional) Activate the virtual environment manually:</p></li>
 </ol>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># On Windows (PowerShell)</span>
@@ -208,19 +209,23 @@ uv<span class="w"> </span>run<span class="w"> </span>ruff<span class="w"> </span
 uv<span class="w"> </span>run<span class="w"> </span>uvicorn<span class="w"> </span>app.main:app<span class="w"> </span>--reload
 </pre></div>
 </div>
-<ol class="arabic simple" start="4">
+<ol class="arabic simple">
 <li><p>Set up environment variables:</p></li>
 </ol>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># Copy .env.example to .env and configure</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># Copy .env.example from project root to .env and configure</span>
 <span class="c1"># Required variables:</span>
 <span class="c1"># - DATABASE_URL: PostgreSQL connection string</span>
 <span class="c1"># - TEGOLA_BASE_URL: Tegola service URL (default: http://localhost:8080)</span>
-<span class="c1"># - ALLOW_ORIGINS: CORS allowed origins (comma-separated)</span>
-<span class="c1"># - UPLOAD_DIR: Directory for temporary file uploads</span>
-<span class="c1"># - MAX_UPLOAD_SIZE: Maximum file size in bytes (default: 536870912 = 512MB)</span>
+<span class="c1"># Optional variables:</span>
+<span class="c1"># - STORAGE_DIR: Directory for temporary file uploads (default: /tmp/map_viewer/uploads)</span>
+<span class="c1"># - RASTER_CACHE_DIR: Directory for COG storage (default: /tmp/map_viewer/cog)</span>
+<span class="c1"># - ALLOW_ORIGINS: CORS allowed origins, comma-separated (default: *)</span>
+<span class="c1"># - MAX_UPLOAD_SIZE_BYTES: Maximum file size in bytes (default: 536870912 = 512MB)</span>
+<span class="c1"># - TEGOLA_CONFIG_PATH: Path to Tegola config file (optional, for automated map generation)</span>
 </pre></div>
 </div>
-<ol class="arabic simple" start="5">
+<p>See <code class="docutils literal notranslate"><span class="pre">.env.example</span></code> in the project root for all available options with descriptions.</p>
+<ol class="arabic simple">
 <li><p>Run the development server:</p></li>
 </ol>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>run<span class="w"> </span>uvicorn<span class="w"> </span>app.main:app<span class="w"> </span>--reload
@@ -368,20 +373,29 @@ pytest
 <td><p>Tegola service URL</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">http://localhost:8080</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ALLOW_ORIGINS</span></code></p></td>
-<td><p>CORS allowed origins (comma-separated)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">http://localhost:5173</span></code></p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">UPLOAD_DIR</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">STORAGE_DIR</span></code></p></td>
 <td><p>Temporary upload directory</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">/tmp/uploads</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">/tmp/map_viewer/uploads</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MAX_UPLOAD_SIZE</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">RASTER_CACHE_DIR</span></code></p></td>
+<td><p>COG storage directory</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">/tmp/map_viewer/cog</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ALLOW_ORIGINS</span></code></p></td>
+<td><p>CORS allowed origins (comma-separated, use <code class="docutils literal notranslate"><span class="pre">*</span></code> for all)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">*</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">MAX_UPLOAD_SIZE_BYTES</span></code></p></td>
 <td><p>Maximum file size in bytes</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">536870912</span></code> (512MB)</p></td>
 </tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">TEGOLA_CONFIG_PATH</span></code></p></td>
+<td><p>Path to Tegola config file (optional)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+</tr>
 </tbody>
 </table>
+<p><strong>Note</strong>: Copy <code class="docutils literal notranslate"><span class="pre">.env.example</span></code> from the project root to <code class="docutils literal notranslate"><span class="pre">.env</span></code> and update values as needed.</p>
 </section>
 <section id="dependencies">
 <h2>Dependencies<a class="headerlink" href="#dependencies" title="Link to this heading"></a></h2>
@@ -396,7 +410,7 @@ pytest
 <li><p><code class="docutils literal notranslate"><span class="pre">ruff</span></code>: Code formatting and linting</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">ty</span></code>: Type checking</p></li>
 </ul>
-<p>See <code class="docutils literal notranslate"><span class="pre">requirements.txt</span></code> for complete list.</p>
+<p>See <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> for complete list. Dependencies are managed with <code class="docutils literal notranslate"><span class="pre">uv</span></code>.</p>
 </section>
 <section id="docker">
 <h2>Docker<a class="headerlink" href="#docker" title="Link to this heading"></a></h2>
