@@ -33,4 +33,9 @@
 **/.env.*
 !**/.env.example
 **/*.storybook/
+**/storybook-static/
+**/frontend/docs/
+**/frontend/build/ladle/
+docs/_generated/
+**/src/api-client/index.ts
 Instructions*.md
