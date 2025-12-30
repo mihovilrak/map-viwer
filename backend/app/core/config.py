@@ -65,7 +65,6 @@ class Settings(pydantic_settings.BaseSettings):
     tegola_config_path: pathlib.Path | None = None
     allow_origins: list[str] = pydantic.Field(
         default=["*"],
-        exclude=True,
     )
     max_upload_size_bytes: int = 512 * 1024 * 1024
 
@@ -75,9 +74,9 @@ class Settings(pydantic_settings.BaseSettings):
         """Parse allow_origins from environment variable or use default."""
         if isinstance(data, dict):
             data_dict = cast(dict[str, Any], data)
-            if "allow_origins" in data_dict:
-                v = data_dict.get("allow_origins")
-                if v is None or v == "":
+            v = data_dict.get("allow_origins") or data_dict.get("ALLOW_ORIGINS")
+            if v is not None:
+                if v == "":
                     data_dict["allow_origins"] = ["*"]
                 elif isinstance(v, str):
                     try:
@@ -90,6 +89,8 @@ class Settings(pydantic_settings.BaseSettings):
                             )
                     except (json.JSONDecodeError, TypeError):
                         data_dict["allow_origins"] = [v] if v else ["*"]
+                if "ALLOW_ORIGINS" in data_dict:
+                    del data_dict["ALLOW_ORIGINS"]
         return data
 
     model_config = pydantic_settings.SettingsConfigDict(

@@ -48,6 +48,7 @@ services:
     environment:
       DATABASE_URL: postgresql://gis:gis@postgres:5432/gis
       TEGOLA_BASE_URL: http://tegola:8080
+      ALLOW_ORIGINS: '["http://localhost:5173"]'
     depends_on:
       postgres:
         condition: service_healthy

@@ -164,11 +164,17 @@ class PostgresLayerRepository(LayerRepositoryProtocol):
 
         Creates the PostGIS extension if not present and creates the layers
         table if it doesn't exist. Called automatically on initialization.
+        Handles race conditions and duplicate key errors gracefully.
         """
+        import psycopg2.errors  # noqa: PLC0415
+
         with self._connection() as conn, conn.cursor() as cur:
             cur.execute("CREATE EXTENSION IF NOT EXISTS postgis;")
-            cur.execute(self.CREATE_TABLE_SQL)
-            conn.commit()
+            try:
+                cur.execute(self.CREATE_TABLE_SQL)
+                conn.commit()
+            except psycopg2.errors.UniqueViolation:
+                conn.rollback()
 
     def add(self, layer: db_models.LayerMetadata) -> db_models.LayerMetadata:
         with self._connection() as conn, conn.cursor() as cur:
