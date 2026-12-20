@@ -42,7 +42,7 @@
 
 ## Project-Specific Patterns
 
-See `CLAUDE.md` for commands, architecture and conventions. It is the
+See `AGENTS.md` for commands, architecture and conventions. It is the
 up-to-date reference; keep this section short.
 
 - ALL data is reprojected to EPSG:3857 at ingestion (`ogr2ogr -t_srs

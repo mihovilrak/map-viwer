@@ -87,7 +87,7 @@ make docs              # Sphinx docs (warnings are errors)
 
 Further reading: [backend/README.md](backend/README.md),
 [frontend/README.md](frontend/README.md), [infra/README.md](infra/README.md),
-[docs/README.md](docs/README.md) and [CLAUDE.md](CLAUDE.md), which covers
+[docs/README.md](docs/README.md) and [AGENTS.md](AGENTS.md), which covers
 conventions for contributors and AI assistants.
 
 ## CI
