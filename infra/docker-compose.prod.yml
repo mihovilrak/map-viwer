@@ -48,12 +48,13 @@ services:
       backend:
         condition: service_healthy
     ports:
-      - "${HTTP_PORT:-80}:80"
+      - "${HTTP_PORT:-80}:8080"
     volumes:
-      - nginx_tile_cache:/var/cache/nginx/tiles
+      # Renamed from nginx_tile_cache, which was owned by root.
+      - tile_cache:/var/cache/nginx/tiles
     restart: unless-stopped
 
 volumes:
   postgres_data:
   backend_data:
-  nginx_tile_cache:
+  tile_cache:

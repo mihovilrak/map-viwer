@@ -68,7 +68,8 @@ origin directly, set `VITE_API_BASE_URL` when you build.
 ## Production image
 
 `Dockerfile` builds the app with `node:26-alpine` and serves `dist/` from
-`nginx:1.31-alpine`. nginx proxies `/api`, `/tiles` and `/health` to the
+`nginxinc/nginx-unprivileged:1.31-alpine`, which runs nginx as a non-root
+user on port 8080 (published as `HTTP_PORT`, default 80). nginx proxies `/api`, `/tiles` and `/health` to the
 `backend` service and caches tiles in `/var/cache/nginx/tiles`. It also
 rate-limits the API and sends a strict CSP. You can review the full config in
 [`nginx.conf`](nginx.conf).

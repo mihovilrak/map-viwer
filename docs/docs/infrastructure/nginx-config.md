@@ -9,6 +9,10 @@ There are two nginx layers:
 
 ## Container config (`frontend/nginx.conf`)
 
+The image is `nginxinc/nginx-unprivileged`: nginx runs as uid 101 and listens
+on port 8080 inside the container. Compose publishes it as `HTTP_PORT`
+(default 80), so nothing changes for clients.
+
 ### Routing
 
 | Location                     | Behaviour                                                         |
@@ -43,7 +47,7 @@ location /tiles/ {
 }
 ```
 
-The cache lives in the `nginx_tile_cache` volume. Layer ids are never reused,
+The cache lives in the `tile_cache` volume. Layer ids are never reused,
 so cached tiles cannot be served for a different layer, but tiles of a deleted
 layer stay in the cache until they expire.
 

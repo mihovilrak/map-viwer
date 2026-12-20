@@ -2,7 +2,7 @@
 
 Docker Compose stacks for development, production, tests and docs tooling.
 All images are pinned to current releases: `postgis/postgis:19-3.7`,
-`python:3.15-slim-trixie`, `node:26-alpine`, `nginx:1.31-alpine`.
+`python:3.15-slim-trixie`, `node:26-alpine`, `nginxinc/nginx-unprivileged:1.31-alpine`.
 
 | File                      | Purpose                                                       | Make target              |
 | ------------------------- | ------------------------------------------------------------- | ------------------------ |
@@ -40,10 +40,12 @@ the frontend container publishes a port (`HTTP_PORT`, default `80`). Its nginx
 - security headers and a strict CSP (relaxed only for `/docs`, `/redoc`, `/openapi.json`),
 - gzip and one-year immutable caching for hashed `/assets/`,
 - rate limits on the API and uploads,
-- a 24 h tile cache in the `nginx_tile_cache` volume.
+- a 24 h tile cache in the `tile_cache` volume,
+- no root: nginx runs as uid 101 and listens on 8080 inside the container.
 
 Volumes: `postgres_data` (database), `backend_data` (uploads and COGs),
-`nginx_tile_cache`.
+`tile_cache`. An old `map-viewer_nginx_tile_cache` volume from before v0.2.0
+is no longer used and can be removed with `docker volume rm`.
 
 For HTTPS, run the stack on a private port (`HTTP_PORT=8088`) and put a
 TLS-terminating proxy in front of it, e.g. `nginx.conf.example`.

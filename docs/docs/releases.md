@@ -17,13 +17,16 @@ rendered by PostGIS directly.
 
 - Uploads are ingested in the background (`202` plus job polling) with an
   upload progress bar; jobs left unfinished by a restart are marked failed.
+- Housekeeping: finished job files are deleted after `JOB_RETENTION_HOURS`
+  (default 7 days); uploads orphaned by a restart are removed on startup.
 - Vector tiles via `ST_AsMVT`; data lives in the `layer_data` schema.
 - Rasters are converted to a COG in a single `gdalwarp` pass.
 - `DELETE /api/layers/{id}` removes a layer and its data.
 - Hardened uploads: size limit, safe file names, zip member and size limits,
   no zip extraction, subprocess timeouts, no database password on command
   lines.
-- Production nginx: tile cache, rate limiting, security headers, gzip.
+- Production nginx: tile cache, rate limiting, security headers, gzip; runs
+  as a non-root user.
 - Migrations run automatically when the backend container starts.
 
 ### Breaking changes

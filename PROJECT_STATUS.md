@@ -29,12 +29,13 @@ Last updated: 2026-12-20 (v0.2.0, unreleased).
 - [x] CI: lint, type check, tests, docs build, Docker builds.
 - [x] Docs: Sphinx, Redoc, TypeDoc and Docusaurus.
 - [x] Upgrade to PostgreSQL 19 / PostGIS 3.7, Python 3.15, Node 26, nginx 1.31.
+- [x] Housekeeping: finished job files expire (`JOB_RETENTION_HOURS`), orphaned
+      uploads are removed on startup.
+- [x] Frontend nginx container runs as a non-root user.
 
 ## Possible next steps
 
 - Authentication (there is none; see the HTTP API docs).
 - A real job queue if more than one backend replica is needed.
-- Purge old job JSON files and orphaned uploads periodically.
 - Purge the nginx tile cache for a layer when it is deleted.
-- Run the frontend nginx container as a non-root user.
 - Layer styling and attribute inspection (feature popups).
