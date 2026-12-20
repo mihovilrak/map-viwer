@@ -56,3 +56,15 @@ def test_save_rejects_too_large_and_cleans_up(settings) -> None:
 def test_directory_rejects_traversal(settings) -> None:
     with pytest.raises(ValueError, match="Invalid upload id"):
         UploadStorage(settings).directory("../../etc")
+
+
+def test_remove_all(settings, tmp_path) -> None:
+    storage = UploadStorage(settings)
+    storage.save(io.BytesIO(b"a"), "a.geojson", 10)
+    storage.save(io.BytesIO(b"b"), "b.geojson", 10)
+    stray = settings.uploads_dir / "not-an-upload"
+    stray.mkdir()
+    assert storage.remove_all() == 2
+    assert [p.name for p in settings.uploads_dir.iterdir()] == ["not-an-upload"]
+    settings.storage_dir = tmp_path / "nowhere"
+    assert UploadStorage(settings).remove_all() == 0

@@ -7,6 +7,7 @@ Run locally with::
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import logging
 from collections.abc import AsyncGenerator
@@ -19,24 +20,54 @@ from app.api import ingest, layers, tiles
 from app.core import config
 from app.db.database import create_pool
 from app.services.ingestion_job import IngestionJobService
+from app.services.upload_storage import UploadStorage
 
 logger = logging.getLogger(__name__)
+
+HOUSEKEEPING_INTERVAL_SECONDS = 3600
+
+
+async def _housekeeping(jobs: IngestionJobService, retention_hours: float) -> None:
+    """Purge expired job files now and then every hour until cancelled."""
+    while True:
+        try:
+            purged = await asyncio.to_thread(jobs.purge_finished_jobs, retention_hours)
+            if purged:
+                logger.info("Purged %d expired ingestion job file(s)", purged)
+        except Exception:
+            logger.exception("Job housekeeping failed")
+        await asyncio.sleep(HOUSEKEEPING_INTERVAL_SECONDS)
 
 
 @contextlib.asynccontextmanager
 async def lifespan(app: fastapi.FastAPI) -> AsyncGenerator[None]:
-    """Create directories and the DB pool; recover interrupted jobs."""
+    """Prepare storage and the DB pool; recover and clean up after crashes.
+
+    Jobs left active by a previous process are failed and their uploads
+    removed. Finished jobs older than ``job_retention_hours`` are purged at
+    startup and then hourly.
+    """
     settings = config.get_settings()
     settings.ensure_directories()
-    stale = IngestionJobService(settings).fail_stale_jobs()
+    jobs = IngestionJobService(settings)
+    stale = jobs.fail_stale_jobs()
     if stale:
         logger.warning("Marked %d interrupted ingestion job(s) as failed", stale)
+    orphans = UploadStorage(settings).remove_all()
+    if orphans:
+        logger.warning("Removed %d orphaned upload(s)", orphans)
+    housekeeping = asyncio.create_task(
+        _housekeeping(jobs, settings.job_retention_hours)
+    )
     pool = create_pool(settings)
     pool.open(wait=False)
     app.state.pool = pool
     try:
         yield
     finally:
+        housekeeping.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await housekeeping
         app.state.pool = None
         pool.close()
 

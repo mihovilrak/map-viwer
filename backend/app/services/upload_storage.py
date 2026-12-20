@@ -114,3 +114,22 @@ class UploadStorage:
     def delete(self, upload_id: str) -> None:
         """Remove an upload directory and everything in it (idempotent)."""
         shutil.rmtree(self.directory(upload_id), ignore_errors=True)
+
+    def remove_all(self) -> int:
+        """Remove every upload directory.
+
+        Only safe when no job can be running, i.e. at startup after
+        :meth:`~app.services.ingestion_job.IngestionJobService.fail_stale_jobs`:
+        uploads of interrupted jobs are otherwise never cleaned up.
+
+        Returns:
+            Number of upload directories removed.
+        """
+        if not self.root.is_dir():
+            return 0
+        count = 0
+        for entry in self.root.iterdir():
+            if entry.is_dir() and is_valid_id(entry.name):
+                shutil.rmtree(entry, ignore_errors=True)
+                count += 1
+        return count

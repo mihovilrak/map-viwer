@@ -1,4 +1,6 @@
 import json
+import os
+import time
 
 import pytest
 
@@ -68,3 +70,49 @@ def test_fail_stale_jobs(jobs, settings) -> None:
 def test_fail_stale_jobs_without_directory(tmp_path, settings) -> None:
     settings.storage_dir = tmp_path / "nowhere"
     assert IngestionJobService(settings).fail_stale_jobs() == 0
+
+
+def _age(path, hours: float) -> None:
+    old = time.time() - hours * 3600
+    os.utime(path, (old, old))
+
+
+def test_purge_finished_jobs(jobs, settings) -> None:
+    old_done = _create(jobs)
+    old_failed = _create(jobs)
+    old_active = _create(jobs)
+    recent_done = _create(jobs)
+    jobs.complete(old_done, {})
+    jobs.fail(old_failed, "x")
+    jobs.mark_processing(old_active)
+    jobs.complete(recent_done, {})
+    broken = settings.jobs_dir / "broken.json"
+    broken.write_text("{not json")
+    listing = settings.jobs_dir / "list.json"
+    listing.write_text("[]")
+    tmp = settings.jobs_dir / "x.tmp"
+    tmp.write_text("")
+    other = settings.jobs_dir / "keep.txt"
+    other.write_text("")
+    for job_id in (old_done, old_failed, old_active):
+        _age(settings.jobs_dir / f"{job_id}.json", 48)
+    for path in (broken, listing, tmp, other):
+        _age(path, 48)
+
+    assert jobs.purge_finished_jobs(24) == 5
+    assert jobs.get_job(old_done) is None
+    assert jobs.get_job(old_failed) is None
+    assert jobs.get_job(old_active)["status"] == "processing"
+    assert jobs.get_job(recent_done)["status"] == "completed"
+    assert not any(p.exists() for p in (broken, listing, tmp))
+    assert other.exists()
+
+
+def test_purge_disabled_or_missing_dir(jobs, settings, tmp_path) -> None:
+    job_id = _create(jobs)
+    jobs.complete(job_id, {})
+    _age(settings.jobs_dir / f"{job_id}.json", 1000)
+    assert jobs.purge_finished_jobs(0) == 0
+    assert jobs.get_job(job_id) is not None
+    settings.storage_dir = tmp_path / "nowhere"
+    assert IngestionJobService(settings).purge_finished_jobs(1) == 0

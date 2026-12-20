@@ -40,6 +40,9 @@ class Settings(pydantic_settings.BaseSettings):
         db_pool_min_size: Minimum connections kept in the pool.
         db_pool_max_size: Maximum connections in the pool.
         db_statement_timeout_ms: Server-side statement timeout per query.
+        job_retention_hours: How long finished (completed/failed) job files
+            are kept before housekeeping deletes them. ``0`` keeps them
+            forever.
     """
 
     model_config = pydantic_settings.SettingsConfigDict(
@@ -62,6 +65,7 @@ class Settings(pydantic_settings.BaseSettings):
     db_pool_min_size: int = pydantic.Field(default=1, ge=0)
     db_pool_max_size: int = pydantic.Field(default=10, gt=0)
     db_statement_timeout_ms: int = pydantic.Field(default=60_000, ge=0)
+    job_retention_hours: float = pydantic.Field(default=168, ge=0)
 
     @pydantic.field_validator("allow_origins", mode="before")
     @classmethod

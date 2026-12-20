@@ -60,6 +60,11 @@ Zip archives are never extracted: after checking the member count and total
 uncompressed size, GDAL reads the main dataset in place through `/vsizip/`
 (hidden files and `__MACOSX` are ignored).
 
+On startup the backend fails jobs a previous process left `pending` or
+`processing` and removes their leftover uploads. Finished job files are deleted
+after `JOB_RETENTION_HOURS` (default 7 days), checked at startup and hourly;
+after that `GET /api/layers/jobs/{job_id}` returns 404.
+
 ## Tile requests
 
 ```mermaid

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import logging
 from unittest import mock
 
 import pytest
@@ -53,6 +55,8 @@ def test_lifespan_opens_and_closes_pool(
     stale = jobs.create_job(
         upload_id="0" * 32, filename="a.geojson", kind="vector", layer_name="a"
     )
+    orphan = settings.uploads_dir / ("1" * 32)
+    orphan.mkdir()
     monkeypatch.setattr(config, "get_settings", lambda: settings)
     pool = mock.MagicMock()
     with mock.patch.object(main, "create_pool", return_value=pool) as create:
@@ -65,6 +69,30 @@ def test_lifespan_opens_and_closes_pool(
     pool.close.assert_called_once()
     assert app.state.pool is None
     assert jobs.get_job(stale["job_id"])["status"] == "failed"
+    assert not orphan.exists()
+
+
+def test_housekeeping_survives_errors(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    jobs = mock.MagicMock()
+    jobs.purge_finished_jobs.side_effect = [3, RuntimeError("disk"), 0]
+    sleeps = 0
+
+    async def fake_sleep(_: float) -> None:
+        nonlocal sleeps
+        sleeps += 1
+        if sleeps == 3:
+            raise asyncio.CancelledError
+
+    monkeypatch.setattr(main.asyncio, "sleep", fake_sleep)
+    caplog.set_level(logging.INFO, logger="app.main")
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(main._housekeeping(jobs, 24))
+    assert jobs.purge_finished_jobs.call_count == 3
+    jobs.purge_finished_jobs.assert_called_with(24)
+    assert "Purged 3" in caplog.text
+    assert "housekeeping failed" in caplog.text
 
 
 def test_pool_missing_returns_503(settings: config.Settings) -> None:

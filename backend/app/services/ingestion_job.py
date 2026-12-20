@@ -11,6 +11,7 @@ import json
 import logging
 import os
 import tempfile
+import time
 import uuid
 from pathlib import Path
 from typing import Any, Literal
@@ -136,4 +137,40 @@ class IngestionJobService:
             if job.get("status") in _ACTIVE:
                 self.fail(job["job_id"], "Interrupted by server restart")
                 count += 1
+        return count
+
+    def purge_finished_jobs(self, max_age_hours: float) -> int:
+        """Delete finished job files older than ``max_age_hours``.
+
+        Completed and failed jobs, unreadable job files and leftover temp
+        files are removed once their last write is older than the cutoff.
+        Active jobs are never touched.
+
+        Args:
+            max_age_hours: Retention period; ``0`` disables purging.
+
+        Returns:
+            Number of files deleted.
+        """
+        if max_age_hours <= 0 or not self.jobs_dir.is_dir():
+            return 0
+        cutoff = time.time() - max_age_hours * 3600
+        count = 0
+        for path in self.jobs_dir.iterdir():
+            try:
+                if not path.is_file() or path.stat().st_mtime >= cutoff:
+                    continue
+                if path.suffix == ".json":
+                    try:
+                        job = json.loads(path.read_text(encoding="utf-8"))
+                    except ValueError:
+                        job = None
+                    if isinstance(job, dict) and job.get("status") in _ACTIVE:
+                        continue
+                elif path.suffix != ".tmp":
+                    continue
+                path.unlink()
+                count += 1
+            except OSError:
+                logger.warning("Could not purge job file %s", path.name)
         return count
