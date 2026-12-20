@@ -1,109 +1,167 @@
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/preact";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import App from "./App";
+import App, { addLayerToMap, removeLayerFromMap } from "./App";
+import type { Map } from "maplibre-gl";
+import {
+  MockMap,
+  axiosError,
+  axiosSpies,
+  mapSpies,
+  rasterLayer,
+  resetMocks,
+  vectorLayer,
+} from "./test/mocks";
 
-const { addSource, addLayer, getSource, fitBounds, MockMap, axiosGet } =
-  vi.hoisted(() => {
-    const addSource = vi.fn();
-    const addLayer = vi.fn();
-    const getSource = vi.fn();
-    const fitBounds = vi.fn();
-    const addControl = vi.fn();
+vi.mock(
+  "maplibre-gl",
+  async () => (await import("./test/mocks")).maplibreModule,
+);
+vi.mock("axios", async () => (await import("./test/mocks")).axiosModule);
 
-    const MockMap = vi.fn().mockImplementation(() => ({
-      addControl,
-      addSource,
-      addLayer,
-      getSource,
-      fitBounds,
-    }));
+const fakeMap = mapSpies as unknown as Map;
 
-    const axiosGet = vi.fn();
-
-    return {
-      addSource,
-      addLayer,
-      getSource,
-      fitBounds,
-      addControl,
-      MockMap,
-      axiosGet,
-    };
-  });
-
-vi.mock("maplibre-gl", () => ({
-  default: {
-    Map: MockMap,
-    NavigationControl: vi.fn(),
-  },
-  Map: MockMap,
-  NavigationControl: vi.fn(),
-}));
-
-vi.mock("axios", () => ({
-  default: { get: axiosGet },
-}));
-
-beforeEach(() => {
-  addSource.mockReset();
-  addLayer.mockReset();
-  getSource.mockReset();
-  fitBounds.mockReset();
-  axiosGet.mockReset();
-});
+beforeEach(resetMocks);
 
 describe("App", () => {
-  it("renders header", () => {
-    axiosGet.mockResolvedValue({ data: [] });
+  it("renders header and empty state", async () => {
+    axiosSpies.get.mockResolvedValue({ data: [] });
     render(<App />);
     expect(screen.getByText(/Map Viewer/)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByText(/No layers yet/)).toBeInTheDocument(),
+    );
+    expect(axiosSpies.get).toHaveBeenCalledWith(
+      expect.stringMatching(/\/api\/layers$/),
+    );
   });
 
-  it("shows error when request fails", async () => {
-    axiosGet.mockRejectedValue(new Error("boom"));
-    render(<App />);
-    await waitFor(() => expect(screen.getByText(/boom/)).toBeInTheDocument());
+  it("creates the map once and removes it on unmount", () => {
+    axiosSpies.get.mockResolvedValue({ data: [] });
+    const { unmount } = render(<App />);
+    expect(MockMap).toHaveBeenCalledTimes(1);
+    expect(mapSpies.addControl).toHaveBeenCalled();
+    unmount();
+    expect(mapSpies.remove).toHaveBeenCalled();
   });
 
-  it("adds vector source and layers on click", async () => {
-    axiosGet.mockResolvedValue({
-      data: [
-        { id: "1", name: "demo", provider: "postgis", bbox: [0, 0, 1, 1] },
-      ],
-    });
-    getSource.mockReturnValue(undefined);
+  it("shows the error message when the request fails", async () => {
+    axiosSpies.get.mockRejectedValue(new Error("boom"));
     render(<App />);
-    await waitFor(() => screen.getByText("demo"));
-    fireEvent.click(screen.getByText("View"));
-    expect(addSource).toHaveBeenCalledWith("vector-demo", {
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent("boom"),
+    );
+  });
+
+  it("prefers the backend detail in error messages", async () => {
+    axiosSpies.get.mockRejectedValue(axiosError("Database unavailable", 503));
+    render(<App />);
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Database unavailable",
+      ),
+    );
+  });
+
+  it("lists layers with their type", async () => {
+    axiosSpies.get.mockResolvedValue({ data: [vectorLayer, rasterLayer] });
+    render(<App />);
+    await waitFor(() => screen.getByText("roads"));
+    expect(screen.getByText("(MULTILINESTRING)")).toBeInTheDocument();
+    expect(screen.getByText("(raster)")).toBeInTheDocument();
+  });
+
+  it("adds the vector layer and zooms to its lon/lat bbox on View", async () => {
+    axiosSpies.get.mockResolvedValue({ data: [vectorLayer] });
+    mapSpies.getSource.mockReturnValue(undefined);
+    render(<App />);
+    await waitFor(() => screen.getByText("roads"));
+    fireEvent.click(screen.getByRole("button", { name: "View" }));
+
+    expect(mapSpies.addSource).toHaveBeenCalledWith("src-v1", {
       type: "vector",
-      tiles: [expect.stringContaining("/tiles/vector/demo/{z}/{x}/{y}.pbf")],
+      tiles: [
+        expect.stringMatching(/\/tiles\/vector\/v1\/\{z\}\/\{x\}\/\{y\}\.pbf$/),
+      ],
+      bounds: [15, 45, 16, 46],
     });
-    expect(addLayer).toHaveBeenCalled();
-    expect(fitBounds).toHaveBeenCalled();
+    expect(mapSpies.fitBounds).toHaveBeenCalledWith(
+      [
+        [15, 45],
+        [16, 46],
+      ],
+      { padding: 32, maxZoom: 16 },
+    );
+    expect(screen.getByText("roads").closest("li")).toHaveClass("selected");
+  });
+});
+
+describe("addLayerToMap", () => {
+  it("adds fill, line and point styles on the MVT source-layer", () => {
+    mapSpies.getSource.mockReturnValue(undefined);
+    addLayerToMap(fakeMap, vectorLayer);
+    const added = mapSpies.addLayer.mock.calls.map(([spec]) => spec);
+    expect(added.map((s) => [s.id, s.type])).toEqual([
+      ["v1-fill", "fill"],
+      ["v1-line", "line"],
+      ["v1-point", "circle"],
+    ]);
+    for (const spec of added) {
+      expect(spec).toMatchObject({ source: "src-v1", "source-layer": "layer" });
+    }
   });
 
-  it("adds raster source on click", async () => {
-    axiosGet.mockResolvedValue({
-      data: [
-        {
-          id: "r1",
-          name: "raster",
-          provider: "cog",
-          bbox: [1, 2, 3, 4],
-        },
-      ],
-    });
-    getSource.mockReturnValue(undefined);
-    render(<App />);
-    await waitFor(() => screen.getByText("raster"));
-    fireEvent.click(screen.getByText("View"));
-    expect(addSource).toHaveBeenCalledWith("raster-r1", {
+  it("adds a raster source with the PNG tile URL", () => {
+    mapSpies.getSource.mockReturnValue(undefined);
+    addLayerToMap(fakeMap, rasterLayer);
+    expect(mapSpies.addSource).toHaveBeenCalledWith("src-r1", {
       type: "raster",
-      tiles: [expect.stringContaining("/tiles/raster/r1/{z}/{x}/{y}.png")],
+      tiles: [
+        expect.stringMatching(/\/tiles\/raster\/r1\/\{z\}\/\{x\}\/\{y\}\.png$/),
+      ],
       tileSize: 256,
+      bounds: [-74, 40, -73, 41],
     });
+    expect(mapSpies.addLayer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "r1-raster",
+        type: "raster",
+        source: "src-r1",
+      }),
+    );
+  });
+
+  it("is idempotent when the source already exists", () => {
+    mapSpies.getSource.mockReturnValue({});
+    addLayerToMap(fakeMap, vectorLayer);
+    expect(mapSpies.addSource).not.toHaveBeenCalled();
+    expect(mapSpies.addLayer).not.toHaveBeenCalled();
+  });
+
+  it("omits bounds when bbox_lonlat is missing", () => {
+    mapSpies.getSource.mockReturnValue(undefined);
+    addLayerToMap(fakeMap, { ...rasterLayer, bbox_lonlat: null });
+    expect(mapSpies.addSource.mock.calls[0][1].bounds).toBeUndefined();
+  });
+});
+
+describe("removeLayerFromMap", () => {
+  it("removes existing style layers and the source", () => {
+    mapSpies.getLayer.mockImplementation((id: string) =>
+      id === "v1-point" ? undefined : {},
+    );
+    mapSpies.getSource.mockReturnValue({});
+    removeLayerFromMap(fakeMap, vectorLayer);
+    expect(mapSpies.removeLayer.mock.calls).toEqual([["v1-fill"], ["v1-line"]]);
+    expect(mapSpies.removeSource).toHaveBeenCalledWith("src-v1");
+  });
+
+  it("does nothing when the layer was never added", () => {
+    mapSpies.getLayer.mockReturnValue(undefined);
+    mapSpies.getSource.mockReturnValue(undefined);
+    removeLayerFromMap(fakeMap, rasterLayer);
+    expect(mapSpies.removeLayer).not.toHaveBeenCalled();
+    expect(mapSpies.removeSource).not.toHaveBeenCalled();
   });
 });

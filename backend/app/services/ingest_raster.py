@@ -1,198 +1,108 @@
-"""Raster data ingestion service for Cloud Optimized GeoTIFF creation.
+"""Raster ingestion: any GDAL-readable raster -> COG in EPSG:3857.
 
-This module provides functionality to convert raster files into Cloud
-Optimized GeoTIFF (COG) format. The service first transforms the raster
-to EPSG:3857 (Web Mercator) using gdalwarp, then converts it to COG format
-using gdal_translate. This ensures all rasters are in a consistent
-coordinate system optimized for web tile serving.
-
-The service extracts bounding box information from the COG using rio-tiler
-and creates layer metadata for registration in the system.
-
-Example:
-    Ingest a GeoTIFF file and convert to COG:
-        >>> from app.core.config import get_settings
-        >>> from app.services.ingest_raster import ingest_raster
-        >>> from pathlib import Path
-
-        >>> settings = get_settings()
-        >>> source_file = Path("elevation.tif")
-
-        >>> metadata = ingest_raster(
-        ...     source_path=source_file,
-        ...     settings=settings
-        ... )
-        >>> # Returns LayerMetadata with:
-        >>> # - provider: "cog"
-        >>> # - geom_type: "raster"
-        >>> # - local_path: Path to the created COG file
-        >>> # - bbox: (minx, miny, maxx, maxy) in Web Mercator coordinates
-
-    The COG file is stored in settings.raster_cache_dir and can be
-    used for on-demand tile generation via rio-tiler.
+A single ``gdalwarp -of COG`` call reprojects, tiles, compresses, builds
+overviews and stores per-band statistics (used to stretch non-8-bit data at
+render time).
 """
 
 from __future__ import annotations
 
-import uuid
-from typing import TYPE_CHECKING
+from pathlib import Path
 
-import rio_tiler.io as rio_tiler_io
+import rasterio
+from rasterio.enums import ColorInterp
+from rio_tiler.io import Reader
 
-from app.db import models as db_models
-from app.utils import gdal_helpers
-
-if TYPE_CHECKING:
-    import pathlib
-
-    from app.core import config
-
-    BBox = tuple[float, float, float, float]
+from app.core.config import Settings
+from app.db.models import LayerMetadata
+from app.utils.gdal_helpers import run_command
 
 
-def convert_to_cog(
-    source_path: pathlib.Path,
-    output_dir: pathlib.Path,
-) -> pathlib.Path:
-    """Convert a raster into a Cloud Optimized GeoTIFF (COG).
+def build_warp_command(source: str, dest: Path) -> list[str]:
+    """Build the ``gdalwarp`` argv for converting *source* to a 3857 COG.
 
-    Transforms the raster to EPSG:3857 (Web Mercator) before COG creation
-    using gdalwarp with bilinear resampling. The transformed raster is then
-    converted to COG format using gdal_translate with LZW compression.
-    This two-step process ensures all rasters are in Web Mercator and
-    optimized for tile serving.
+    Inspects the source to pick a resampling method (nearest for paletted
+    data) and to add an alpha band when there is no nodata value, so the
+    area outside the reprojected footprint renders transparent.
 
     Args:
-        source_path: Path to the source raster file
-            (any GDAL-supported format).
-        output_dir: Directory where the COG will be written
-            (created if needed).
-
-    Returns:
-        Path to the created COG file (named {source_stem}_cog.tif).
+        source: Path of the input raster.
+        dest: Output COG path.
 
     Raises:
-        CommandError: If gdalwarp or gdal_translate commands fail.
-
-    Example:
-        Convert a GeoTIFF to COG:
-            >>> from pathlib import Path
-            >>> from app.services.ingest_raster import convert_to_cog
-
-            >>> cog_path = convert_to_cog(
-            ...     source_path=Path("elevation.tif"),
-            ...     output_dir=Path("/cache/cog")
-            ... )
-            >>> # Returns: Path("/cache/cog/elevation_cog.tif")
-
-        The process:
-            1. gdalwarp transforms to EPSG:3857: elevation_3857.tif
-            2. gdal_translate creates COG: elevation_cog.tif
+        ValueError: If the raster has no coordinate reference system.
     """
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    warped_path = output_dir / f"{source_path.stem}_3857.tif"
-    warp_command = (
+    with rasterio.open(source) as src:
+        if src.crs is None:
+            raise ValueError("Raster has no coordinate reference system")
+        has_alpha = ColorInterp.alpha in src.colorinterp
+        paletted = src.colorinterp[0] == ColorInterp.palette
+        needs_alpha = src.nodata is None and not has_alpha and not paletted
+    cmd = [
         "gdalwarp",
+        "-overwrite",
         "-t_srs",
         "EPSG:3857",
         "-r",
-        "bilinear",
-        str(source_path),
-        str(warped_path),
-    )
-    gdal_helpers.run_command(warp_command)
-
-    cog_path = output_dir / f"{source_path.stem}_cog.tif"
-    command = (
-        "gdal_translate",
+        "near" if paletted else "bilinear",
         "-of",
         "COG",
         "-co",
-        "COMPRESS=LZW",
-        str(warped_path),
-        str(cog_path),
-    )
-    gdal_helpers.run_command(command)
-    return cog_path
-
-
-def _compute_bbox(cog_path: pathlib.Path) -> BBox | None:
-    """Extract bounding box from a COG using rio-tiler.
-
-    Args:
-        cog_path: Path to the COG file.
-
-    Returns:
-        Tuple of (minx, miny, maxx, maxy) in Web Mercator (EPSG:3857),
-        or None if bounds cannot be determined.
-    """
-    with rio_tiler_io.COGReader(input=str(cog_path), options={}) as cog:
-        bounds = cog.bounds
-    if bounds:
-        return (
-            bounds.left,  # type: ignore[attr-defined]
-            bounds.bottom,  # type: ignore[attr-defined]
-            bounds.right,  # type: ignore[attr-defined]
-            bounds.top,  # type: ignore[attr-defined]
-        )
-
-    return None
+        "COMPRESS=DEFLATE",
+        "-co",
+        "STATISTICS=YES",
+        "-co",
+        "BIGTIFF=IF_SAFER",
+    ]
+    if needs_alpha:
+        cmd.append("-dstalpha")
+    cmd += [source, str(dest)]
+    return cmd
 
 
 def ingest_raster(
-    source_path: pathlib.Path,
-    settings: config.Settings,
-) -> db_models.LayerMetadata:
-    """Ingest a raster file by converting to COG and extracting metadata.
-
-    Transforms the raster to EPSG:3857 (Web Mercator) during conversion.
-    Extracts bounding box using rio-tiler and creates layer metadata for
-    registration in the system. The COG file is stored in the configured
-    raster cache directory.
+    source: str,
+    *,
+    layer_id: str,
+    layer_name: str,
+    original_filename: str,
+    settings: Settings,
+) -> LayerMetadata:
+    """Convert a raster to a Cloud Optimized GeoTIFF in EPSG:3857.
 
     Args:
-        source_path: Path to the source raster file
-            (any GDAL-supported format).
-        settings: Application settings including raster_cache_dir
-            for COG storage.
+        source: Path of the uploaded raster.
+        layer_id: Id of the layer to create; determines the COG filename.
+        layer_name: Display name.
+        original_filename: Uploaded filename, recorded as the layer source.
+        settings: Application settings.
 
     Returns:
-        LayerMetadata describing the ingested raster layer with:
-        - provider: "cog"
-        - geom_type: "raster"
-        - local_path: Path to the created COG file
-        - bbox: Bounding box in Web Mercator coordinates (from COG)
+        Metadata for the new layer (not yet persisted in the repository).
 
     Raises:
-        CommandError: If COG conversion fails (gdalwarp/gdal_translate error).
-
-    Example:
-        Ingest a GeoTIFF file:
-            >>> from pathlib import Path
-            >>> from app.core.config import get_settings
-            >>> from app.services.ingest_raster import ingest_raster
-
-            >>> settings = get_settings()
-            >>> metadata = ingest_raster(
-            ...     source_path=Path("elevation.tif"),
-            ...     settings=settings
-            ... )
-            >>> # Returns LayerMetadata with:
-            >>> # - provider="cog"
-            >>> # - local_path="/cache/elevation_cog.tif"
-            >>> # - bbox in Web Mercator coordinates
+        CommandError: If ``gdalwarp`` fails.
+        ValueError: If the raster has no CRS.
     """
-    cog_path = convert_to_cog(source_path, settings.raster_cache_dir)
-    bbox = _compute_bbox(cog_path)
-    return db_models.LayerMetadata(
-        id=str(uuid.uuid4()),
-        name=source_path.stem,
-        source=str(source_path),
+    settings.raster_cache_dir.mkdir(parents=True, exist_ok=True)
+    dest = settings.raster_cache_dir / f"{layer_id}.tif"
+    try:
+        run_command(
+            build_warp_command(source, dest),
+            timeout=settings.command_timeout_seconds,
+        )
+        with Reader(input=str(dest)) as cog:
+            left, bottom, right, top = cog.bounds
+    except BaseException:
+        dest.unlink(missing_ok=True)
+        raise
+    return LayerMetadata(
+        id=layer_id,
+        name=layer_name,
+        source=original_filename,
         provider="cog",
-        table_name=None,
         geom_type="raster",
-        srid=None,
-        bbox=bbox if bbox else None,
-        local_path=str(cog_path),
+        srid=3857,
+        bbox=(float(left), float(bottom), float(right), float(top)),
+        local_path=str(dest),
     )

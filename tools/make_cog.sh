@@ -1,41 +1,22 @@
-#!/bin/bash
+#!/usr/bin/env bash
 #
-# Convert a raster file to Cloud Optimized GeoTIFF (COG) format.
-# Transforms the input raster to EPSG:3857 (Web Mercator) before COG creation.
+# Convert a raster to a Cloud Optimized GeoTIFF in EPSG:3857, using the same
+# GDAL options as the backend's raster ingest (single gdalwarp pass, no
+# intermediate file). Uploading through the API does this automatically; this
+# script is for preparing files by hand.
 #
-# Usage: ./tools/make_cog.sh <input.tif> <output_cog.tif>
+# Usage: ./tools/make_cog.sh <input> <output_cog.tif> [resampling]
+#   resampling: GDAL resampling method (default: bilinear; use "near" for
+#               categorical or paletted rasters)
 #
-
 set -euo pipefail
 
-err() {
-  echo "[$(date +'%Y-%m-%dT%H:%M:%S%z')]: $*" >&2
-}
+if [[ $# -lt 2 ]]; then
+  echo "Usage: $0 <input> <output_cog.tif> [resampling]" >&2
+  exit 1
+fi
 
-main() {
-  if [[ $# -lt 2 ]]; then
-    err "Usage: $0 <input.tif> <output_cog.tif>"
-    exit 1
-  fi
-
-  local input="$1"
-  local output="$2"
-  local temp_warped="${input%.*}_3857.tif"
-
-  if ! gdalwarp -t_srs EPSG:3857 -r bilinear "${input}" "${temp_warped}"; then
-    err "Failed to transform raster to EPSG:3857"
-    exit 1
-  fi
-
-  if ! gdal_translate -of COG -co COMPRESS=LZW -co OVERVIEWS=AUTO "${temp_warped}" "${output}"; then
-    err "Failed to create COG"
-    rm -f "${temp_warped}"
-    exit 1
-  fi
-
-  rm -f "${temp_warped}"
-  echo "Created COG at ${output} (transformed to EPSG:3857)"
-}
-
-main "$@"
-
+gdalwarp -overwrite -t_srs EPSG:3857 -r "${3:-bilinear}" -of COG \
+  -co COMPRESS=DEFLATE -co STATISTICS=YES -co BIGTIFF=IF_SAFER \
+  "$1" "$2"
+echo "Created COG at $2 (EPSG:3857)"

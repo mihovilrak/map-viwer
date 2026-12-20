@@ -1,116 +1,45 @@
 # Overview
 
-Map Viewer is a geospatial data ingestion and visualization platform that enables users to upload vector and raster files and immediately view them as interactive map layers.
+Map Viewer is a small web GIS: upload vector or raster files, and view them
+as tiled layers on an interactive map.
 
 ## Features
 
-- **Vector Data Ingestion**: Accepts any OGR-compliant vector format (GeoJSON, Shapefile, GeoPackage, etc.)
-- **Raster Data Ingestion**: Accepts raster files and converts them to Cloud Optimized GeoTIFF (COG) format
-- **Automatic Coordinate Transformation**: All data is transformed to EPSG:3857 (Web Mercator) at ingestion time
-- **Vector Tile Serving**: Serves vector tiles via Tegola from PostGIS
-- **Raster Tile Serving**: Generates raster tiles on-demand from COGs using rio-tiler
-- **Interactive Map Interface**: Web-based map viewer with layer management
+- **Upload** GeoJSON, zipped Shapefiles, GeoPackage, KML/KMZ, GML, GPX, DXF,
+  FlatGeobuf, GeoTIFF/COG, ERDAS IMG and JPEG 2000 (up to 512 MiB by default).
+- **Asynchronous ingestion** with job status polling and upload progress.
+- **Vector tiles** rendered on the fly by PostGIS (`ST_AsMVT`).
+- **Raster tiles** rendered from Cloud Optimized GeoTIFFs by rio-tiler.
+- **Layer management**: list, zoom to extent, show/hide, delete.
+- Everything is reprojected to **EPSG:3857 once, at ingest time**.
 
-## Architecture
+## Stack
 
-The system consists of:
+| Part       | Technology                                                        |
+| ---------- | ----------------------------------------------------------------- |
+| Frontend   | Preact 11, TypeScript 6, MapLibre GL 6, Vite 8                    |
+| Backend    | Python 3.15, FastAPI, psycopg 3, Alembic, GDAL, rasterio, rio-tiler |
+| Database   | PostgreSQL 19 + PostGIS 3.7                                       |
+| Serving    | nginx 1.31 (SPA, reverse proxy, tile cache)                       |
+| Tooling    | uv, ruff, ty, pytest, Sphinx; npm, ESLint, Prettier, Vitest, Playwright, TypeDoc; Docker Compose |
 
-- **Frontend**: React + TypeScript + MapLibre GL JS
-- **Backend**: FastAPI (Python) for API and ingestion
-- **Database**: PostgreSQL + PostGIS for vector storage
-- **Tile Server**: Tegola for vector tiles, rio-tiler for raster tiles
+## How it works
 
-See [Infrastructure Architecture](/docs/infrastructure/architecture) for detailed architecture diagrams.
+1. The browser uploads a file to `POST /api/layers/upload` and gets `202` with a `job_id`.
+2. A background task imports it: vectors with `ogr2ogr` into
+   `layer_data.vec_<id>`, rasters with `gdalwarp` into a COG.
+3. The frontend polls `GET /api/layers/jobs/{job_id}` until it is `completed`,
+   then reloads `GET /api/layers`.
+4. MapLibre requests `/tiles/vector/{id}/{z}/{x}/{y}.pbf` or
+   `/tiles/raster/{id}/{z}/{x}/{y}.png`; nginx caches the tiles.
 
-## Technology Stack
+See [Architecture](./infrastructure/architecture.md) for diagrams.
 
-### Frontend
+## Documentation map
 
-- React 18
-- TypeScript
-- MapLibre GL JS
-- Vite
-
-### Backend
-
-- FastAPI
-- Python 3.12+
-- PostgreSQL + PostGIS
-- GDAL/OGR for data processing
-- rio-tiler for raster tiles
-
-### Infrastructure
-
-- Docker + docker-compose
-- Tegola for vector tiles
-- Nginx (optional, for production)
-
-## Quick Start
-
-1. **Start services**:
-
-   ```bash
-   cd infra
-   docker-compose up -d
-   ```
-
-2. **Start backend**:
-
-   ```bash
-   cd backend
-   uv sync
-   uv run uvicorn app.main:app --reload
-   ```
-
-3. **Start frontend**:
-
-   ```bash
-   cd frontend
-   npm install
-   npm run dev
-   ```
-
-4. **Access the application**:
-   - Frontend: <http://localhost:5173>
-   - Backend API: <http://localhost:8000/docs>
-
-See [Quickstart Guide](/docs/quickstart) for detailed setup instructions.
-
-## Key Concepts
-
-### Coordinate System
-
-**All data must be in EPSG:3857 (Web Mercator)**:
-
-- Vector geometries are transformed at ingestion using `ogr2ogr -t_srs EPSG:3857`
-- Raster data is transformed at ingestion using `gdalwarp -t_srs EPSG:3857`
-- Bounding boxes are stored in Web Mercator coordinates
-- Tiles are served in Web Mercator projection
-
-### Layer Types
-
-- **Vector Layers**: Stored in PostGIS, served as Mapbox Vector Tiles (MVT) via Tegola
-- **Raster Layers**: Stored as COG files, served as PNG tiles via rio-tiler
-
-### Ingestion Workflow
-
-1. Upload file via `POST /api/layers/upload`
-2. Ingest file via `POST /api/layers/ingest/{id}?kind=vector|raster`
-3. Data is transformed to EPSG:3857 and stored
-4. Layer metadata is stored in the `layers` table
-5. Layer is available for tile serving
-
-## Documentation Structure
-
-- **[Quickstart](/docs/quickstart)**: Get up and running quickly
-- **[Frontend Documentation](/docs/frontend/introduction)**: React components and TypeScript API
-- **[Backend Documentation](/docs/backend/introduction)**: FastAPI endpoints and services
-- **[Database Documentation](/docs/database/schema)**: Schema, PostGIS reference, migrations
-- **[Infrastructure Documentation](/docs/infrastructure/architecture)**: Deployment, Docker, Nginx
-- **[Troubleshooting](/docs/troubleshooting)**: Common issues and solutions
-
-## Next Steps
-
-- Read the [Quickstart Guide](/docs/quickstart)
-- Explore the [API Documentation](/docs/backend/api)
-- Check out [Frontend Documentation](/docs/frontend/introduction)
+- [Quick start](./quickstart.md) — run it locally.
+- [Frontend](./frontend/introduction.md) — app structure and TypeScript API.
+- [Backend](./backend/introduction.md) — services, Python API (Sphinx) and HTTP API (Redoc).
+- [Database](./database/schema.md) — schema, ingestion commands, migrations.
+- [Infrastructure](./infrastructure/architecture.md) — architecture, nginx, deployment.
+- [Troubleshooting](./troubleshooting.md).

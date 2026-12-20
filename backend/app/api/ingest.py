@@ -1,319 +1,127 @@
-"""File upload and geospatial data ingestion API endpoints.
+"""Upload endpoint and ingestion job status.
 
-This module provides REST API endpoints for uploading vector and raster
-files and ingesting them into the system. The upload endpoint accepts
-multipart file uploads and stores them temporarily. The ingest endpoint
-processes uploaded files based on their type (vector or raster) and
-transforms them to EPSG:3857 (Web Mercator) coordinate system.
-
-Vector files are imported into PostGIS using ogr2ogr, while raster files
-are converted to Cloud Optimized GeoTIFF (COG) format. All coordinate
-transformations occur at ingestion time, not at runtime.
-
-Example:
-    Upload and ingest a vector file:
-        >>> # Step 1: Upload file
-        >>> response = client.post(
-        ...     "/api/layers/upload",
-        ...     files={"file": ("data.geojson", open("data.geojson", "rb"))}
-        ... )
-        >>> upload_id = response.json()["upload_id"]
-
-        >>> # Step 2: Ingest as vector
-        >>> response = client.post(
-        ...     f"/api/layers/ingest/{upload_id}",
-        ...     params={"kind": "vector", "layer_name": "my_layer"}
-        ... )
-        >>> layer_metadata = response.json()
-
-    Upload and ingest a raster file:
-        >>> # Step 1: Upload file
-        >>> response = client.post(
-        ...     "/api/layers/upload",
-        ...     files={"file": ("raster.tif", open("raster.tif", "rb"))}
-        ... )
-        >>> upload_id = response.json()["upload_id"]
-
-        >>> # Step 2: Ingest as raster
-        >>> response = client.post(
-        ...     f"/api/layers/ingest/{upload_id}",
-        ...     params={"kind": "raster"}
-        ... )
-        >>> layer_metadata = response.json()
+Uploads are saved to disk, then ingested in a background task: vectors go to
+PostGIS via ``ogr2ogr``, rasters become Cloud Optimized GeoTIFFs via
+``gdalwarp``. Both are reprojected to EPSG:3857. Clients poll the job endpoint
+until the job is ``completed`` or ``failed``.
 """
 
 from __future__ import annotations
 
-import dataclasses
-import shutil
-import tempfile
-import uuid
-from typing import TYPE_CHECKING, Any, Literal, TypedDict
+from pathlib import Path
+from typing import Annotated
 
 import fastapi
+from fastapi.concurrency import run_in_threadpool
 
-from app.core import config
-from app.db import database
-from app.services import ingest_raster, ingest_vector, tegola_config
+from app.api import deps
+from app.schemas import JobOut, UploadAccepted
+from app.services import ingestion
+from app.services.upload_storage import UploadTooLargeError, sanitize_filename
 
-if TYPE_CHECKING:
-    import pathlib
-
-router = fastapi.APIRouter(prefix="/api/layers", tags=["layers"])
-
-_upload_cache: dict[str, pathlib.Path] = {}
+router = fastapi.APIRouter(prefix="/api/layers", tags=["ingest"])
 
 
-class UploadResponse(TypedDict):
-    upload_id: str
-    filename: str | None
-    path: str | None
+def _default_layer_name(filename: str) -> str:
+    stem = Path(filename).stem.lstrip("-._")[:100]
+    return stem or "layer"
 
 
-def _get_repo(
-    settings: config.Settings = fastapi.Depends(config.get_settings),  # noqa: B008
-) -> database.LayerRepositoryProtocol:
-    """Resolve the layer repository dependency.
+@router.post(
+    "/upload",
+    status_code=fastapi.status.HTTP_202_ACCEPTED,
+    responses={400: {}, 413: {}, 422: {}},
+)
+async def upload_layer(
+    file: Annotated[fastapi.UploadFile, fastapi.File()],
+    background: fastapi.BackgroundTasks,
+    settings: deps.SettingsDep,
+    pool: deps.PoolDep,
+    repo: deps.RepoDep,
+    jobs: deps.JobsDep,
+    uploads: deps.UploadsDep,
+    layer_name: Annotated[str | None, fastapi.Form()] = None,
+) -> UploadAccepted:
+    """Upload a vector or raster file and start ingesting it.
 
-    Args:
-        settings: Application settings (injected via FastAPI Depends).
-
-    Returns:
-        LayerRepositoryProtocol implementation
-            (PostgresLayerRepository in production).
-    """
-    return database.get_layer_repository(settings)
-
-
-def _validate_layer_name(name: str) -> str:
-    """Validate layer name to prevent SQL injection.
-
-    Only allows alphanumeric characters and underscores.
+    Supported vector formats: GeoJSON, Shapefile (as .zip), GeoPackage, KML/KMZ,
+    GML, GPX, DXF, FlatGeobuf, or a .zip containing one of these. Supported
+    raster formats: GeoTIFF, Erdas Imagine (.img), JPEG2000.
 
     Args:
-        name: Layer name to validate.
+        file: The uploaded file.
+        background: Background task runner.
+        settings: Application settings.
+        pool: Database pool.
+        repo: Layer repository.
+        jobs: Job store.
+        uploads: Upload storage.
+        layer_name: Optional display name; defaults to the filename stem.
 
     Returns:
-        Validated layer name.
-
-    Raises:
-        HTTPException: If the layer name contains invalid characters.
+        The job id to poll at ``GET /api/layers/jobs/{job_id}``.
     """
-    if not name.replace("_", "").isalnum():
+    filename = sanitize_filename(file.filename)
+    kind = ingestion.detect_file_kind(filename)
+    if kind is None:
         raise fastapi.HTTPException(
             status_code=400,
-            detail="Invalid layer name",
+            detail=f"Unsupported file type: {Path(filename).suffix or filename}",
         )
+    try:
+        name = ingestion.validate_layer_name(
+            layer_name
+            if layer_name and layer_name.strip()
+            else _default_layer_name(filename)
+        )
+    except ValueError as exc:
+        raise fastapi.HTTPException(status_code=422, detail=str(exc)) from exc
 
-    return name
+    try:
+        upload_id, path = await run_in_threadpool(
+            uploads.save, file.file, filename, settings.max_upload_size_bytes
+        )
+    except UploadTooLargeError as exc:
+        raise fastapi.HTTPException(status_code=413, detail=str(exc)) from exc
+    finally:
+        await file.close()
 
-
-def _save_upload(
-    file: fastapi.UploadFile,
-    storage_dir: pathlib.Path,
-    max_size: int,
-) -> pathlib.Path:
-    """Persist an uploaded file to disk with size validation.
-
-    Args:
-        file: FastAPI UploadFile object containing the file data.
-        storage_dir: Directory where the file should be saved.
-        max_size: Maximum allowed file size in bytes.
-
-    Returns:
-        Path to the saved file.
-
-    Raises:
-        HTTPException: If the file exceeds the maximum size limit.
-    """
-    storage_dir.mkdir(parents=True, exist_ok=True)
-    target_path = storage_dir / (file.filename or "")
-    with tempfile.NamedTemporaryFile(delete=False, dir=storage_dir) as tmp:
-        size = 0
-        for chunk in iter(lambda: file.file.read(1024 * 1024), b""):
-            size += len(chunk)
-            if size > max_size:
-                raise fastapi.HTTPException(
-                    status_code=413,
-                    detail="Upload too large",
-                )
-
-            tmp.write(chunk)
-
-        tmp.flush()
-
-    shutil.move(tmp.name, target_path)
-
-    return target_path
-
-
-def _convert_to_string(result: dict[str, Any]) -> dict[str, Any]:
-    """Convert non-string values to strings for API response."""
-    if result.get("srid") is not None:
-        result["srid"] = str(result["srid"])
-    if result.get("created_at") is not None:
-        result["created_at"] = result["created_at"].isoformat()
-    if result.get("bbox") is not None:
-        result["bbox"] = list(result["bbox"])
-    return result
-
-
-@router.post("/upload")
-async def upload_layer(
-    file: fastapi.UploadFile,
-    settings: config.Settings = fastapi.Depends(config.get_settings),  # noqa: B008
-) -> UploadResponse:
-    """Accept a multipart file upload and store it temporarily.
-
-    The uploaded file is saved to disk and assigned an upload_id for later
-    ingestion. Files are stored in the configured storage directory.
-    The upload_id must be used within the same session to ingest the file.
-
-    Args:
-        file: Uploaded file from multipart form data.
-        settings: Application settings (injected via FastAPI Depends).
-
-    Returns:
-        Dictionary containing upload_id, filename, and storage path.
-
-    Raises:
-        HTTPException: If the file exceeds the maximum upload size.
-
-    Example:
-        Upload a vector file:
-            >>> files = {
-            ...     "file": (
-            ...         "data.geojson",
-            ...         open("data.geojson", "rb"),
-            ...         "application/geo+json"
-            ...     )
-            ... }
-            >>> response = client.post("/api/layers/upload", files=files)
-            >>> result = response.json()
-            >>> # Returns: {"upload_id": "uuid-here",
-            >>> #           "filename": "data.geojson", "path": "/tmp/..."}
-
-        Upload a raster file:
-            >>> files = {
-            ...     "file": (
-            ...         "raster.tif",
-            ...         open("raster.tif", "rb"),
-            ...         "image/tiff"
-            ...     )
-            ... }
-            >>> response = client.post("/api/layers/upload", files=files)
-            >>> upload_id = response.json()["upload_id"]
-    """
-    saved_path = _save_upload(
-        file,
-        settings.storage_dir,
-        settings.max_upload_size_bytes,
+    job = jobs.create_job(
+        upload_id=upload_id, filename=filename, kind=kind, layer_name=name
     )
-
-    upload_id = str(uuid.uuid4())
-
-    _upload_cache[upload_id] = saved_path
-
-    return UploadResponse(
+    ctx = ingestion.IngestionContext(
+        settings=settings, pool=pool, repo=repo, jobs=jobs, uploads=uploads
+    )
+    background.add_task(
+        ingestion.run_ingestion_job,
+        ctx,
+        job_id=job["job_id"],
         upload_id=upload_id,
-        filename=file.filename,
-        path=str(saved_path),
+        path=path,
+        kind=kind,
+        layer_name=name,
+        original_filename=filename,
+    )
+    return UploadAccepted(
+        job_id=job["job_id"],
+        upload_id=upload_id,
+        filename=filename,
+        status=job["status"],
     )
 
 
-@router.post("/ingest/{upload_id}")
-async def ingest_layer(
-    upload_id: str,
-    kind: Literal["vector", "raster"],
-    layer_name: str | None = None,
-    settings: config.Settings = fastapi.Depends(config.get_settings),  # noqa: B008
-    repo: database.LayerRepositoryProtocol = fastapi.Depends(_get_repo),  # noqa: B008
-) -> dict[str, Any]:
-    """Ingest a previously uploaded file into the configured backend.
-
-    For vector files: imports to PostGIS with EPSG:3857 transformation.
-    For raster files: converts to COG with EPSG:3857 transformation.
-    All coordinate transformations occur at ingestion time, ensuring
-    consistent Web Mercator coordinates for web mapping.
+@router.get("/jobs/{job_id}", responses={404: {}})
+def get_job_status(job_id: str, jobs: deps.JobsDep) -> JobOut:
+    """Return the state of an ingestion job.
 
     Args:
-        upload_id: ID returned from the upload endpoint.
-        kind: Type of layer to ingest ("vector" or "raster").
-        layer_name: Required for vector layers (PostGIS table name),
-            ignored for raster. Must be alphanumeric + underscores only.
-        settings: Application settings (injected via FastAPI Depends).
-        repo: Layer repository for storing metadata
-            (injected via FastAPI Depends).
+        job_id: Job id returned by the upload endpoint.
+        jobs: Job store.
 
     Returns:
-        Dictionary containing the layer metadata including id, name,
-        provider, geom_type, srid, bbox, etc.
-
-    Raises:
-        HTTPException: If upload_id not found, layer_name missing for vector,
-            layer_name invalid, or ingestion fails.
-
-    Example:
-        Ingest a vector file:
-            >>> files = {
-            ...     "file": (
-            ...         "data.geojson",
-            ...         open("data.geojson", "rb"),
-            ...         "application/geo+json"
-            ...     )
-            ... }
-            >>> response = client.post(
-            ...     f"/api/layers/ingest/{upload_id}",
-            ...     params={"kind": "vector", "layer_name": "cities"}
-            ... )
-            >>> metadata = response.json()
-            >>> # Returns: {"id": "uuid", "name": "cities", "provider": "postgis",
-            >>> #          "geom_type": "Point", "srid": 3857, "bbox": [...], ...}
-
-        Ingest a raster file:
-            >>> response = client.post(
-            ...     f"/api/layers/ingest/{upload_id}",
-            ...     params={"kind": "raster"}
-            ... )
-            >>> metadata = response.json()
-            >>> # Returns: {"id": "uuid", "name": "raster", "provider": "cog",
-            >>> #          "geom_type": "raster", "local_path": "/cache/...", ...}
+        The job, including the created layer once ``status`` is ``completed``.
     """
-    source_path = _upload_cache.get(upload_id)
-    if not source_path:
-        raise fastapi.HTTPException(
-            status_code=404,
-            detail="Upload not found",
-        )
-
-    if kind == "vector":
-        if not layer_name:
-            raise fastapi.HTTPException(
-                status_code=400,
-                detail="layer_name required for vector",
-            )
-        validated_name = _validate_layer_name(layer_name)
-        metadata = ingest_vector.ingest_vector_to_postgis(
-            source_path,
-            validated_name,
-            settings,
-        )
-        # Update Tegola config if path is configured
-        if settings.tegola_config_path:
-            try:
-                tegola_config.add_layer_to_tegola_config(
-                    layer_name=validated_name,
-                    table_name=metadata.table_name or validated_name,
-                    geom_type=metadata.geom_type or "Geometry",
-                    config_path=settings.tegola_config_path,
-                )
-            except (FileNotFoundError, ValueError):
-                # Log error but don't fail ingestion
-                # In production, consider proper logging
-                pass
-    else:
-        metadata = ingest_raster.ingest_raster(source_path, settings)
-
-    repo.add(metadata)
-    result = dataclasses.asdict(metadata)
-    return _convert_to_string(result)
+    job = jobs.get_job(job_id)
+    if job is None:
+        raise fastapi.HTTPException(status_code=404, detail="Job not found")
+    return JobOut.model_validate(job)

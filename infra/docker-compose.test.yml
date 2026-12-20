@@ -1,40 +1,36 @@
+# Backend test suite (unit + integration) in a container against PostGIS.
+#
+#   docker compose -f infra/docker-compose.test.yml run --rm --build test-runner
+#   docker compose -f infra/docker-compose.test.yml down -v
+#
+# The runner is the `test` stage of backend/Dockerfile (GDAL + all dependency
+# groups). Source is mounted read-only; integration tests use TEST_DATABASE_URL
+# instead of starting their own testcontainers PostGIS.
+name: map-viewer-test
+
 services:
   postgres-test:
-    image: postgis/postgis:15-3.3
+    image: postgis/postgis:19-3.7
     environment:
       POSTGRES_USER: gis
       POSTGRES_PASSWORD: gis
-      POSTGRES_DB: gis
-    ports:
-      - "5433:5432"
+      POSTGRES_DB: gis_test
+    tmpfs:
+      - /var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U gis"]
+      test: ["CMD-SHELL", "pg_isready -U gis -d gis_test"]
       interval: 2s
       timeout: 2s
-      retries: 10
-    networks:
-      - test-network
+      retries: 15
 
   test-runner:
     build:
       context: ../backend
-      dockerfile: Dockerfile
+      target: test
     environment:
-      DATABASE_URL: postgresql://gis:gis@postgres-test:5432/gis
-      TEST_DATABASE_URL: postgresql://gis:gis@postgres-test:5432/gis
-      DOCKER_HOST: unix:///var/run/docker.sock
+      TEST_DATABASE_URL: postgresql://gis:gis@postgres-test:5432/gis_test
+    volumes:
+      - ../backend:/src:ro
     depends_on:
       postgres-test:
         condition: service_healthy
-    volumes:
-      - ../backend:/app
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-    working_dir: /app
-    command: sh -c "pytest tests/ -v --no-cov"
-    networks:
-      - test-network
-
-networks:
-  test-network:
-    driver: bridge
-

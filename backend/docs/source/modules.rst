@@ -1,5 +1,5 @@
-backend
-=======
+Python API
+==========
 
 .. toctree::
    :maxdepth: 4

@@ -1,59 +1,43 @@
-"""Unit tests for utilities in app.utils.gdal_helpers.
-
-This module tests the low-level GDAL/ogr command execution helpers,
-specifically the `run_command` function and CommandError handling.
-Tests cover:
-    - Successful command execution (zero exit code)
-    - Failure handling and error message propagation (nonzero exit code)
-
-Monkeypatching is used to avoid actual subprocess execution, ensuring tests
-are isolated, fast, and reliable.
-
-See Also:
-    - backend/app/utils/gdal_helpers.py for implementation details.
-"""
-
-import subprocess
-from typing import Any
+import sys
 
 import pytest
 
-from app.utils import gdal_helpers
+from app.utils.gdal_helpers import CommandError, run_command
 
 
-def test_run_command_success(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Command with zero return code should pass."""
-
-    def fake_run(
-        *args: Any,
-        **kwargs: Any,
-    ) -> subprocess.CompletedProcess[str]:
-        """Mock subprocess.run to return a successful CompletedProcess."""
-        return subprocess.CompletedProcess(
-            args=[],
-            returncode=0,
-            stdout="ok",
-            stderr="",
-        )
-
-    monkeypatch.setattr(gdal_helpers.subprocess, "run", fake_run)
-    gdal_helpers.run_command(["echo", "ok"])
+def test_returns_stdout() -> None:
+    assert run_command([sys.executable, "-c", "print('hi')"]).strip() == "hi"
 
 
-def test_run_command_failure(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Command errors raise CommandError with message."""
+def test_env_is_merged() -> None:
+    out = run_command(
+        [sys.executable, "-c", "import os; print(os.environ['MV_TEST'])"],
+        env={"MV_TEST": "secret"},
+    )
+    assert out.strip() == "secret"
 
-    def fake_run(
-        *args: Any,
-        **kwargs: Any,
-    ) -> subprocess.CompletedProcess[str]:
-        return subprocess.CompletedProcess(
-            args=[],
-            returncode=1,
-            stdout="",
-            stderr="fail",
-        )
 
-    monkeypatch.setattr(gdal_helpers.subprocess, "run", fake_run)
-    with pytest.raises(gdal_helpers.CommandError):
-        gdal_helpers.run_command(["false"])
+def test_nonzero_exit_reports_last_stderr_line() -> None:
+    code = "import sys; sys.stderr.write('warn\\nERROR 1: bad\\n\\n'); sys.exit(3)"
+    with pytest.raises(CommandError) as info:
+        run_command([sys.executable, "-c", code])
+    err = info.value
+    assert err.returncode == 3
+    assert err.summary == "ERROR 1: bad"
+    assert str(err).endswith("failed: ERROR 1: bad")
+
+
+def test_missing_executable() -> None:
+    with pytest.raises(CommandError, match="not found on PATH"):
+        run_command(["definitely-not-a-real-tool-xyz"])
+
+
+def test_timeout() -> None:
+    with pytest.raises(CommandError, match="timed out"):
+        run_command([sys.executable, "-c", "import time; time.sleep(5)"], timeout=0.2)
+
+
+def test_summary_without_stderr() -> None:
+    err = CommandError(["/usr/bin/ogr2ogr"], 2, "")
+    assert err.tool == "ogr2ogr"
+    assert err.summary == "exit code 2"

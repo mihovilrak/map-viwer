@@ -1,0 +1,414 @@
+/**
+ * Upload dialog for vector and raster files.
+ *
+ * - Drag & drop or file picker, with extension and size validation
+ * - Optional layer name (the backend defaults to the filename)
+ * - Upload progress, then polling of the background ingestion job
+ * - Toast notifications for success/error
+ *
+ * @public
+ */
+
+import type { JSX, TargetedDragEvent } from "preact";
+import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { errorMessage, getJob, uploadLayer, type Job } from "../api";
+import { toast } from "../toast";
+import "./UploadDialog.css";
+
+/** Must match the backend `MAX_UPLOAD_SIZE_BYTES` (default 512 MB). */
+export const MAX_FILE_SIZE = 512 * 1024 * 1024;
+
+/** Delay between job status polls. */
+export const POLL_INTERVAL_MS = 2000;
+
+/** Give up after this many consecutive failed polls. */
+const MAX_POLL_FAILURES = 5;
+
+// Keep in sync with backend app/services/ingestion.py.
+export const VECTOR_EXTENSIONS = [
+  ".geojson",
+  ".json",
+  ".gpkg",
+  ".fgb",
+  ".kml",
+  ".kmz",
+  ".gml",
+  ".gpx",
+  ".dxf",
+  ".shp",
+  ".zip", // e.g. a zipped Shapefile (.shp + .shx + .dbf + .prj)
+];
+
+export const RASTER_EXTENSIONS = [".tif", ".tiff", ".geotiff", ".img", ".jp2"];
+
+/** Same rule as the backend's `validate_layer_name`. */
+const LAYER_NAME_PATTERN = /^[\w][\w .\-()]{0,99}$/;
+
+export interface UploadDialogProps {
+  /** Whether the dialog is open. */
+  isOpen: boolean;
+  /** Called when the dialog should close. */
+  onClose: () => void;
+  /** Called after ingestion completes successfully. */
+  onSuccess: () => void;
+}
+
+type Status = "idle" | "uploading" | "processing" | "completed" | "error";
+
+/**
+ * Classify a filename by extension.
+ *
+ * @param filename - Name of the file
+ * @returns `"vector"`, `"raster"`, or `null` if unsupported
+ */
+export function validateFileType(filename: string): "vector" | "raster" | null {
+  const lower = filename.toLowerCase();
+  if (VECTOR_EXTENSIONS.some((ext) => lower.endsWith(ext))) {
+    return "vector";
+  }
+  if (RASTER_EXTENSIONS.some((ext) => lower.endsWith(ext))) {
+    return "raster";
+  }
+  return null;
+}
+
+/**
+ * Validate an optional layer name.
+ *
+ * @returns An error message, or `null` if the name is acceptable.
+ */
+export function layerNameError(name: string): string | null {
+  const trimmed = name.trim();
+  if (!trimmed || LAYER_NAME_PATTERN.test(trimmed)) {
+    return null;
+  }
+  return "Use up to 100 letters, digits, spaces, '_', '-', '.', '(' or ')'.";
+}
+
+/**
+ * Modal dialog for uploading and ingesting a geospatial file.
+ *
+ * The dialog body is unmounted while closed, so every opening starts from a
+ * clean state and any in-flight polling is cancelled.
+ *
+ * @param props - Component props
+ * @returns Upload dialog element, or `null` when closed
+ */
+export function UploadDialog({
+  isOpen,
+  onClose,
+  onSuccess,
+}: UploadDialogProps): JSX.Element | null {
+  if (!isOpen) {
+    return null;
+  }
+  return <UploadDialogBody onClose={onClose} onSuccess={onSuccess} />;
+}
+
+function UploadDialogBody({
+  onClose,
+  onSuccess,
+}: Omit<UploadDialogProps, "isOpen">): JSX.Element {
+  const [file, setFile] = useState<File | null>(null);
+  const [status, setStatus] = useState<Status>("idle");
+  const [progress, setProgress] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [dragActive, setDragActive] = useState(false);
+  const [layerName, setLayerName] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const timerRef = useRef<number | null>(null);
+  // Incremented whenever the dialog resets, so stale async work is ignored.
+  const sessionRef = useRef(0);
+
+  const stopTimer = () => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+
+  const reset = useCallback(() => {
+    sessionRef.current += 1;
+    stopTimer();
+    setFile(null);
+    setStatus("idle");
+    setProgress(0);
+    setError(null);
+    setLayerName("");
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  }, []);
+
+  // Stop polling on unmount.
+  useEffect(
+    () => () => {
+      sessionRef.current += 1;
+      stopTimer();
+    },
+    [],
+  );
+
+  const fail = useCallback((message: string) => {
+    setStatus("error");
+    setError(message);
+    toast.error(message, { id: "upload" });
+  }, []);
+
+  const handleFileSelect = useCallback((selected: File) => {
+    if (!validateFileType(selected.name)) {
+      toast.error(
+        `Unsupported file type: ${selected.name}. Use a vector file ` +
+          "(.geojson, .gpkg, zipped Shapefile, ...) or a raster (.tif, ...).",
+      );
+      return;
+    }
+    if (selected.size > MAX_FILE_SIZE) {
+      toast.error(
+        `File is larger than the ${MAX_FILE_SIZE / 1024 / 1024} MB limit.`,
+      );
+      return;
+    }
+    setFile(selected);
+    setStatus("idle");
+    setError(null);
+  }, []);
+
+  const handleDrag = useCallback((e: TargetedDragEvent<HTMLElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.type === "dragenter" || e.type === "dragover") {
+      setDragActive(true);
+    } else if (e.type === "dragleave") {
+      setDragActive(false);
+    }
+  }, []);
+
+  const handleDrop = useCallback(
+    (e: TargetedDragEvent<HTMLElement>) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setDragActive(false);
+      const dropped = e.dataTransfer?.files?.[0];
+      if (dropped) {
+        handleFileSelect(dropped);
+      }
+    },
+    [handleFileSelect],
+  );
+
+  /** Poll the job until it finishes; one request in flight at a time. */
+  const pollJob = useCallback(
+    (jobId: string, session: number) => {
+      const poll = (failures: number) => {
+        getJob(jobId)
+          .then((job: Job) => {
+            if (session !== sessionRef.current) {
+              return;
+            }
+            if (job.status === "completed") {
+              setStatus("completed");
+              toast.success(
+                `Layer "${job.layer?.name ?? job.layer_name}" is ready`,
+                { id: "upload" },
+              );
+              onSuccess();
+              timerRef.current = window.setTimeout(onClose, 1500);
+            } else if (job.status === "failed") {
+              fail(`Ingestion failed: ${job.error ?? "unknown error"}`);
+            } else {
+              setStatus("processing");
+              timerRef.current = window.setTimeout(
+                () => poll(0),
+                POLL_INTERVAL_MS,
+              );
+            }
+          })
+          .catch((err: unknown) => {
+            if (session !== sessionRef.current) {
+              return;
+            }
+            if (failures + 1 >= MAX_POLL_FAILURES) {
+              fail(`Could not get ingestion status: ${errorMessage(err)}`);
+              return;
+            }
+            timerRef.current = window.setTimeout(
+              () => poll(failures + 1),
+              POLL_INTERVAL_MS,
+            );
+          });
+      };
+      poll(0);
+    },
+    [fail, onClose, onSuccess],
+  );
+
+  const handleUpload = useCallback(async () => {
+    if (!file) {
+      return;
+    }
+    const nameError = layerNameError(layerName);
+    if (nameError) {
+      toast.error(nameError);
+      return;
+    }
+    const session = sessionRef.current;
+    setStatus("uploading");
+    setProgress(0);
+    setError(null);
+    toast.loading("Uploading...", { id: "upload" });
+    try {
+      const accepted = await uploadLayer(
+        file,
+        layerName.trim() || undefined,
+        setProgress,
+      );
+      if (session !== sessionRef.current) {
+        return;
+      }
+      setStatus("processing");
+      toast.loading("Processing...", { id: "upload" });
+      pollJob(accepted.job_id, session);
+    } catch (err: unknown) {
+      if (session === sessionRef.current) {
+        fail(`Upload failed: ${errorMessage(err)}`);
+      }
+    }
+  }, [file, layerName, pollJob, fail]);
+
+  const busy = status === "uploading" || status === "processing";
+  const nameError = layerNameError(layerName);
+
+  return (
+    <div class="upload-dialog-overlay" onClick={busy ? undefined : onClose}>
+      <div
+        class="upload-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="upload-dialog-title"
+        onClick={(e) => e.stopPropagation()}
+        onDragEnter={handleDrag}
+        onDragLeave={handleDrag}
+        onDragOver={handleDrag}
+        onDrop={handleDrop}
+      >
+        <div class="upload-dialog-header">
+          <h2 id="upload-dialog-title">Upload Data</h2>
+          <button
+            type="button"
+            class="upload-dialog-close"
+            onClick={onClose}
+            aria-label="Close"
+          >
+            ×
+          </button>
+        </div>
+
+        <div class="upload-dialog-content">
+          {!file ? (
+            <div class={`upload-dropzone ${dragActive ? "drag-active" : ""}`}>
+              <input
+                ref={fileInputRef}
+                type="file"
+                id="file-input"
+                class="upload-file-input"
+                onChange={(e) => {
+                  const picked = e.currentTarget.files?.[0];
+                  if (picked) {
+                    handleFileSelect(picked);
+                  }
+                }}
+                accept={[...VECTOR_EXTENSIONS, ...RASTER_EXTENSIONS].join(",")}
+              />
+              <label for="file-input" class="upload-dropzone-label">
+                <div class="upload-dropzone-icon">📁</div>
+                <div>
+                  <strong>Drag & drop a file here</strong>
+                  <br />
+                  or click to browse
+                </div>
+                <div class="upload-dropzone-hint">
+                  Vector: GeoJSON, GeoPackage, FlatGeobuf, KML, zipped
+                  Shapefile, ... Raster: GeoTIFF, IMG, JPEG2000. Max{" "}
+                  {MAX_FILE_SIZE / 1024 / 1024} MB.
+                </div>
+              </label>
+            </div>
+          ) : (
+            <div class="upload-file-info">
+              <div class="upload-file-name">
+                <strong>{file.name}</strong>
+                <button type="button" onClick={reset} disabled={busy}>
+                  Remove
+                </button>
+              </div>
+              <div class="upload-file-size">
+                {(file.size / 1024 / 1024).toFixed(2)} MB
+              </div>
+              <div class="upload-layer-name">
+                <label for="layer-name-input">Layer name (optional)</label>
+                <input
+                  id="layer-name-input"
+                  type="text"
+                  value={layerName}
+                  maxLength={100}
+                  onInput={(e) => setLayerName(e.currentTarget.value)}
+                  placeholder={file.name.replace(/\.[^.]+$/, "")}
+                  disabled={busy || status === "completed"}
+                  aria-invalid={nameError !== null}
+                />
+                {nameError && <div class="upload-field-error">{nameError}</div>}
+              </div>
+              {status === "uploading" && (
+                <div class="upload-progress">
+                  <div
+                    class="upload-progress-bar"
+                    role="progressbar"
+                    aria-valuenow={progress}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                  >
+                    <div
+                      class="upload-progress-fill"
+                      style={{ width: `${progress}%` }}
+                    />
+                  </div>
+                  <div class="upload-progress-text">
+                    Uploading... {progress}%
+                  </div>
+                </div>
+              )}
+              {status === "processing" && (
+                <div class="upload-status" role="status">
+                  <div class="upload-status-spinner">⏳</div>
+                  Processing ingestion...
+                </div>
+              )}
+              {status === "completed" && (
+                <div class="upload-status success" role="status">
+                  ✓ Ingestion completed successfully
+                </div>
+              )}
+              {status === "error" && error && (
+                <div class="upload-status error" role="alert">
+                  ✗ {error}
+                </div>
+              )}
+              {(status === "idle" || status === "error") && (
+                <div class="upload-actions">
+                  <button
+                    type="button"
+                    onClick={handleUpload}
+                    disabled={nameError !== null}
+                  >
+                    {status === "error" ? "Retry" : "Upload & Ingest"}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

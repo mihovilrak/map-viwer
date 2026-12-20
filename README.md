@@ -1,181 +1,103 @@
-# Map Viewer: Vector & Raster Ingest → Tileserver
+# Map Viewer
 
-FastAPI ingests vector and raster data, stores vectors in PostGIS, converts rasters to COGs, and exposes metadata plus raster XYZ. Vector tiles are served by Tegola (proxy via backend). A minimal React + Vite + TypeScript frontend lists layers and zooms to their extents.
+Upload vector or raster geodata and view it on a web map.
 
-## Quick Start
+- **Vectors** (GeoJSON, zipped Shapefile, GeoPackage, KML/KMZ, GML, GPX, DXF,
+  FlatGeobuf) are loaded into PostGIS with `ogr2ogr`. The backend serves them
+  as Mapbox Vector Tiles built with `ST_AsMVT`.
+- **Rasters** (GeoTIFF, `.img`, JPEG2000) are converted to Cloud Optimized
+  GeoTIFFs with `gdalwarp`. The backend serves them as PNG XYZ tiles with
+  rio-tiler.
+- All data is reprojected to EPSG:3857 when it is ingested.
 
-### Option 1: One-Command Start (Recommended)
+| Part     | Stack                                                            |
+| -------- | ---------------------------------------------------------------- |
+| Backend  | Python 3.15, FastAPI, psycopg 3, Alembic, GDAL, rio-tiler, uv    |
+| Database | PostgreSQL 19 + PostGIS 3.7                                      |
+| Frontend | Preact 11, TypeScript 6, MapLibre GL JS 6, Vite 8                |
+| Serving  | nginx 1.31 (static files + reverse proxy), Docker Compose        |
+| Docs     | Sphinx (Python), TypeDoc, Redoc (OpenAPI), Docusaurus (site)     |
+| Quality  | ruff, ty, pytest + testcontainers; ESLint, Prettier, Vitest      |
 
-**Unix/Mac:**
-
-```bash
-bash scripts/start-local.sh
-```
-
-**Windows (PowerShell):**
-
-```powershell
-.\scripts\start-local.ps1
-```
-
-**Or using Make:**
-
-```bash
-make start
-```
-
-### Option 2: Manual Docker Compose
-
-1. Copy `.env.example` to `.env` and update values if needed:
-
-   ```bash
-   cp .env.example .env
-   ```
-
-2. Start all services:
-
-   ```bash
-   docker compose -f infra/docker-compose.dev.yml up --build
-   ```
-
-3. Access services:
-   - **Backend API**: <http://localhost:8000/docs>
-   - **Frontend**: <http://localhost:5173>
-   - **Tegola**: <http://localhost:8080>
-
-### Production Deployment
-
-For production deployment:
+## Quick start (Docker)
 
 ```bash
-docker compose -f infra/docker-compose.prod.yml up -d
+cp .env.example .env        # optional, the dev stack has defaults
+make up                     # or: ./scripts/start-local.sh
 ```
 
-This starts all services with nginx embedded in the frontend container serving on port 80. The frontend container handles static file serving and API/tile proxying.
+| Service      | URL                          |
+| ------------ | ---------------------------- |
+| Frontend     | http://localhost:5173        |
+| API (Swagger)| http://localhost:8000/docs   |
+| PostGIS      | localhost:5432 (`gis`/`gis`) |
 
-## Key Components
+To upload a sample file from the command line, run
+`uv run tools/test_upload.py --sample geojson` (see [tools/README.md](tools/README.md)).
 
-- `backend/`: FastAPI app with upload, ingest, metadata, raster XYZ; PostGIS repository for layers. Python deps managed with `uv`; lint/format via `ruff`; type-check via `ty` (pyright wrapper).
-- `infra/`: Infrastructure configuration
-  - `docker-compose.dev.yml`: Development environment (PostGIS + Tegola + backend + frontend)
-  - `docker-compose.prod.yml`: Production environment (all services with nginx)
-  - `docker-compose.docs.yml`: Documentation generation (PostGIS + backend)
-  - `docker-compose.test.yml`: Backend testing (PostGIS + test runner)
-  - `tegola-config.toml`: Tegola vector tile server configuration
-  - See `infra/README.md` for details
-- `frontend/`: Vite React TypeScript client (MapLibre) to view vector and raster tiles.
-- `PROJECT_STATUS.md`: Progress log and checkpoints.
-
-## Environment Configuration
-
-Copy `.env.example` to `.env` and configure:
-
-- **Required**: `DATABASE_URL` (PostgreSQL connection string)
-- **Optional**: Storage directories, CORS origins, upload limits, Tegola config path
-- **Frontend**: `VITE_API_BASE_URL` (defaults to `http://localhost:8000`)
-
-See `.env.example` for all available options with descriptions.
-
-## Local Development
-
-### Backend (Python via uv)
+### Production
 
 ```bash
-cd backend
-uv sync                    # Install dependencies
-uv run uvicorn app.main:app --reload  # Start dev server
-uv run ruff check .        # Lint
-uv run ruff format .       # Format
-uv run ty check app/      # Type check
-uv run pytest              # Run tests
+POSTGRES_PASSWORD=$(openssl rand -hex 24) make prod-up    # serves on :80 (HTTP_PORT)
 ```
 
-### Frontend (Node.js)
+nginx in the frontend image serves the static app and forwards `/api`,
+`/tiles` and `/health` to the backend, so everything is on one origin. Put a
+TLS-terminating proxy in front of it; see
+[infra/nginx.conf.example](infra/nginx.conf.example).
+
+> **Upgrading from PostgreSQL 17:** the database moved to PostgreSQL 19 and
+> its volume is now mounted at `/var/lib/postgresql`, as PostgreSQL 18+
+> images expect. Old data volumes are **not** upgraded automatically. Follow
+> [infra/README.md](infra/README.md#upgrading-postgresql).
+
+## Local development (without Docker for the apps)
 
 ```bash
-cd frontend
-npm install                # Install dependencies
-npm run dev                # Start dev server
-npm run lint               # Lint
-npm run format             # Format
-npm run typecheck          # Type check
-npm test                   # Run tests
+make install                                   # uv sync + npm ci
+docker compose -f infra/docker-compose.dev.yml up -d postgres
+cd backend && uv run alembic upgrade head && uv run uvicorn app.main:app --reload
+cd frontend && npm run dev                     # proxies /api and /tiles to :8000
 ```
 
-## Testing
+GDAL command-line tools (`ogr2ogr`, `gdalwarp`) must be installed for
+ingestion to work outside Docker.
 
-### Backend Tests
+## Common tasks
 
 ```bash
-cd backend
-uv run pytest --cov=app --cov-report=term
+make help              # all targets
+make check             # everything CI runs: lint, types, tests, docs
+make test-unit         # fast tests, no Docker
+make test-integration  # backend tests against a PostGIS testcontainer
+make docs              # Sphinx docs (warnings are errors)
+./scripts/build-docs.sh  # full docs site (Sphinx + Redoc + TypeDoc + Docusaurus)
 ```
 
-Coverage threshold: 70% (enforced in CI)
+## Repository layout
 
-### Frontend Tests
+| Path        | Contents                                                     |
+| ----------- | ------------------------------------------------------------ |
+| `backend/`  | FastAPI app, Alembic migrations, tests, Sphinx docs          |
+| `frontend/` | Preact app, Vitest tests, Playwright e2e, nginx config       |
+| `infra/`    | Compose files for the dev, prod, test and docs stacks        |
+| `docs/`     | Docusaurus site that bundles all generated documentation     |
+| `scripts/`  | Start, docs build, Redoc and ER-diagram helpers              |
+| `tools/`    | Upload CLI, MCP server for AI assistants, GDAL helpers       |
 
-```bash
-cd frontend
-npm run test:coverage
-```
+Further reading: [backend/README.md](backend/README.md),
+[frontend/README.md](frontend/README.md), [infra/README.md](infra/README.md),
+[docs/README.md](docs/README.md) and [CLAUDE.md](CLAUDE.md), which covers
+conventions for contributors and AI assistants.
 
-Coverage threshold: 60% (enforced in CI)
+## CI
 
-### End-to-End Tests
+`.github/workflows/ci.yml` runs on pushes and PRs to `main` and `develop`:
 
-```bash
-cd frontend
-npm run e2e
-```
+- **Backend:** ruff (lint and format), ty, pytest including the PostGIS
+  integration tests (coverage at least 70%), and Sphinx.
+- **Frontend:** tsc, ESLint, Prettier, Vitest (coverage at least 60%) and
+  the production build.
+- **Docker:** both images are built.
 
-Requires running application. Set `E2E_BASE_URL` environment variable if needed.
-
-### Run All Tests
-
-```bash
-make test
-```
-
-## Documentation
-
-- **Backend API**: <http://localhost:8000/docs> (Swagger UI)
-- **Frontend Components**: `cd frontend && npm run ladle` (Ladle interactive docs)
-- **Backend Python Docs**: `cd backend && uv run sphinx-build -b html docs/source docs/build`
-
-## CI/CD
-
-GitHub Actions workflow (`.github/workflows/ci.yml`) runs on push/PR to `main`/`develop`:
-
-- **Backend**: Format check (ruff), lint (ruff), type check (ty), tests (pytest with 70% coverage), docs (Sphinx), Docker build
-- **Frontend**: Type check (TypeScript), lint (ESLint), format check (Prettier), tests (Vitest with 60% coverage), docs (Ladle), Docker build
-
-## Style & Quality
-
-- **Python**: Google Python Style Guide + docstrings; formatted with Ruff; type-checked with `ty` (pyright wrapper)
-- **TypeScript**: Google style via ESLint + Prettier; strict TS config
-- **CI**: Automated checks via GitHub Actions
-
-## Useful Commands
-
-```bash
-make start      # Start all services
-make stop       # Stop all services
-make logs       # View service logs
-make test       # Run all tests
-make clean      # Stop services and remove volumes
-make help       # Show all commands
-```
-
-## Troubleshooting
-
-- **Services not starting**: Check Docker is running and ports 5432, 8000, 8080, 5173 are available
-- **Database connection errors**: Verify `DATABASE_URL` in `.env` matches docker-compose settings
-- **Frontend can't connect to backend**: Check `VITE_API_BASE_URL` and CORS settings
-- **See logs**: `docker compose -f infra/docker-compose.dev.yml logs -f [service-name]`
-
-For more details, see:
-
-- `backend/README.md` - Backend-specific documentation
-- `frontend/README.md` - Frontend-specific documentation
-- `PROJECT_STATUS.md` - Project status and milestones
+`docs.yml` builds the documentation site.

@@ -1,131 +1,68 @@
-"""Validation tests for ingest endpoints and helpers.
-
-This module provides unit tests that verify validation logic for
-the backend ingestion APIs, including:
-  - Layer name validation rules,
-  - File size enforcement during upload,
-  - BBox setting/checking after raster ingestion.
-
-Critical requirements are enforced, including proper error handling for
-invalid input and file size, ensuring robustness and contract adherence
-to project Instructions.md.
-
-See Also:
-    - backend/app/api/ingest.py for API and validation implementation.
-    - backend/app/services/ingest_raster.py for raster ingest logic.
-"""
+"""Tests for upload request validation."""
 
 from __future__ import annotations
 
-import io
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
-import fastapi
 import pytest
+from fastapi.testclient import TestClient
 
-from app.api import ingest
 from app.core import config
-from app.services import ingest_raster, ingest_vector
-
-if TYPE_CHECKING:
-    import pathlib
-    import types
 
 
-def test_validate_layer_name_rejects_invalid() -> None:
-    with pytest.raises(fastapi.HTTPException):
-        ingest._validate_layer_name(
-            "bad-name!",
-        )
+@pytest.mark.parametrize("filename", ["photo.png", "script.py", "noext", "a.exe"])
+def test_unsupported_extension(client: TestClient, filename: str) -> None:
+    resp = client.post("/api/layers/upload", files={"file": (filename, b"x")})
+    assert resp.status_code == 400
+    assert resp.json()["detail"].startswith("Unsupported file type")
 
 
-def test_save_upload_respects_size(tmp_path: pathlib.Path) -> None:
-    file = fastapi.UploadFile(filename="big.bin", file=io.BytesIO(b"a" * 5))
-    with pytest.raises(fastapi.HTTPException):
-        ingest._save_upload(
-            file,
-            tmp_path,
-            max_size=4,
-        )
+@pytest.mark.parametrize("name", ["<script>", "a;b", "x" * 101, "-dash"])
+def test_invalid_layer_name(client: TestClient, name: str) -> None:
+    resp = client.post(
+        "/api/layers/upload",
+        files={"file": ("a.geojson", b"{}")},
+        data={"layer_name": name},
+    )
+    assert resp.status_code == 422
+    assert "Layer name" in resp.json()["detail"]
 
 
-def test_ingest_raster_sets_bbox(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: pathlib.Path,
+def test_blank_layer_name_uses_default(
+    client: TestClient, fake_ingest: list[dict[str, Any]]
 ) -> None:
-    cog: pathlib.Path = tmp_path / "in.tif"
-    cog.write_bytes(b"tif")
-
-    class FakeCOGReader:
-        """Mock COGReader for testing."""
-
-        def __init__(self, input: str, options: dict[str, Any]):
-            self.path = input
-
-        def __enter__(self) -> FakeCOGReader:
-            class Bounds:
-                left, bottom, right, top = (1.0, 2.0, 3.0, 4.0)
-
-            self.bounds = Bounds()
-            return self
-
-        def __exit__(
-            self,
-            exc_type: type[BaseException] | None,
-            exc: BaseException | None,
-            tb: types.TracebackType | None,
-        ) -> None:
-            return None
-
-    def fake_convert_to_cog(
-        source_path: pathlib.Path,
-        output_dir: pathlib.Path,
-    ) -> pathlib.Path:
-        """Mock convert_to_cog to avoid running gdal_translate on fake file."""
-        output_dir.mkdir(parents=True, exist_ok=True)
-        cog_path = output_dir / f"{source_path.stem}_cog.tif"
-        cog_path.write_bytes(b"fake_cog")
-        return cog_path
-
-    monkeypatch.setattr("rio_tiler.io.COGReader", FakeCOGReader)
-    monkeypatch.setattr(ingest_raster, "convert_to_cog", fake_convert_to_cog)
-    settings = config.Settings(raster_cache_dir=tmp_path, storage_dir=tmp_path)
-    settings.ensure_directories()
-    meta = ingest_raster.ingest_raster(cog, settings)
-    assert meta.bbox == (1.0, 2.0, 3.0, 4.0)
+    resp = client.post(
+        "/api/layers/upload",
+        files={"file": ("rivers.geojson", b"{}")},
+        data={"layer_name": "   "},
+    )
+    assert resp.status_code == 202
+    assert fake_ingest[0]["layer_name"] == "rivers"
 
 
-def test_ingest_vector_calls_metadata(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: pathlib.Path,
+def test_missing_file(client: TestClient) -> None:
+    assert client.post("/api/layers/upload").status_code == 422
+
+
+def test_upload_too_large(
+    client: TestClient,
+    settings: config.Settings,
+    fake_ingest: list[dict[str, Any]],
 ) -> None:
-    """Test ingest_vector_to_postgis calls metadata extraction."""
-    src: pathlib.Path = tmp_path / "vec.geojson"
-    src.write_text("{}")
-    called: dict[str, Any] = {}
+    small = settings.model_copy(update={"max_upload_size_bytes": 10})
+    client.app.dependency_overrides[config.get_settings] = lambda: small  # ty: ignore[missing-attribute]
+    resp = client.post("/api/layers/upload", files={"file": ("big.geojson", b"x" * 11)})
+    assert resp.status_code == 413
+    assert fake_ingest == []
+    assert list(small.uploads_dir.iterdir()) == []
 
-    def fake_run(cmd: Any, workdir: pathlib.Path | None = None) -> None:
-        """Mock run_command to capture command execution."""
-        called["run_command"] = True
 
-    def fake_fetch(
-        table_name: str,
-        settings: config.Settings,
-    ) -> ingest_vector.VectorMetadata:
-        """Mock _fetch_metadata to return test metadata."""
-        return ingest_vector.VectorMetadata(
-            geom_type="Polygon",
-            srid=4326,
-            bbox=(0.0, 0.0, 1.0, 1.0),
-        )
+def test_upload_requires_database(settings: config.Settings) -> None:
+    from app import main
 
-    monkeypatch.setattr("app.utils.gdal_helpers.run_command", fake_run)
-    monkeypatch.setattr(ingest_vector, "_fetch_metadata", fake_fetch)
-    settings = config.Settings(storage_dir=tmp_path, raster_cache_dir=tmp_path)
-    settings.ensure_directories()
-    meta = ingest_vector.ingest_vector_to_postgis(src, "demo", settings)
-
-    assert called.get("run_command") is True
-    assert meta.geom_type == "Polygon"
-    assert meta.srid == 4326
-    assert meta.bbox == (0.0, 0.0, 1.0, 1.0)
+    app = main.create_app()
+    app.dependency_overrides[config.get_settings] = lambda: settings
+    resp = TestClient(app).post(
+        "/api/layers/upload", files={"file": ("a.geojson", b"{}")}
+    )
+    assert resp.status_code == 503

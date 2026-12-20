@@ -1,57 +1,126 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import axios from "axios";
-import maplibregl, { Map, type StyleSpecification } from "maplibre-gl";
+import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import * as maplibregl from "maplibre-gl";
+import type { Map, StyleSpecification } from "maplibre-gl";
+import {
+  MVT_SOURCE_LAYER,
+  deleteLayer,
+  errorMessage,
+  listLayers,
+  rasterTileUrl,
+  vectorTileUrl,
+  type LayerMetadata,
+} from "./api";
+import { UploadDialog } from "./components/UploadDialog";
 
-/**
- * Metadata for a geospatial layer.
- *
- * @public
- */
-export type LayerMetadata = {
-  /** Unique identifier for the layer. */
-  id: string;
-  /** Human-readable layer name. */
-  name: string;
-  /** Data provider type (postgis, geopackage, cog, or mbtiles). */
-  provider: "postgis" | "geopackage" | "cog" | "mbtiles";
-  /** Bounding box in Web Mercator (EPSG:3857) as [minx, miny, maxx, maxy]. */
-  bbox?: [number, number, number, number];
+export type { LayerMetadata } from "./api";
+
+/** OpenStreetMap raster basemap. */
+export const BASE_STYLE: StyleSpecification = {
+  version: 8,
+  sources: {
+    osm: {
+      type: "raster",
+      tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+      tileSize: 256,
+      maxzoom: 19,
+      attribution:
+        '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    },
+  },
+  layers: [{ id: "osm-base", type: "raster", source: "osm" }],
 };
 
-/**
- * Base URL for the backend API.
- *
- * Reads from `VITE_API_BASE_URL` environment variable or defaults to:
- * 1. Current window origin (if available)
- * 2. `http://localhost:8000` (fallback)
- *
- * @internal
- */
-const apiBase =
-  (import.meta.env["VITE_API_BASE_URL"] as string | undefined) ??
-  window.location.origin ??
-  "http://localhost:8000";
+const VECTOR_COLOR = "#2563eb";
+
+/** Map layer ids created for an app layer (removed together). */
+const mapLayerIds = (layer: LayerMetadata): string[] =>
+  layer.provider === "postgis"
+    ? [`${layer.id}-fill`, `${layer.id}-line`, `${layer.id}-point`]
+    : [`${layer.id}-raster`];
+
+const sourceId = (layer: LayerMetadata): string => `src-${layer.id}`;
 
 /**
- * Main application component for the map viewer.
+ * Add a layer's tile source and style layers to the map (idempotent).
  *
- * Displays a list of available layers and renders them on a MapLibre GL map.
- * Supports both vector (PostGIS) and raster (COG) layers.
+ * Vector tiles contain one MVT layer named `layer`; fill/line/circle styles
+ * are filtered by feature type so any geometry type renders sensibly.
+ */
+export function addLayerToMap(map: Map, layer: LayerMetadata): void {
+  const src = sourceId(layer);
+  if (map.getSource(src)) {
+    return;
+  }
+  if (layer.provider === "postgis") {
+    map.addSource(src, {
+      type: "vector",
+      tiles: [vectorTileUrl(layer.id)],
+      bounds: layer.bbox_lonlat ?? undefined,
+    });
+    const common = { source: src, "source-layer": MVT_SOURCE_LAYER };
+    const [fill, line, point] = mapLayerIds(layer);
+    map.addLayer({
+      ...common,
+      id: fill,
+      type: "fill",
+      filter: ["==", "$type", "Polygon"],
+      paint: { "fill-color": VECTOR_COLOR, "fill-opacity": 0.35 },
+    });
+    map.addLayer({
+      ...common,
+      id: line,
+      type: "line",
+      filter: ["in", "$type", "LineString", "Polygon"],
+      paint: { "line-color": VECTOR_COLOR, "line-width": 2 },
+    });
+    map.addLayer({
+      ...common,
+      id: point,
+      type: "circle",
+      filter: ["==", "$type", "Point"],
+      paint: {
+        "circle-color": VECTOR_COLOR,
+        "circle-radius": 5,
+        "circle-stroke-color": "#fff",
+        "circle-stroke-width": 1,
+      },
+    });
+  } else {
+    map.addSource(src, {
+      type: "raster",
+      tiles: [rasterTileUrl(layer.id)],
+      tileSize: 256,
+      bounds: layer.bbox_lonlat ?? undefined,
+    });
+    map.addLayer({
+      id: mapLayerIds(layer)[0],
+      type: "raster",
+      source: src,
+      paint: { "raster-opacity": 0.85 },
+    });
+  }
+}
+
+/** Remove a layer's style layers and source from the map, if present. */
+export function removeLayerFromMap(map: Map, layer: LayerMetadata): void {
+  for (const id of mapLayerIds(layer)) {
+    if (map.getLayer(id)) {
+      map.removeLayer(id);
+    }
+  }
+  if (map.getSource(sourceId(layer))) {
+    map.removeSource(sourceId(layer));
+  }
+}
+
+/**
+ * Main application: layer list sidebar plus a MapLibre map.
  *
- * ## Features
- * - Fetches layer metadata from backend API (`/api/layers`)
- * - Displays layers in a sidebar with provider information
- * - Renders interactive MapLibre GL map with OpenStreetMap base layer
- * - Supports vector tile layers (PostGIS via Tegola)
- * - Supports raster tile layers (COG via rio-tiler)
- * - Click "View" button to zoom to layer extent and add to map
+ * - Lists layers from `GET /api/layers`
+ * - "View" adds the layer (MVT for `postgis`, PNG for `cog`) and zooms to it
+ * - "Delete" removes the layer from the backend and the map
+ * - "Upload Data" opens the {@link UploadDialog}
  *
- * ## Map Integration
- * - Vector layers: Added as vector tile sources with fill and line layers
- * - Raster layers: Added as raster tile sources
- * - Automatic zoom to layer bounding box when selected
- *
- * @returns React component with sidebar and map view
  * @public
  */
 function App() {
@@ -60,150 +129,135 @@ function App() {
   const [layers, setLayers] = useState<LayerMetadata[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  const mapStyle: StyleSpecification = useMemo(
-    () => ({
-      version: 8 as const,
-      sources: {
-        "osm-tiles": {
-          type: "raster",
-          tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-          tileSize: 256,
-        },
-      },
-      layers: [{ id: "osm-base", type: "raster", source: "osm-tiles" }],
-    }),
-    [],
-  );
+  const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
 
   useEffect(() => {
-    if (containerRef.current && !mapRef.current) {
-      mapRef.current = new maplibregl.Map({
-        container: containerRef.current,
-        style: mapStyle,
-        center: [0, 0],
-        zoom: 2,
-      });
-      mapRef.current.addControl(new maplibregl.NavigationControl());
+    if (!containerRef.current) {
+      return undefined;
     }
-  }, [mapStyle]);
-
-  useEffect(() => {
-    axios
-      .get(`${apiBase}/api/layers`)
-      .then((resp) => setLayers(resp.data))
-      .catch((err) => setError(err.message));
+    const map = new maplibregl.Map({
+      container: containerRef.current,
+      style: BASE_STYLE,
+      center: [0, 20],
+      zoom: 1.5,
+    });
+    map.addControl(new maplibregl.NavigationControl());
+    mapRef.current = map;
+    return () => {
+      map.remove();
+      mapRef.current = null;
+    };
   }, []);
 
-  /**
-   * Focuses the map on a layer and adds it to the map if not already present.
-   *
-   * For vector layers (PostGIS):
-   * - Adds vector tile source from `/tiles/vector/{layer.name}/{z}/{x}/{y}.pbf`
-   * - Creates fill layer with blue semi-transparent fill
-   * - Creates line layer with darker blue outline
-   *
-   * For raster layers (COG):
-   * - Adds raster tile source from `/tiles/raster/{layer.id}/{z}/{x}/{y}.png`
-   * - Creates raster layer with 80% opacity
-   *
-   * If the layer has a bounding box, zooms the map to fit the extent.
-   *
-   * @param layer - Layer metadata to focus on
-   * @internal
-   */
+  const fetchLayers = useCallback(() => {
+    listLayers()
+      .then((data) => {
+        setLayers(data);
+        setError(null);
+      })
+      .catch((err: unknown) => setError(errorMessage(err)));
+  }, []);
+
+  useEffect(() => {
+    fetchLayers();
+  }, [fetchLayers]);
+
   const focusLayer = (layer: LayerMetadata) => {
     setSelected(layer.id);
-    if (!mapRef.current) {
+    const map = mapRef.current;
+    if (!map) {
       return;
     }
-    const map = mapRef.current;
-
-    if (layer.provider === "postgis") {
-      const sourceId = `vector-${layer.name}`;
-      if (!map.getSource(sourceId)) {
-        map.addSource(sourceId, {
-          type: "vector",
-          tiles: [`${apiBase}/tiles/vector/${layer.name}/{z}/{x}/{y}.pbf`],
-        });
-        map.addLayer({
-          id: `fill-${layer.name}`,
-          type: "fill",
-          source: sourceId,
-          "source-layer": layer.name,
-          paint: { "fill-color": "#3b82f6", "fill-opacity": 0.4 },
-        });
-        map.addLayer({
-          id: `line-${layer.name}`,
-          type: "line",
-          source: sourceId,
-          "source-layer": layer.name,
-          paint: { "line-color": "#1d4ed8", "line-width": 2 },
-        });
-      }
-    }
-
-    if (layer.provider === "cog") {
-      const sourceId = `raster-${layer.id}`;
-      if (!map.getSource(sourceId)) {
-        map.addSource(sourceId, {
-          type: "raster",
-          tiles: [`${apiBase}/tiles/raster/${layer.id}/{z}/{x}/{y}.png`],
-          tileSize: 256,
-        });
-        map.addLayer({
-          id: `raster-${layer.id}`,
-          type: "raster",
-          source: sourceId,
-          paint: { "raster-opacity": 0.8 },
-        });
-      }
-    }
-
-    if (layer.bbox) {
-      const [[minx, miny], [maxx, maxy]] = [
-        [layer.bbox[0], layer.bbox[1]],
-        [layer.bbox[2], layer.bbox[3]],
-      ];
+    addLayerToMap(map, layer);
+    const bbox = layer.bbox_lonlat;
+    if (bbox) {
       map.fitBounds(
         [
-          [minx, miny],
-          [maxx, maxy],
+          [bbox[0], bbox[1]],
+          [bbox[2], bbox[3]],
         ],
-        { padding: 32, animate: true },
+        { padding: 32, maxZoom: 16 },
       );
     }
   };
 
+  const handleDelete = async (layer: LayerMetadata) => {
+    if (
+      !window.confirm(`Delete layer "${layer.name}"? This cannot be undone.`)
+    ) {
+      return;
+    }
+    try {
+      await deleteLayer(layer.id);
+      if (mapRef.current) {
+        removeLayerFromMap(mapRef.current, layer);
+      }
+      setSelected((cur) => (cur === layer.id ? null : cur));
+      setLayers((cur) => cur.filter((l) => l.id !== layer.id));
+    } catch (err: unknown) {
+      setError(`Delete failed: ${errorMessage(err)}`);
+    }
+  };
+
   return (
-    <div className="app">
-      <aside className="sidebar">
-        <h1>Map Viewer</h1>
-        {error && <p className="error">{error}</p>}
+    <div class="app">
+      <aside class="sidebar">
+        <div class="sidebar-header">
+          <h1>Map Viewer</h1>
+          <button
+            type="button"
+            class="upload-button"
+            onClick={() => setUploadDialogOpen(true)}
+          >
+            Upload Data
+          </button>
+        </div>
+        {error && (
+          <p class="error" role="alert">
+            {error}
+          </p>
+        )}
+        {!error && layers.length === 0 && (
+          <p class="empty">No layers yet. Upload a file to get started.</p>
+        )}
         <ul>
           {layers.map((layer) => (
-            <li
-              key={layer.id}
-              className={layer.id === selected ? "selected" : ""}
-            >
+            <li key={layer.id} class={layer.id === selected ? "selected" : ""}>
               <div>
-                <strong>{layer.name}</strong> <small>({layer.provider})</small>
+                <strong>{layer.name}</strong>{" "}
+                <small>
+                  (
+                  {layer.provider === "cog"
+                    ? "raster"
+                    : (layer.geom_type ?? "vector")}
+                  )
+                </small>
               </div>
-              <button type="button" onClick={() => focusLayer(layer)}>
-                View
-              </button>
+              <div class="layer-actions">
+                <button type="button" onClick={() => focusLayer(layer)}>
+                  View
+                </button>
+                <button
+                  type="button"
+                  class="danger"
+                  aria-label={`Delete ${layer.name}`}
+                  onClick={() => void handleDelete(layer)}
+                >
+                  Delete
+                </button>
+              </div>
             </li>
           ))}
         </ul>
       </aside>
-      <main ref={containerRef} className="map" />
+      <main ref={containerRef} class="map" />
+      <UploadDialog
+        isOpen={uploadDialogOpen}
+        onClose={() => setUploadDialogOpen(false)}
+        onSuccess={fetchLayers}
+      />
     </div>
   );
 }
 
-/**
- * Default export of the main App component.
- *
- * @public
- */
 export default App;

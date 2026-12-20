@@ -1,69 +1,51 @@
+"""Alembic environment.
+
+The database URL comes from ``sqlalchemy.url`` (``alembic -x`` / ini) when set,
+otherwise from the application settings (``DATABASE_URL``). Plain
+``postgresql://`` URLs are switched to the psycopg 3 driver.
+"""
+
 import logging.config
-import pathlib
-import sys
 
 import sqlalchemy
 from sqlalchemy import pool
 
 from alembic import context
-
-backend_dir = pathlib.Path(__file__).resolve().parent.parent
-if str(backend_dir) not in sys.path:
-    sys.path.insert(0, str(backend_dir))
-
-from app.core import config as app_config  # noqa: E402
+from app.core.config import Settings
 
 config = context.config
 
-settings = app_config.get_settings()
-config.set_main_option("sqlalchemy.url", settings.database_url)
-
 if config.config_file_name is not None:
-    logging.config.fileConfig(config.config_file_name)
+    logging.config.fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = None
 
 
+def _database_url() -> str:
+    url = config.get_main_option("sqlalchemy.url") or Settings().database_url
+    parsed = sqlalchemy.engine.make_url(url)
+    if parsed.drivername in {"postgresql", "postgres"}:
+        parsed = parsed.set(drivername="postgresql+psycopg")
+    return parsed.render_as_string(hide_password=False)
+
+
 def run_migrations_offline() -> None:
-    """Run migrations in 'offline' mode.
-
-    This configures the context with just a URL
-    and not an Engine, though an Engine is acceptable
-    here as well.  By skipping the Engine creation
-    we don't even need a DBAPI to be available.
-
-    Calls to context.execute() here emit the given string to the
-    script output.
-    """
-    url = config.get_main_option("sqlalchemy.url")
+    """Emit SQL to stdout without connecting."""
     context.configure(
-        url=url,
+        url=_database_url(),
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
     )
-
     with context.begin_transaction():
         context.run_migrations()
 
 
 def run_migrations_online() -> None:
-    """Run migrations in 'online' mode.
-
-    In this scenario we need to create an Engine
-    and associate a connection with the context.
-    """
-    connectable = sqlalchemy.engine_from_config(
-        config.get_section(config.config_ini_section, {}),
-        prefix="sqlalchemy.",
-        poolclass=pool.NullPool,
-    )
-
-    with connectable.connect() as connection:
-        context.configure(
-            connection=connection, target_metadata=target_metadata
-        )
-
+    """Run migrations against a live database."""
+    engine = sqlalchemy.create_engine(_database_url(), poolclass=pool.NullPool)
+    with engine.connect() as connection:
+        context.configure(connection=connection, target_metadata=target_metadata)
         with context.begin_transaction():
             context.run_migrations()
 

@@ -2,10 +2,14 @@
  * @packageDocumentation
  * Main entry point for the map viewer frontend.
  *
- * This module exports the main application component and types
- * used throughout the frontend application.
+ * Exports the application component, the upload dialog, toast helpers and the typed
+ * backend client.
  */
 
-export { default as App } from "./App";
-export type { LayerMetadata } from "./App";
-
+export { default as App, addLayerToMap, removeLayerFromMap } from "./App";
+export {
+  UploadDialog,
+  type UploadDialogProps,
+} from "./components/UploadDialog";
+export * from "./api";
+export { Toaster, toast, type ToastKind, type ToastOptions } from "./toast";

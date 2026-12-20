@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # Generate ER diagram from database using ERAlchemy.
-# Requires Graphviz to be installed on the system.
+# Requires uv and Graphviz (eralchemy runs via uvx; no install needed).
 #
 # Usage: ./scripts/generate-er-diagram.sh [database-url] [output-path]
 #
@@ -25,7 +25,7 @@ main() {
   # On macOS: brew install graphviz
   # On Windows: Download from https://graphviz.org/download/
 
-  if ! python -m eralchemy -i "${database_url}" -o "${output_path}"; then
+  if ! uvx --with psycopg2-binary eralchemy -i "${database_url}" -o "${output_path}"; then
     err "Failed to generate ER diagram"
     err "Note: If this fails, ensure Graphviz is installed on your system."
     exit 1

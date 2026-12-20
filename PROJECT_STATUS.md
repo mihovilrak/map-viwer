@@ -1,29 +1,40 @@
-# Project Status
+# Project status
+
+Last updated: 2026-12-20 (v0.2.0, unreleased).
 
 ## Decisions
 
-- Vector tiles served via Tegola pointing at PostGIS; FastAPI proxies metadata and ingress.
-- Raster tiles generated on the fly from COGs via rio-tiler.
-- Frontend uses React + Vite + TypeScript with MapLibre.
+- Vector tiles are rendered by PostGIS (`ST_AsMVT`) from tables in the
+  `layer_data` schema. Tegola was removed.
+- Raster tiles are rendered on the fly from Cloud Optimized GeoTIFFs with
+  rio-tiler.
+- All data is reprojected to EPSG:3857 once, at ingest time.
+- Ingestion runs as a FastAPI background task; job state is kept in JSON files
+  on the backend data volume, so the backend runs as a single replica.
+- Alembic owns the database schema; migrations run when the backend starts.
+- Frontend: Preact + TypeScript + Vite + MapLibre GL (Preact instead of React
+  to keep the bundle small).
+- Tooling: uv, ruff, ty, pytest, Sphinx (backend); npm, ESLint, Prettier,
+  Vitest, Playwright, TypeDoc (frontend); Docusaurus (docs site).
 
-## Milestones
+## Done
 
-- [x] Create project skeleton and configs.
-- [x] Implement ingestion pipeline wired to PostGIS with metadata persistence.
-- [x] Wire Tegola map definitions to uploaded layers (automated per-layer map generation).
-- [x] Raster COG ingestion and XYZ endpoint.
-- [x] Frontend layer list + zoom-to-bbox and tile overlays.
-- [x] CI pipeline (lint + test) and sample datasets.
-- [x] Add automated Tegola map generation aligned with ingested layers.
-- [x] Sample datasets for testing (GeoJSON in multiple CRS).
-- [x] Tegola integration tests with testcontainers.
-- [x] Comprehensive unit test coverage for all services.
-- [x] Documentation generation system (Ladle, TypeDoc, Redoc, Docusaurus, Alembic).
+- [x] Upload with progress, background ingestion, job polling, stale-job
+      recovery.
+- [x] Vector (ogr2ogr) and raster (gdalwarp to COG) ingestion with hardening:
+      size limits, zip limits, safe file names, subprocess timeouts.
+- [x] Vector and raster tile endpoints; layer list, bbox and delete.
+- [x] Production stack: nginx with tile cache, rate limiting, security
+      headers; health checks; host-level TLS example.
+- [x] CI: lint, type check, tests, docs build, Docker builds.
+- [x] Docs: Sphinx, Redoc, TypeDoc and Docusaurus.
+- [x] Upgrade to PostgreSQL 19 / PostGIS 3.7, Python 3.15, Node 26, nginx 1.31.
 
-## Notes
+## Possible next steps
 
-- Follow Google Style Guide for Python docstrings and TS linting.
-- Keep `Instructions.md` aligned with actual endpoints as they evolve.
-- Tegola config shipped as template; add per-layer map entries or generation script as layers are ingested.
-- Python tooling now standardized on uv (env/install), ruff (lint+format), pyright (types). TypeScript docs via tsdoc.
-- Documentation system: Ladle for component docs, TypeDoc for TypeScript API, Redoc for OpenAPI, Docusaurus for central docs site, Alembic for migrations.
+- Authentication (there is none; see the HTTP API docs).
+- A real job queue if more than one backend replica is needed.
+- Purge old job JSON files and orphaned uploads periodically.
+- Purge the nginx tile cache for a layer when it is deleted.
+- Run the frontend nginx container as a non-root user.
+- Layer styling and attribute inspection (feature popups).

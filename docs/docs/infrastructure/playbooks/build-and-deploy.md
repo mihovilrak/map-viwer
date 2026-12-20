@@ -2,154 +2,98 @@
 
 ## Prerequisites
 
-- Docker and docker-compose installed
-- Node.js 20+ for frontend
-- Python 3.12+ with uv for backend
-- GDAL installed on system (for ingestion)
+- Docker Engine with Compose v2
+- For local (non-Docker) work: [uv](https://docs.astral.sh/uv/), Node.js 26, GDAL CLI tools
 
-## Local Development Setup
-
-### 1. Start Infrastructure Services
+## Development
 
 ```bash
-cd infra
-docker-compose up -d
+make up                 # PostGIS + backend (--reload) + Vite, see infra/README.md
+make logs
+make down               # keep data; `make clean` deletes the dev volumes
 ```
 
-This starts:
+| Service    | URL                          |
+| ---------- | ---------------------------- |
+| App        | http://localhost:5173        |
+| API docs   | http://localhost:8000/docs   |
+| PostgreSQL | localhost:5432 (`gis`/`gis`) |
 
-- PostgreSQL + PostGIS on port 5432
-- Tegola on port 8080
-- Backend on port 8000
-- Frontend on port 5173
-
-### 2. Backend Setup
+## Before deploying
 
 ```bash
-cd backend
-uv sync
-uv run uvicorn app.main:app --reload
+make check      # ruff, ty, eslint, prettier, tsc, all tests
+make build      # backend and frontend images
 ```
 
-### 3. Frontend Setup
+CI (`.github/workflows/ci.yml`) runs the same checks and builds both images.
+
+## Deploy
 
 ```bash
-cd frontend
-npm install
-npm run dev
+export POSTGRES_PASSWORD=$(openssl rand -hex 24)   # store it safely; needed for every start
+make prod-up
 ```
 
-### 4. Verify Services
-
-- Backend API: <http://localhost:8000/docs>
-- Frontend: <http://localhost:5173>
-- Tegola: <http://localhost:8080>
-
-## Production Build
-
-### Backend
+or with an env file:
 
 ```bash
-cd backend
-docker build -t map-viewer-backend .
+docker compose --env-file .env -f infra/docker-compose.prod.yml up -d --build
 ```
 
-### Frontend
+Relevant variables (see `.env.example`):
+
+| Variable                | Default                | Notes                                          |
+| ----------------------- | ---------------------- | ---------------------------------------------- |
+| `POSTGRES_PASSWORD`     | —                      | Required                                       |
+| `POSTGRES_USER` / `_DB` | `gis`                  |                                                |
+| `HTTP_PORT`             | `80`                   | Use a private port behind a TLS proxy          |
+| `ALLOW_ORIGINS`         | `http://localhost`     | Only for other trusted origins; the app is same-origin |
+| `MAX_UPLOAD_SIZE_BYTES` | `536870912` (512 MiB)  | Also change `client_max_body_size` in both nginx configs |
+
+On start the backend runs `alembic upgrade head` (skip with `SKIP_MIGRATIONS=1`).
+For HTTPS see [Nginx Configuration](../nginx-config.md).
+
+## Health checks
 
 ```bash
-cd frontend
-npm run build
+curl -fsS http://localhost/health                     # {"status":"ok"}
+docker compose -f infra/docker-compose.prod.yml ps    # all services "healthy"
+docker compose -f infra/docker-compose.prod.yml exec postgres \
+  psql -U gis -c "SELECT version(), postgis_full_version();"
 ```
 
-Output: `frontend/dist/`
-
-## Deployment Steps
-
-### 1. Database Migrations
+Smoke test with a real upload:
 
 ```bash
-cd backend
-uv run alembic upgrade head
+uv run tools/test_upload.py --api-url http://localhost --sample geojson
+uv run tools/test_upload.py --api-url http://localhost --sample geotiff
 ```
 
-### 2. Environment Variables
-
-Ensure `.env` file contains:
-
-```env
-DATABASE_URL=postgresql://user:pass@host:5432/dbname
-TEGOLA_BASE_URL=http://tegola:8080
-ALLOW_ORIGINS=https://yourdomain.com
-STORAGE_DIR=/path/to/uploads
-RASTER_CACHE_DIR=/path/to/cogs
-```
-
-### 3. Start Services
+## Backups
 
 ```bash
-cd infra
-docker-compose -f docker-compose.prod.yml up -d
+docker compose -f infra/docker-compose.prod.yml exec -T postgres \
+  pg_dump -U gis -Fc gis > map_viewer_$(date +%F).dump
+docker run --rm -v map-viewer_backend_data:/data -v "$PWD":/backup alpine \
+  tar czf /backup/backend_data_$(date +%F).tgz -C /data .
 ```
 
-## Health Checks
+Both are needed: vector data is in the database, rasters are COG files in
+`backend_data`.
 
-### Backend API
+## Rollback
 
-```bash
-curl http://localhost:8000/health
-```
+1. Check out the previous release and `make prod-up` again (images are rebuilt).
+2. If the new release added migrations, downgrade **before** switching code:
 
-Expected: `{"status": "ok"}`
+   ```bash
+   docker compose -f infra/docker-compose.prod.yml exec backend alembic downgrade <revision>
+   ```
 
-### Database
+3. If a migration cannot be reversed, restore the database backup.
 
-```bash
-docker exec -it map_viewer_postgres psql -U gis -d gis -c "SELECT version();"
-```
+## Upgrading PostgreSQL major versions
 
-### Tegola
-
-```bash
-curl http://localhost:8080/capabilities
-```
-
-## Rollback Procedure
-
-### 1. Database Rollback
-
-```bash
-cd backend
-uv run alembic downgrade -1  # Roll back one migration
-```
-
-### 2. Service Rollback
-
-```bash
-cd infra
-docker-compose down
-docker-compose -f docker-compose.previous.yml up -d
-```
-
-### 3. Frontend Rollback
-
-Deploy previous build from version control.
-
-## Troubleshooting
-
-### Services Not Starting
-
-1. Check logs: `docker-compose logs`
-2. Verify ports are not in use: `netstat -an | grep :8000`
-3. Check Docker: `docker ps`
-
-### Database Connection Issues
-
-1. Verify DATABASE_URL in `.env`
-2. Check PostgreSQL is running: `docker ps | grep postgres`
-3. Test connection: `psql $DATABASE_URL`
-
-### Ingestion Failures
-
-1. Verify GDAL is installed: `ogr2ogr --version`
-2. Check file permissions on storage directories
-3. Review backend logs for error messages
+A new major version cannot open the old data directory. Dump and restore; see
+`infra/README.md` → *Upgrading PostgreSQL* for the 17 → 19 procedure.

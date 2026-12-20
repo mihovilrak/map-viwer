@@ -1,14 +1,23 @@
+# Throwaway backend + PostGIS (data in tmpfs) for browsing the live API docs
+# while writing documentation. Not needed by scripts/build-docs.sh, which
+# generates the OpenAPI schema without a server.
+#
+#   docker compose -f infra/docker-compose.docs.yml up -d --build
+#
+# The OpenAPI schema is then at http://localhost:8000/openapi.json.
+name: map-viewer-docs
+
 services:
   postgres:
-    image: postgis/postgis:15-3.3
+    image: postgis/postgis:19-3.7
     environment:
       POSTGRES_USER: gis
       POSTGRES_PASSWORD: gis
       POSTGRES_DB: gis
-    ports:
-      - "5433:5432"
+    tmpfs:
+      - /var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U gis"]
+      test: ["CMD-SHELL", "pg_isready -U gis -d gis"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -16,24 +25,10 @@ services:
   backend:
     build:
       context: ../backend
-      dockerfile: Dockerfile
     environment:
       DATABASE_URL: postgresql://gis:gis@postgres:5432/gis
-      TEGOLA_BASE_URL: http://tegola:8080
     depends_on:
       postgres:
         condition: service_healthy
     ports:
-      - "8000:8000"
-    command: >
-      sh -c "
-        uv sync --extra dev
-        && uv run alembic upgrade head
-        && uv run uvicorn app.main:app --host 0.0.0.0 --port 8000
-      "
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
+      - "127.0.0.1:8000:8000"

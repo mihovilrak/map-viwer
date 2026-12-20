@@ -1,84 +1,59 @@
+# Production stack: PostGIS + FastAPI + nginx (static SPA, API/tile proxy, tile cache).
+#
+#   POSTGRES_PASSWORD=... docker compose -f infra/docker-compose.prod.yml up -d --build
+#
+# Only nginx publishes a port. The database password is required; put it in an
+# env file (`--env-file .env`) or a secret manager, never in this file.
+name: map-viewer
+
+x-db: &db
+  POSTGRES_USER: ${POSTGRES_USER:-gis}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+  POSTGRES_DB: ${POSTGRES_DB:-gis}
+
 services:
   postgres:
-    image: postgis/postgis:15-3.3
-    environment:
-      POSTGRES_USER: gis
-      POSTGRES_PASSWORD: gis
-      POSTGRES_DB: gis
+    image: postgis/postgis:19-3.7
+    environment: *db
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U gis"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5
     restart: unless-stopped
-    networks:
-      - map-viewer-network
-
-  tegola:
-    image: gospatial/tegola:latest
-    command: ["serve", "--config", "/opt/tegola_config/config.toml"]
-    depends_on:
-      postgres:
-        condition: service_healthy
-    volumes:
-      - ./tegola-config.toml:/opt/tegola_config/config.toml:ro
-    environment:
-      TEGOLA_CONFIG: /opt/tegola_config/config.toml
-    restart: unless-stopped
-    networks:
-      - map-viewer-network
 
   backend:
     build:
       context: ../backend
-      dockerfile: Dockerfile
     environment:
-      DATABASE_URL: postgresql://gis:gis@postgres:5432/gis
-      TEGOLA_BASE_URL: http://tegola:8080
-      ALLOW_ORIGINS: '*'
+      DATABASE_URL: postgresql://${POSTGRES_USER:-gis}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-gis}
+      # The SPA is served from the same origin as the API, so CORS is only
+      # needed for other origins you explicitly trust.
+      ALLOW_ORIGINS: ${ALLOW_ORIGINS:-http://localhost}
+      MAX_UPLOAD_SIZE_BYTES: ${MAX_UPLOAD_SIZE_BYTES:-536870912}
     depends_on:
       postgres:
         condition: service_healthy
     volumes:
-      - backend_uploads:/tmp/map_viewer/uploads
-      - backend_cogs:/tmp/map_viewer/cog
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
+      - backend_data:/data
     restart: unless-stopped
-    networks:
-      - map-viewer-network
 
   frontend:
     build:
       context: ../frontend
-      dockerfile: Dockerfile
       target: production
     depends_on:
       backend:
         condition: service_healthy
-      tegola:
-        condition: service_started
     ports:
-      - "80:80"
+      - "${HTTP_PORT:-80}:80"
     volumes:
-      - nginx_cache:/var/cache/nginx
+      - nginx_tile_cache:/var/cache/nginx/tiles
     restart: unless-stopped
-    networks:
-      - map-viewer-network
 
 volumes:
   postgres_data:
-  backend_uploads:
-  backend_cogs:
-  nginx_cache:
-
-networks:
-  map-viewer-network:
-    driver: bridge
-
+  backend_data:
+  nginx_tile_cache:

@@ -1,77 +1,58 @@
-import pathlib
+"""Sphinx configuration for the Map Viewer backend API docs."""
+
 import sys
+from pathlib import Path
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent.parent))
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(BACKEND_DIR))
 
-project = "Map View API"
-copyright = "2025, Mihovil Rak"
+from app import __version__  # noqa: E402
+
+project = "Map Viewer Backend"
 author = "Mihovil Rak"
-release = "0.1.0"
-
-templates_path = ["_templates"]
-exclude_patterns = [
-    ".venv",
-    "venv",
-    ".complexipy_cache",
-    ".pytest_cache",
-    ".ruff_cache",
-    ".mypy_cache",
-    ".pytest_cache",
-]
-
-html_theme = "alabaster"
-html_static_path = ["_static"]
+copyright = "2025-2026, Mihovil Rak"
+release = __version__
+version = ".".join(__version__.split(".")[:2])
 
 extensions = [
     "sphinx.ext.autodoc",
     "sphinx.ext.napoleon",
-    "sphinx.ext.autosummary",
     "sphinx.ext.viewcode",
+    "sphinx.ext.intersphinx",
     "sphinx_autodoc_typehints",
     "myst_parser",
 ]
 
-autosummary_generate = True
-autosummary_imported_members = False
+source_suffix = {".rst": "restructuredtext", ".md": "markdown"}
+templates_path = ["_templates"]
+exclude_patterns = ["build"]
 
-napoleon_google_docstring = True
-napoleon_numpy_docstring = True
-napoleon_include_init_with_doc = True
-napoleon_include_private_with_doc = True
-napoleon_use_param = True
-napoleon_use_ivar = False
-
-html_theme = "sphinx_rtd_theme"
-
+# -- autodoc / napoleon -----------------------------------------------------
 autodoc_default_options = {
     "members": True,
-    "undoc-members": False,
     "show-inheritance": True,
-    "special-members": False,
+}
+autodoc_member_order = "bysource"
+autodoc_typehints = "description"
+napoleon_google_docstring = True
+napoleon_numpy_docstring = False
+napoleon_use_ivar = True  # avoid duplicating "Attributes:" with autodoc members
+typehints_fully_qualified = False
+always_document_param_types = False
+
+intersphinx_mapping = {
+    "python": ("https://docs.python.org/3", None),
 }
 
-autodoc_mock_imports = [
-    "rio_tiler",
-    "rio_tiler.io",
-    "rasterio",
-    "rasterio.crs",
+# -- MyST ---------------------------------------------------------------------
+myst_heading_anchors = 3
+suppress_warnings = [
+    "myst.xref_missing",
+    # Third-party (starlette) forward refs that cannot be resolved.
+    "sphinx_autodoc_typehints.forward_reference",
 ]
 
-source_suffix = {
-    ".rst": "restructuredtext",
-    ".md": "markdown",
-}
-
-html_theme_options = {
-    "prev_next_buttons_location": "bottom",
-}
-
-html_sidebars = {
-    "**": [
-        "globaltoc.html",
-        "relations.html",
-        "searchbox.html",
-    ]
-}
-
-suppress_warnings = ["app.add_object_type"]
+# -- HTML ---------------------------------------------------------------------
+html_theme = "sphinx_rtd_theme"
+html_static_path: list[str] = []
+html_theme_options = {"prev_next_buttons_location": "bottom"}

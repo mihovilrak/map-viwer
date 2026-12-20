@@ -1,108 +1,43 @@
-"""Unit tests for app.db.models domain models.
+import datetime as dt
 
-This module validates the LayerMetadata structure and typing contract,
-ensuring correct initialization, field defaults, and invariants for both
-vector (PostGIS) and raster (COG) layers.
+import pytest
 
-Key coverage:
-    - Creation and initialization of LayerMetadata for vector and raster
-      sources, matching project contract and SRID requirements.
-    - Ensures bbox, srid, and provider fields are set and mapped as expected.
-    - Tests default behaviors, such as created_at timestamps.
-
-See Also:
-    - backend/app/db/models.py for the LayerMetadata implementation.
-"""
-
-from __future__ import annotations
-
-import datetime
-
-from app.db import models as db_models
+from app.db.models import LayerMetadata
+from app.schemas import LayerOut
+from app.utils.geo import MAX_LAT, bbox_to_lonlat, mercator_to_lonlat
 
 
-def test_layer_metadata_creation() -> None:
-    """Test creating a LayerMetadata instance."""
-    layer = db_models.LayerMetadata(
-        id="test-123",
-        name="test_layer",
-        source="/path/to/file.shp",
-        provider="postgis",
-        table_name="test_layer",
-        geom_type="Point",
-        srid=3857,
-        bbox=(-20037508.34, -20037508.34, 20037508.34, 20037508.34),
-        local_path=None,
-    )
-    assert layer.id == "test-123"
-    assert layer.name == "test_layer"
-    assert layer.provider == "postgis"
-    assert layer.srid == 3857
-
-
-def test_layer_metadata_raster() -> None:
-    """Test creating a raster LayerMetadata instance."""
-    raster = db_models.LayerMetadata(
-        id="raster-456",
-        name="elevation",
-        source="/path/to/elevation.tif",
-        provider="cog",
-        table_name=None,
-        geom_type="raster",
-        srid=None,
-        bbox=(-20037508.34, -20037508.34, 20037508.34, 20037508.34),
-        local_path="/cache/elevation_cog.tif",
-    )
-    assert raster.provider == "cog"
-    assert raster.table_name is None
-    assert raster.local_path == "/cache/elevation_cog.tif"
-
-
-def test_layer_metadata_default_created_at() -> None:
-    """Test that created_at has a default value."""
-    layer = db_models.LayerMetadata(
-        id="test",
-        name="test",
-        source="/path",
-        provider="postgis",
-        table_name="test",
-        geom_type="Point",
-        srid=3857,
-        bbox=None,
-        local_path=None,
-    )
-    assert isinstance(layer.created_at, datetime.datetime)
-
-
-def test_layer_metadata_custom_created_at() -> None:
-    """Test setting custom created_at timestamp."""
-    custom_time = datetime.datetime(2024, 1, 1, tzinfo=datetime.UTC)
-    layer = db_models.LayerMetadata(
-        id="test",
-        name="test",
-        source="/path",
-        provider="postgis",
-        table_name="test",
-        geom_type="Point",
-        srid=3857,
-        bbox=None,
-        local_path=None,
-        created_at=custom_time,
-    )
-    assert layer.created_at == custom_time
-
-
-def test_layer_metadata_none_bbox() -> None:
-    """Test LayerMetadata with None bbox."""
-    layer = db_models.LayerMetadata(
-        id="test",
-        name="test",
-        source="/path",
-        provider="postgis",
-        table_name="test",
-        geom_type="Point",
-        srid=3857,
-        bbox=None,
-        local_path=None,
-    )
+def test_layer_metadata_defaults() -> None:
+    layer = LayerMetadata(id="a", name="A", source="a.tif", provider="cog")
     assert layer.bbox is None
+    assert layer.created_at.tzinfo is dt.UTC
+
+
+def test_mercator_origin() -> None:
+    assert mercator_to_lonlat(0, 0) == pytest.approx((0, 0))
+
+
+def test_mercator_known_point() -> None:
+    lon, lat = mercator_to_lonlat(1113194.9079327357, 1118889.9748579597)
+    assert lon == pytest.approx(10)
+    assert lat == pytest.approx(10)
+
+
+def test_mercator_world_is_clamped() -> None:
+    w, s, e, n = bbox_to_lonlat((-2.1e7, -2.1e7, 2.1e7, 2.1e7))
+    assert (w, e) == (-180, 180)
+    assert (s, n) == pytest.approx((-MAX_LAT, MAX_LAT))
+
+
+def test_layer_out_hides_internal_fields(make_layer) -> None:
+    out = LayerOut.from_metadata(make_layer(local_path="/secret/x.tif"))
+    data = out.model_dump()
+    assert "table_name" not in data
+    assert "local_path" not in data
+    assert data["bbox_lonlat"][0] == pytest.approx(-180)
+
+
+def test_layer_out_without_bbox(make_layer) -> None:
+    out = LayerOut.from_metadata(make_layer(bbox=None))
+    assert out.bbox is None
+    assert out.bbox_lonlat is None

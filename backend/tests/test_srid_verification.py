@@ -1,247 +1,101 @@
-"""SRID verification tests for vector and raster ingestion.
-
-This module contains tests that verify all geometries are transformed
-to EPSG:3857 (Web Mercator) after ingestion. These tests are critical
-for ensuring compliance with project requirements that all geospatial
-data must be in Web Mercator coordinate system.
-
-Tests include:
-- Integration tests that verify SRID in PostGIS after vector ingestion
-- Unit tests that verify transformation logic
-- Raster COG SRID verification (via metadata extraction)
-"""
+"""Integration: database schema, Postgres repository and MVT rendering."""
 
 from __future__ import annotations
 
-import pathlib
+import uuid
 
 import pytest
+from psycopg_pool import ConnectionPool
 
-from app.core import config
-from app.db import models as db_models
-from app.services import ingest_vector
+from app.core.config import Settings
+from app.db.database import PostgresLayerRepository
+from app.db.models import LayerMetadata
+from app.services import vector_tiles
+from app.services.ingest_vector import drop_table, ingest_vector
+from conftest import SAMPLE_DIR
 
-
-def test_vector_ingestion_srid_is_3857(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: pathlib.Path,
-) -> None:
-    """Verify that vector ingestion sets SRID to 3857.
-
-    This is a unit test that verifies the metadata returned from
-    ingestion includes SRID 3857. The actual transformation is
-    verified by integration tests that check PostGIS directly.
-    """
-
-    def mock_run_command(cmd: tuple[str, ...]) -> None:
-        """Mock ogr2ogr command execution."""
-        assert "-t_srs" in cmd
-        assert "EPSG:3857" in cmd
-
-    def mock_fetch_metadata(
-        table_name: str,
-        _settings: config.Settings,
-    ) -> ingest_vector.VectorMetadata:
-        """Mock metadata fetch that returns SRID 3857."""
-        return ingest_vector.VectorMetadata(
-            geom_type="Point",
-            srid=3857,
-            bbox=(-20037508.34, -20037508.34, 20037508.34, 20037508.34),
-        )
-
-    monkeypatch.setattr("app.utils.gdal_helpers.run_command", mock_run_command)
-    monkeypatch.setattr(
-        "app.services.ingest_vector._fetch_metadata",
-        mock_fetch_metadata,
-    )
-
-    settings = config.Settings(
-        storage_dir=tmp_path / "uploads",
-        raster_cache_dir=tmp_path / "cog",
-        database_url="postgresql://gis:gis@localhost:5432/gis",
-    )
-
-    test_file = tmp_path / "test.geojson"
-    test_file.write_text(
-        "{"
-        '"type":"FeatureCollection",'
-        '"features":[{'
-        '"type":"Feature",'
-        '"geometry":{"type":"Point","coordinates":[0,0]},'
-        "}]"
-        "}"
-    )
-
-    metadata = ingest_vector.ingest_vector_to_postgis(
-        source_path=test_file,
-        table_name="test_layer",
-        settings=settings,
-    )
-
-    assert metadata.srid == 3857, (
-        "Vector layer SRID must be 3857 after ingestion"
-    )
+pytestmark = pytest.mark.integration
 
 
-def test_vector_metadata_srid_3857_required() -> None:
-    """Verify that LayerMetadata for vectors requires SRID 3857.
+def test_migrations_applied(pg_pool: ConnectionPool) -> None:
+    with pg_pool.connection() as conn:
+        schema = conn.execute(
+            "SELECT 1 FROM information_schema.schemata WHERE schema_name = 'layer_data'"
+        ).fetchone()
+        index = conn.execute(
+            "SELECT 1 FROM pg_indexes WHERE indexname = 'ix_layers_created_at'"
+        ).fetchone()
+        postgis = conn.execute("SELECT postgis_version()").fetchone()
+    assert schema is not None
+    assert index is not None
+    assert postgis is not None
 
-    This unit test ensures that the data model enforces SRID 3857
-    for vector layers in the system.
-    """
-    valid_layer = db_models.LayerMetadata(
-        id="test-1",
-        name="test",
-        source="/path",
-        provider="postgis",
-        table_name="test",
-        geom_type="Point",
+
+def test_postgres_repository_roundtrip(pg_repo: PostgresLayerRepository) -> None:
+    first = LayerMetadata(
+        id=uuid.uuid4().hex,
+        name="Raster",
+        source="dem.tif",
+        provider="cog",
+        geom_type="raster",
         srid=3857,
-        bbox=None,
-        local_path=None,
+        bbox=(1.0, 2.0, 3.0, 4.0),
+        local_path="/data/cog/x.tif",
     )
-    assert valid_layer.srid == 3857
+    second = LayerMetadata(
+        id=uuid.uuid4().hex,
+        name="No bbox",
+        source="x.geojson",
+        provider="postgis",
+        table_name="vec_x",
+    )
+    pg_repo.add(first)
+    pg_repo.add(second)
+
+    got = pg_repo.get(first.id)
+    assert got is not None
+    assert got.bbox == (1.0, 2.0, 3.0, 4.0)
+    assert got.local_path == "/data/cog/x.tif"
+    assert got.created_at.tzinfo is not None
+    second_got = pg_repo.get(second.id)
+    assert second_got is not None
+    assert second_got.bbox is None
+    assert {layer.id for layer in pg_repo.all()} == {first.id, second.id}
+
+    # add() is an upsert
+    first.name = "Renamed"
+    pg_repo.add(first)
+    renamed = pg_repo.get(first.id)
+    assert renamed is not None
+    assert renamed.name == "Renamed"
+
+    assert pg_repo.delete(first.id) is True
+    assert pg_repo.delete(first.id) is False
+    assert pg_repo.get(first.id) is None
+    assert pg_repo.get("missing") is None
 
 
-def test_raster_ingestion_bbox_in_3857(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: pathlib.Path,
+def test_render_mvt_attributes_and_buffer(
+    pg_settings: Settings, pg_pool: ConnectionPool
 ) -> None:
-    """Verify that raster ingestion produces bbox in EPSG:3857.
-
-    Rasters are transformed to EPSG:3857 before COG creation,
-    so the bounding box should be in Web Mercator coordinates.
-    """
-    from app.services import ingest_raster
-
-    def mock_convert_to_cog(
-        source_path: pathlib.Path, output_dir: pathlib.Path
-    ) -> pathlib.Path:
-        """Mock COG conversion."""
-        output_dir.mkdir(parents=True, exist_ok=True)
-        cog_path = output_dir / "test_cog.tif"
-        cog_path.write_bytes(b"fake_cog")
-        return cog_path
-
-    def mock_compute_bbox(
-        cog_path: pathlib.Path,
-    ) -> tuple[float, float, float, float]:
-        """Mock bbox extraction - returns Web Mercator bounds."""
-        return (-20037508.34, -20037508.34, 20037508.34, 20037508.34)
-
-    monkeypatch.setattr(
-        "app.services.ingest_raster.convert_to_cog",
-        mock_convert_to_cog,
+    layer = ingest_vector(
+        str(SAMPLE_DIR / "points_wgs84.geojson"),
+        layer_id=uuid.uuid4().hex,
+        layer_name="pts",
+        original_filename="points_wgs84.geojson",
+        settings=pg_settings,
+        pool=pg_pool,
     )
-    monkeypatch.setattr(
-        "app.services.ingest_raster._compute_bbox",
-        mock_compute_bbox,
-    )
-
-    settings = config.Settings(
-        storage_dir=tmp_path / "uploads",
-        raster_cache_dir=tmp_path / "cog",
-    )
-
-    test_file = tmp_path / "test.tif"
-    test_file.write_bytes(b"fake_raster")
-
-    metadata = ingest_raster.ingest_raster(
-        source_path=test_file,
-        settings=settings,
-    )
-
-    assert metadata.bbox is not None
-    assert metadata.bbox[0] >= -20037509
-    assert metadata.bbox[1] >= -20037509
-    assert metadata.bbox[2] <= 20037509
-    assert metadata.bbox[3] <= 20037509
+    assert layer.table_name is not None
+    try:
+        world = vector_tiles.render_mvt(pg_pool, layer.table_name, 0, 0, 0)
+        assert world
+        assert b"New York" in world or b"Paris" in world
+        # z=2 tile (3, 3) is the south-east Pacific: no points.
+        assert vector_tiles.render_mvt(pg_pool, layer.table_name, 2, 3, 3) == b""
+    finally:
+        drop_table(pg_pool, layer.table_name)
 
 
-def test_ogr2ogr_command_includes_srid_transformation(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Verify that ogr2ogr command includes -t_srs EPSG:3857 flag.
-
-    This test ensures the transformation flag is present in the
-    command that ingests vector data.
-    """
-    captured_command: list[tuple[str, ...]] = []
-
-    def capture_command(cmd: tuple[str, ...]) -> None:
-        """Capture the command for verification."""
-        captured_command.append(cmd)
-
-    monkeypatch.setattr("app.utils.gdal_helpers.run_command", capture_command)
-
-    from app.core import config
-    from app.services import ingest_vector
-
-    settings = config.Settings(
-        database_url="postgresql://gis:gis@localhost:5432/gis",
-    )
-
-    def mock_fetch(
-        _table: str,
-        _settings: config.Settings,
-    ) -> ingest_vector.VectorMetadata:
-        """Mock fetch metadata."""
-        return ingest_vector.VectorMetadata(
-            geom_type="Point",
-            srid=3857,
-            bbox=None,
-        )
-
-    monkeypatch.setattr(
-        "app.services.ingest_vector._fetch_metadata",
-        mock_fetch,
-    )
-
-    test_file = pathlib.Path("/tmp/test.geojson")
-    ingest_vector.ingest_vector_to_postgis(
-        source_path=test_file,
-        table_name="test",
-        settings=settings,
-    )
-
-    assert len(captured_command) > 0
-    cmd = captured_command[0]
-    assert "-t_srs" in cmd
-    assert "EPSG:3857" in cmd
-
-
-def test_gdalwarp_command_includes_srid_transformation(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Verify that gdalwarp command includes -t_srs EPSG:3857 flag.
-
-    This test ensures raster transformation happens before COG creation.
-    """
-    captured_commands: list[tuple[str, ...]] = []
-
-    def capture_command(cmd: tuple[str, ...]) -> None:
-        """Capture commands for verification."""
-        captured_commands.append(cmd)
-
-    monkeypatch.setattr("app.utils.gdal_helpers.run_command", capture_command)
-
-    from app.services import ingest_raster
-
-    def mock_bbox(
-        _cog_path: pathlib.Path,
-    ) -> tuple[float, float, float, float]:
-        return (-20037508.34, -20037508.34, 20037508.34, 20037508.34)
-
-    monkeypatch.setattr("app.services.ingest_raster._compute_bbox", mock_bbox)
-
-    test_file = pathlib.Path("/tmp/test.tif")
-    ingest_raster.convert_to_cog(
-        source_path=test_file,
-        output_dir=pathlib.Path("/tmp/cog"),
-    )
-
-    warp_commands = [cmd for cmd in captured_commands if "gdalwarp" in cmd[0]]
-    assert len(warp_commands) > 0
-    warp_cmd = warp_commands[0]
-    assert "-t_srs" in warp_cmd
-    assert "EPSG:3857" in warp_cmd
+def test_drop_table_is_idempotent(pg_pool: ConnectionPool) -> None:
+    drop_table(pg_pool, "vec_does_not_exist")

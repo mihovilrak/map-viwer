@@ -1,0 +1,13 @@
+.venv
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.coverage
+coverage.xml
+htmlcov
+docs
+tests
+sample-data
+migrations
+.env
+.env.*

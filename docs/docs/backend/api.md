@@ -1,10 +1,11 @@
-# Backend API Reference
+# HTTP API reference
 
-The backend API is documented using Redoc.
+The full, generated reference is below (Redoc, built from the FastAPI OpenAPI
+schema by `scripts/build-docs.sh`).
 
-## Interactive Documentation
-
-- [Redoc API Reference](/backend/api.html) - Full API documentation
+- [Open the Redoc reference in a new tab](pathname:///backend/api.html)
+- A running backend also serves Swagger UI at `/docs`, Redoc at `/redoc` and
+  the schema at `/openapi.json`.
 
 import IframeEmbed from '@site/src/components/IframeEmbed';
 
@@ -17,46 +18,82 @@ import IframeEmbed from '@site/src/components/IframeEmbed';
 />
 <!-- markdownlint-enable MD033 -->
 
-## OpenAPI Specification
-
-The OpenAPI specification is available at:
-
-- JSON: <http://localhost:8000/openapi.json>
-- YAML: <http://localhost:8000/openapi.yaml> (if configured)
-
 ## Endpoints
 
-### Layer Management
+### Upload and jobs
 
-- `POST /api/layers/upload` - Upload a file
-- `POST /api/layers/ingest/{id}` - Ingest an uploaded file
-- `GET /api/layers` - List all layers
-- `GET /api/layers/{id}` - Get layer metadata
-- `GET /api/layers/{id}/bbox` - Get layer bounding box
+| Method | Path                       | Description |
+| ------ | -------------------------- | ----------- |
+| POST   | `/api/layers/upload`       | Multipart form: `file` (required), `layer_name` (optional, defaults to the file name stem). Returns **202** `{job_id, upload_id, filename, status}`; ingestion runs in the background. |
+| GET    | `/api/layers/jobs/{job_id}` | Job status: `pending`, `processing`, `completed` (with `layer`) or `failed` (with `error`). |
 
-### Tile Serving
+### Layers
 
-- `GET /tiles/vector/{layer}/{z}/{x}/{y}.pbf` - Vector tiles (proxied to Tegola)
-- `GET /tiles/raster/{id}/{z}/{x}/{y}.png` - Raster tiles (from COG)
+| Method | Path                     | Description |
+| ------ | ------------------------ | ----------- |
+| GET    | `/api/layers`            | All layers, oldest first. |
+| GET    | `/api/layers/{id}`       | One layer. |
+| GET    | `/api/layers/{id}/bbox`  | `{bbox, bbox_lonlat}`. |
+| DELETE | `/api/layers/{id}`       | Delete the layer and its data (table or COG). Returns **204**. |
 
-### Health
-
-- `GET /health` - Health check endpoint
-
-## Authentication
-
-Currently, the API does not require authentication. In production, add authentication middleware.
-
-## Rate Limiting
-
-Rate limiting can be configured via Nginx or FastAPI middleware.
-
-## Error Handling
-
-All errors return JSON responses with appropriate HTTP status codes:
+A layer looks like this (internal table names and file paths are not exposed):
 
 ```json
 {
-  "detail": "Error message"
+  "id": "3f2c...",
+  "name": "points_wgs84",
+  "source": "points_wgs84.geojson",
+  "provider": "postgis",
+  "geom_type": "MultiPoint",
+  "srid": 3857,
+  "bbox": [1713000.0, 5750000.0, 1780000.0, 5800000.0],
+  "bbox_lonlat": [15.39, 45.81, 15.99, 46.1],
+  "created_at": "2026-12-20T10:00:00Z"
 }
 ```
+
+`provider` is `postgis` for vector layers and `cog` for rasters.
+
+### Tiles
+
+| Method | Path                                    | Description |
+| ------ | --------------------------------------- | ----------- |
+| GET    | `/tiles/vector/{id}/{z}/{x}/{y}.pbf`    | Mapbox Vector Tile (source layer name `layer`); **204** when the tile is empty. |
+| GET    | `/tiles/raster/{id}/{z}/{x}/{y}.png`    | PNG rendered from the COG; transparent outside the data. |
+
+Tiles are sent with `Cache-Control: public, max-age=86400`, and nginx caches
+them in production. Coordinates outside the zoom level's range return 400.
+
+### Health
+
+`GET /health` returns `{"status": "ok"}`.
+
+## Status codes and errors
+
+Errors are JSON: `{"detail": "..."}`.
+
+| Code | When |
+| ---- | ---- |
+| 400  | Unsupported file type; tile index out of range. |
+| 404  | Unknown layer, job or layer data. |
+| 413  | Upload larger than `MAX_UPLOAD_SIZE_BYTES` (512 MiB by default). |
+| 422  | Invalid `layer_name` or request validation error. |
+| 429  | Rate limited by nginx (production). |
+| 503  | Database unavailable. |
+
+## Supported formats
+
+- **Vector:** `.geojson`, `.json`, `.gpkg`, `.kml`, `.kmz`, `.gml`, `.gpx`,
+  `.dxf`, `.fgb`, and `.zip` (e.g. a zipped Shapefile). Only the first layer
+  of a multi-layer source is imported. A bare `.shp` cannot work without its
+  sidecar files, so upload Shapefiles as a zip.
+- **Raster:** `.tif`, `.tiff`, `.geotiff`, `.img`, `.jp2`.
+
+## Authentication and rate limiting
+
+There is no authentication. Do not expose the app to untrusted users without
+putting authentication in front of it (for example in the host nginx).
+
+In production, the frontend nginx limits each client IP to 10 requests/s on
+`/api/` (burst 20; uploads burst 5). See
+[nginx configuration](../infrastructure/nginx-config.md).

@@ -1,0 +1,115 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  MVT_SOURCE_LAYER,
+  apiBase,
+  deleteLayer,
+  errorMessage,
+  getJob,
+  listLayers,
+  rasterTileUrl,
+  uploadLayer,
+  vectorTileUrl,
+} from "./api";
+import { axiosError, axiosSpies, resetMocks, vectorLayer } from "./test/mocks";
+
+vi.mock("axios", async () => (await import("./test/mocks")).axiosModule);
+
+beforeEach(resetMocks);
+
+describe("URLs", () => {
+  it("has no trailing slash in the base URL", () => {
+    expect(apiBase).not.toMatch(/\/$/);
+  });
+
+  it("builds tile URL templates and encodes ids", () => {
+    expect(vectorTileUrl("a b")).toBe(
+      `${apiBase}/tiles/vector/a%20b/{z}/{x}/{y}.pbf`,
+    );
+    expect(rasterTileUrl("r1")).toBe(
+      `${apiBase}/tiles/raster/r1/{z}/{x}/{y}.png`,
+    );
+    expect(MVT_SOURCE_LAYER).toBe("layer");
+  });
+});
+
+describe("requests", () => {
+  it("lists layers", async () => {
+    axiosSpies.get.mockResolvedValue({ data: [vectorLayer] });
+    await expect(listLayers()).resolves.toEqual([vectorLayer]);
+    expect(axiosSpies.get).toHaveBeenCalledWith(`${apiBase}/api/layers`);
+  });
+
+  it("deletes a layer", async () => {
+    axiosSpies.delete.mockResolvedValue({ status: 204 });
+    await deleteLayer("v1");
+    expect(axiosSpies.delete).toHaveBeenCalledWith(`${apiBase}/api/layers/v1`);
+  });
+
+  it("fetches a job", async () => {
+    axiosSpies.get.mockResolvedValue({
+      data: { job_id: "j1", status: "pending" },
+    });
+    await expect(getJob("j1")).resolves.toMatchObject({ status: "pending" });
+    expect(axiosSpies.get).toHaveBeenCalledWith(
+      `${apiBase}/api/layers/jobs/j1`,
+    );
+  });
+
+  it("uploads multipart data with an optional name and reports progress", async () => {
+    const accepted = {
+      job_id: "j1",
+      upload_id: "u1",
+      filename: "a.geojson",
+      status: "pending",
+    };
+    axiosSpies.post.mockImplementation((_url, _form, config) => {
+      config.onUploadProgress({ loaded: 50, total: 200 });
+      config.onUploadProgress({ loaded: 10 }); // no total -> ignored
+      return Promise.resolve({ data: accepted });
+    });
+    const onProgress = vi.fn();
+    const file = new File(["{}"], "a.geojson");
+
+    await expect(uploadLayer(file, "Roads", onProgress)).resolves.toEqual(
+      accepted,
+    );
+
+    const [url, form] = axiosSpies.post.mock.calls[0];
+    expect(url).toBe(`${apiBase}/api/layers/upload`);
+    expect((form as FormData).get("file")).toBeInstanceOf(File);
+    expect((form as FormData).get("layer_name")).toBe("Roads");
+    expect(onProgress).toHaveBeenCalledTimes(1);
+    expect(onProgress).toHaveBeenCalledWith(25);
+  });
+
+  it("omits layer_name when not given", async () => {
+    axiosSpies.post.mockResolvedValue({ data: {} });
+    await uploadLayer(new File(["x"], "a.tif"));
+    expect(
+      (axiosSpies.post.mock.calls[0][1] as FormData).has("layer_name"),
+    ).toBe(false);
+  });
+});
+
+describe("errorMessage", () => {
+  it("uses a string detail", () => {
+    expect(errorMessage(axiosError("Unsupported file type"))).toBe(
+      "Unsupported file type",
+    );
+  });
+
+  it("uses the first validation message", () => {
+    expect(errorMessage(axiosError([{ msg: "Field required" }], 422))).toBe(
+      "Field required",
+    );
+  });
+
+  it("falls back to the error message", () => {
+    expect(errorMessage(axiosError(undefined, 500))).toBe(
+      "Request failed with status code 500",
+    );
+    expect(errorMessage(new Error("boom"))).toBe("boom");
+    expect(errorMessage("plain")).toBe("plain");
+  });
+});

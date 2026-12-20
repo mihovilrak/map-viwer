@@ -1,82 +1,87 @@
-import axios from "axios";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import "@testing-library/jest-dom/vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/preact";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "./App";
+import {
+  axiosError,
+  axiosSpies,
+  mapSpies,
+  rasterLayer,
+  resetMocks,
+  vectorLayer,
+} from "./test/mocks";
 
-const { addSource, addLayer, getSource, fitBounds, addControl, MockMap } =
-  vi.hoisted(() => {
-    const addSource = vi.fn();
-    const addLayer = vi.fn();
-    const getSource = vi.fn().mockReturnValue(undefined);
-    const fitBounds = vi.fn();
-    const addControl = vi.fn();
+vi.mock(
+  "maplibre-gl",
+  async () => (await import("./test/mocks")).maplibreModule,
+);
+vi.mock("axios", async () => (await import("./test/mocks")).axiosModule);
 
-    // Create mock Map constructor as a class
-    class MockMapClass {
-      addControl = addControl;
-      addSource = addSource;
-      addLayer = addLayer;
-      getSource = getSource;
-      fitBounds = fitBounds;
-    }
-
-    const MockMap = vi.fn().mockImplementation(() => new MockMapClass());
-
-    return { addSource, addLayer, getSource, fitBounds, addControl, MockMap };
-  });
-
-vi.mock("maplibre-gl", () => ({
-  default: {
-    Map: MockMap,
-    NavigationControl: vi.fn(),
-  },
-  Map: MockMap,
-  NavigationControl: vi.fn(),
-}));
-
-vi.mock("axios", () => ({
-  default: {
-    get: vi.fn(),
-  },
-}));
-
-const mockedAxios = vi.mocked(axios, { deep: true });
-
-describe("App interactions", () => {
+describe("App delete and upload interactions", () => {
   beforeEach(() => {
-    addSource.mockReset();
-    addLayer.mockReset();
-    getSource.mockReset().mockReturnValue(undefined);
-    fitBounds.mockReset();
-    addControl.mockReset();
-    mockedAxios.get.mockReset();
+    resetMocks();
+    axiosSpies.get.mockResolvedValue({ data: [vectorLayer, rasterLayer] });
   });
 
-  it("adds vector layer source on click", async () => {
-    mockedAxios.get.mockResolvedValueOnce({
-      data: [{ id: "1", name: "roads", provider: "postgis" }],
-    });
-    render(<App />);
-
-    await waitFor(() => screen.getByText(/roads/i));
-    const viewButton = screen.getByRole("button", { name: /View/i });
-    fireEvent.click(viewButton);
-
-    await waitFor(() => expect(addSource).toHaveBeenCalled());
-    expect(addLayer).toHaveBeenCalled();
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
-  it("adds raster source on click", async () => {
-    mockedAxios.get.mockResolvedValueOnce({
-      data: [{ id: "2", name: "r1", provider: "cog" }],
-    });
+  it("deletes a layer after confirmation and removes it from the map", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    axiosSpies.delete.mockResolvedValue({ status: 204 });
+    mapSpies.getLayer.mockReturnValue({});
+    mapSpies.getSource.mockReturnValue({});
     render(<App />);
+    await waitFor(() => screen.getByText("roads"));
 
-    await waitFor(() => screen.getByText(/r1/i));
-    const viewButton = screen.getByRole("button", { name: /View/i });
-    fireEvent.click(viewButton);
+    fireEvent.click(screen.getByRole("button", { name: "Delete roads" }));
 
-    await waitFor(() => expect(addSource).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(screen.queryByText("roads")).not.toBeInTheDocument(),
+    );
+    expect(axiosSpies.delete).toHaveBeenCalledWith(
+      expect.stringMatching(/\/api\/layers\/v1$/),
+    );
+    expect(mapSpies.removeSource).toHaveBeenCalledWith("src-v1");
+    expect(screen.getByText("dem")).toBeInTheDocument();
+  });
+
+  it("does nothing when the deletion is not confirmed", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    render(<App />);
+    await waitFor(() => screen.getByText("roads"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete roads" }));
+
+    expect(axiosSpies.delete).not.toHaveBeenCalled();
+    expect(screen.getByText("roads")).toBeInTheDocument();
+  });
+
+  it("shows the backend detail when the deletion fails", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    axiosSpies.delete.mockRejectedValue(axiosError("Layer not found", 404));
+    render(<App />);
+    await waitFor(() => screen.getByText("dem"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete dem" }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Delete failed: Layer not found",
+      ),
+    );
+  });
+
+  it("opens and closes the upload dialog", async () => {
+    render(<App />);
+    await waitFor(() => screen.getByText("roads"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Upload Data" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

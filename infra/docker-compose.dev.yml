@@ -1,105 +1,79 @@
+# Development stack: PostGIS + FastAPI (auto-reload) + Vite dev server.
+#
+#   docker compose -f infra/docker-compose.dev.yml up --build
+#
+# Frontend: http://localhost:5173  (Vite proxies /api, /tiles, /docs to backend)
+# Backend:  http://localhost:8000  (Swagger UI at /docs)
+#
+# Credentials default to gis/gis for local use; override them through the
+# environment or `--env-file .env`.
+name: map-viewer-dev
+
+x-db: &db
+  POSTGRES_USER: ${POSTGRES_USER:-gis}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gis}
+  POSTGRES_DB: ${POSTGRES_DB:-gis}
+
 services:
   postgres:
-    image: postgis/postgis:15-3.3
-    environment:
-      POSTGRES_USER: gis
-      POSTGRES_PASSWORD: gis
-      POSTGRES_DB: gis
+    image: postgis/postgis:19-3.7
+    environment: *db
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U gis"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 10
       start_period: 10s
     restart: unless-stopped
-    networks:
-      - map-viewer-network
-
-  tegola:
-    image: gospatial/tegola:latest
-    command: ["serve", "--config", "/opt/tegola_config/config.toml"]
-    depends_on:
-      postgres:
-        condition: service_healthy
-    volumes:
-      - ./tegola-config.toml:/opt/tegola_config/config.toml:ro
-    environment:
-      TEGOLA_CONFIG: /opt/tegola_config/config.toml
-    ports:
-      - "8080:8080"
-    healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8080/capabilities"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
-    restart: unless-stopped
-    networks:
-      - map-viewer-network
 
   backend:
     build:
       context: ../backend
-      dockerfile: Dockerfile
     environment:
-      DATABASE_URL: postgresql://gis:gis@postgres:5432/gis
-      TEGOLA_BASE_URL: http://tegola:8080
-      ALLOW_ORIGINS: '["http://localhost:5173"]'
+      DATABASE_URL: postgresql://${POSTGRES_USER:-gis}:${POSTGRES_PASSWORD:-gis}@postgres:5432/${POSTGRES_DB:-gis}
+      ALLOW_ORIGINS: ${ALLOW_ORIGINS:-http://localhost:5173}
+    # Source is mounted over the installed package so --reload picks up edits.
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "/app/app"]
     depends_on:
       postgres:
         condition: service_healthy
-      tegola:
-        condition: service_healthy
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
-      - ../backend:/app
-      - backend_uploads:/tmp/map_viewer/uploads
-      - backend_cogs:/tmp/map_viewer/cog
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
+      - ../backend/app:/app/app:ro
+      - ../backend/alembic:/app/alembic:ro
+      - backend_data:/data
     restart: unless-stopped
-    networks:
-      - map-viewer-network
 
   frontend:
-    image: node:20
-    working_dir: /workspace/frontend
-    command: sh -c "npm install && npm run dev -- --host 0.0.0.0 --port 5173"
-    volumes:
-      - ../frontend:/workspace/frontend
-      - /workspace/frontend/node_modules
-    ports:
-      - "5173:5173"
+    image: node:26-alpine
+    working_dir: /workspace
+    command: sh -c "npm ci --no-audit --no-fund && npm run dev -- --host 0.0.0.0 --port 5173"
     environment:
-      VITE_API_BASE_URL: http://localhost:8000
+      # Vite dev-server proxy target (see vite.config.ts); the browser keeps
+      # talking to the same origin, so no CORS is involved.
+      BACKEND_URL: http://backend:8000
+    volumes:
+      - ../frontend:/workspace
+      - frontend_node_modules:/workspace/node_modules
+    ports:
+      - "127.0.0.1:5173:5173"
     depends_on:
       backend:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:5173"]
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:5173"]
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 60s
+      start_period: 120s
     restart: unless-stopped
-    networks:
-      - map-viewer-network
 
 volumes:
   postgres_data:
-  backend_uploads:
-  backend_cogs:
-
-networks:
-  map-viewer-network:
-    driver: bridge
-
+  backend_data:
+  frontend_node_modules:

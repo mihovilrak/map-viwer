@@ -1,19 +1,54 @@
+# Install: `uvx pre-commit install`.
+# Run on everything: `uvx pre-commit run --all-files`.
 repos:
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.8.2
-    hooks:
-      - id: ruff check --fix
-      - id: ruff format
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v4.6.0
+    rev: v6.0.0
     hooks:
       - id: end-of-file-fixer
       - id: trailing-whitespace
+      - id: check-yaml
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: [--maxkb=1024]
+      - id: detect-private-key
+
   - repo: local
     hooks:
-      - id: ty-check
-        name: Type check (ty)
-        entry: bash -c 'cd backend && uv run ty check app/'
+      # Use the project's pinned ruff/ty (backend/uv.lock) so hooks and CI agree.
+      - id: ruff-check
+        name: ruff check (backend)
+        entry: bash -c 'cd backend && uv run --frozen ruff check --fix .'
         language: system
+        files: ^backend/.*\.py$
         pass_filenames: false
-        always_run: true
+      - id: ruff-format
+        name: ruff format (backend)
+        entry: bash -c 'cd backend && uv run --frozen ruff format .'
+        language: system
+        files: ^backend/.*\.py$
+        pass_filenames: false
+      - id: ty-check
+        name: ty check (backend)
+        entry: bash -c 'cd backend && uv run --frozen ty check'
+        language: system
+        files: ^backend/.*\.py$
+        pass_filenames: false
+      - id: frontend-eslint
+        name: eslint (frontend)
+        entry: bash -c 'cd frontend && npx --no-install eslint .'
+        language: system
+        files: ^frontend/.*\.(ts|tsx|js|jsx)$
+        pass_filenames: false
+      - id: frontend-prettier
+        name: prettier (frontend)
+        entry: bash -c 'cd frontend && npx --no-install prettier --check .'
+        language: system
+        files: ^frontend/
+        pass_filenames: false
+      - id: frontend-tsc
+        name: tsc (frontend)
+        entry: bash -c 'cd frontend && npx --no-install tsc --noEmit'
+        language: system
+        files: ^frontend/.*\.(ts|tsx)$
+        pass_filenames: false

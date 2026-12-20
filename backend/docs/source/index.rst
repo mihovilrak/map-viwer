@@ -1,20 +1,21 @@
-.. Map View API documentation master file, created by
-   sphinx-quickstart on Sun Dec 21 02:14:34 2025.
-   You can adapt this file completely to your liking, but it should at least
-   contain the root `toctree` directive.
+Map Viewer Backend
+==================
 
-Map View API documentation
-==========================
+FastAPI service that ingests vector and raster data, stores vectors in
+PostGIS and rasters as Cloud Optimized GeoTIFFs, and serves Mapbox Vector
+Tiles (``ST_AsMVT``) and PNG raster tiles (rio-tiler).
 
-Add your content using ``reStructuredText`` syntax. See the
-`reStructuredText <https://www.sphinx-doc.org/en/master/usage/restructuredtext/index.html>`_
-documentation for details.
-
+The interactive OpenAPI reference is served by the running app at
+``/docs`` (Swagger UI) and ``/redoc``.
 
 .. toctree::
    :maxdepth: 2
-   :caption: Contents:
+   :caption: Guide
 
    README
-   modules
 
+.. toctree::
+   :maxdepth: 2
+   :caption: API reference
+
+   modules

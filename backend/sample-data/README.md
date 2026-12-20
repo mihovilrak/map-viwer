@@ -1,24 +1,24 @@
-# Sample Data
+# Sample data
 
-This directory contains sample geospatial datasets for testing and demonstration purposes.
+Small datasets for manual testing, demos and the integration tests.
 
-## Vector Datasets
+## CRS samples
 
-- **points_wgs84.geojson**: Point features in WGS84 (EPSG:4326) - tests transformation from geographic CRS
-- **lines_utm33n.geojson**: LineString features in UTM Zone 33N (EPSG:32633) - tests transformation from projected CRS
-- **polygons_3857.geojson**: Polygon features already in Web Mercator (EPSG:3857) - tests handling of data already in target CRS
+Each tests reprojection to EPSG:3857 at ingest time:
 
-## Raster Datasets
+| File                    | Geometry    | Source CRS                      |
+| ----------------------- | ----------- | ------------------------------- |
+| `points_wgs84.geojson`  | Points      | EPSG:4326 (WGS 84)              |
+| `lines_utm33n.geojson`  | LineStrings | EPSG:32633 (UTM zone 33N)       |
+| `polygons_3857.geojson` | Polygons    | EPSG:3857 (already the target)  |
 
-- **raster_wgs84.tif**: Small test raster in WGS84 (EPSG:4326) - tests raster transformation
+## Format samples
 
-## Usage
+[`testdata/`](testdata/README.md) has one file per supported input format
+(GeoJSON, GeoPackage, zipped Shapefile, GeoTIFF, COG). Upload one to a
+running backend with:
 
-These datasets can be used for:
-- Manual testing via the web interface
-- Integration tests
-- Demonstrating CRS transformation capabilities
-- Validating ingestion workflows
-
-All datasets are small and designed for testing purposes.
-
+```bash
+uv run tools/test_upload.py --sample shapefile   # geojson, geopackage, geotiff, cog
+uv run tools/test_upload.py --file backend/sample-data/lines_utm33n.geojson
+```

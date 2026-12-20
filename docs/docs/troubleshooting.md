@@ -1,130 +1,112 @@
 # Troubleshooting
 
-Common issues and solutions.
+Commands below use the dev stack. For production, replace
+`-f infra/docker-compose.dev.yml` with `-f infra/docker-compose.prod.yml`
+(the Makefile wraps the common ones: `make logs`, `make up`, `make down`).
 
-## Backend Issues
+```bash
+DC="docker compose -f infra/docker-compose.dev.yml"
+$DC ps                      # health of postgres, backend, frontend
+$DC logs -f backend         # or: make logs
+```
 
-### API Not Responding
+## The backend is not responding
 
-**Symptoms**: 500 errors, connection refused
+- `curl http://localhost:8000/health` should return `{"status":"ok"}`
+  (in production, through nginx: `curl http://localhost/health`, or the
+  `HTTP_PORT` you set).
+- **503 "Database unavailable"**: PostGIS is down or `DATABASE_URL` is wrong.
+  Check `$DC logs postgres` and test the connection:
 
-**Solutions**:
+  ```bash
+  $DC exec postgres psql -U gis -d gis -c 'SELECT postgis_full_version();'
+  ```
 
-1. Check if backend is running: `curl http://localhost:8000/health`
-2. Check logs: `docker-compose logs backend`
-3. Verify environment variables in `.env`
+- **The backend container keeps restarting**: the entrypoint runs
+  `alembic upgrade head` first; a failed migration shows in the logs. Set
+  `SKIP_MIGRATIONS=1` only to debug.
+- **PostgreSQL refuses to start after an upgrade** ("database files are
+  incompatible with server"): the volume holds data from an older major
+  version. Follow "Upgrading PostgreSQL" in `infra/README.md`.
 
-### Database Connection Errors
+## Upload or ingestion fails
 
-**Symptoms**: "connection refused", "authentication failed"
+The job status says why: `curl http://localhost:8000/api/layers/jobs/<job_id>`
+(`status: failed` with an `error`).
 
-**Solutions**:
+| Symptom | Cause and fix |
+| ------- | ------------- |
+| 400 Unsupported file type | See the supported extensions in the [HTTP API](./backend/api.md#supported-formats). |
+| 413 | File larger than `MAX_UPLOAD_SIZE_BYTES` (512 MiB). Raise it **and** `client_max_body_size` in `frontend/nginx.conf` (and in the host nginx, if any). |
+| 429 | nginx rate limit (production). Retry later. |
+| Shapefile fails | Upload the `.shp` with its `.shx`, `.dbf` and `.prj` in one `.zip`. |
+| Zip rejected | Too many members (`MAX_ZIP_MEMBERS`, 1000) or too large uncompressed (`MAX_ZIP_UNCOMPRESSED_BYTES`, 2 GiB). |
+| Job failed "interrupted" | The backend restarted while the job ran. Upload again. |
+| Timeout | A GDAL command ran longer than `COMMAND_TIMEOUT_SECONDS` (1800). |
+| No space left on device | Uploads, job files and COGs are in the backend data volume (`/data`). Delete unused layers or grow the disk. |
 
-1. Verify `DATABASE_URL` in `.env`
-2. Check PostgreSQL is running: `docker ps | grep postgres`
-3. Test connection: `psql $DATABASE_URL -c "SELECT 1;"`
+To reproduce a GDAL error by hand, run the same tool inside the backend
+container:
 
-## Frontend Issues
+```bash
+$DC exec backend ogrinfo -so /data/uploads/<upload_id>/<file>
+$DC exec backend gdalinfo /data/uploads/<upload_id>/<file>
+```
 
-### Map Not Loading
+## Features are in the wrong place
 
-**Symptoms**: Blank map, no tiles
+Everything is reprojected to EPSG:3857 at ingest time, so this usually means
+the source file has no or a wrong coordinate system. Check with
+`ogrinfo -so` / `gdalinfo` (look for the CRS), fix the source, and upload it
+again. To inspect stored data:
 
-**Solutions**:
+```bash
+$DC exec postgres psql -U gis -d gis -c \
+  "SELECT name, srid, bbox_minx, bbox_miny, bbox_maxx, bbox_maxy FROM layers;"
+$DC exec postgres psql -U gis -d gis -c \
+  "SELECT ST_SRID(geom), count(*) FROM layer_data.vec_<id> GROUP BY 1;"
+```
 
-1. Check browser console for errors
-2. Verify backend is accessible: `curl http://localhost:8000/health`
-3. Check API base URL: `echo $VITE_API_BASE_URL`
+## Tiles do not show
 
-### Layers Not Appearing
+- Look at the browser's network tab for the tile requests.
+- **Vector tiles return 404 "Layer data not found"**: the layer's table in
+  `layer_data` is missing. Layers created by the old Tegola-based version
+  have no data there; upload them again.
+- **Vector tiles return 204**: no features in that tile; zoom to the layer.
+- **Raster tiles return 404**: the COG is missing from `/data/cog/`. Upload
+  again.
+- **Tiles look stale after deleting or replacing a layer** (production): nginx
+  caches tiles for 24 hours. Clear the cache:
 
-**Symptoms**: Empty layer list
+  ```bash
+  docker compose -f infra/docker-compose.prod.yml exec frontend \
+    sh -c 'rm -rf /var/cache/nginx/tiles/*'
+  ```
 
-**Solutions**:
+  The `X-Cache-Status` response header shows whether a tile came from the
+  cache.
 
-1. Check API response: `curl http://localhost:8000/api/layers`
-2. Verify layers exist in database
-3. Check browser network tab for API errors
+## The frontend does not load
 
-## Ingestion Issues
+- Dev: `http://localhost:5173`; Vite proxies `/api`, `/tiles`, `/docs`,
+  `/redoc` and `/health` to the backend. If you set `VITE_API_BASE_URL`, it
+  must be reachable from the browser and allowed by `ALLOW_ORIGINS`.
+- Production: the page is served by nginx on `HTTP_PORT` (default 80). A blank page with
+  CSP errors in the console usually means an external resource was added
+  without updating the `Content-Security-Policy` in `frontend/nginx.conf`.
 
-### Vector Ingestion Fails
+## Slow tiles
 
-**Symptoms**: Error during vector ingestion
+- Vector tables get a GiST index on `geom` at import. Run
+  `ANALYZE layer_data.vec_<id>;` after very large imports.
+- Very large rasters: COGs are built with overviews, so slowness is usually
+  disk I/O; check the nginx cache hit rate with `X-Cache-Status`.
 
-**Solutions**:
+## Start over (development only)
 
-1. Verify GDAL is installed: `ogr2ogr --version`
-2. Check file format is supported
-3. Verify file is not corrupted
-4. Check backend logs for detailed error
+This **deletes all dev data** (database and uploaded files):
 
-### Raster Ingestion Fails
-
-**Symptoms**: Error during raster ingestion
-
-**Solutions**:
-
-1. Verify GDAL is installed: `gdalinfo --version`
-2. Check file is a valid GeoTIFF
-3. Verify sufficient disk space
-4. Check backend logs
-
-### Coordinate System Errors
-
-**Symptoms**: Features in wrong location
-
-**Solutions**:
-
-1. Verify SRID is 3857: `SELECT srid FROM layers WHERE name = 'layer_name';`
-2. Re-ingest with `-t_srs EPSG:3857` flag
-3. Check bounding box coordinates are reasonable
-
-## Tile Serving Issues
-
-### Vector Tiles Not Loading
-
-**Symptoms**: Empty tiles, 404 errors
-
-**Solutions**:
-
-1. Check Tegola is running: `curl http://localhost:8080/capabilities`
-2. Verify layer exists: `GET /api/layers`
-3. Check Tegola config has layer entry
-4. Verify table exists in PostGIS
-
-### Raster Tiles Not Loading
-
-**Symptoms**: Empty tiles, 500 errors
-
-**Solutions**:
-
-1. Verify COG file exists at `local_path`
-2. Check file permissions
-3. Verify SRID is 3857
-4. Test COG with rio-tiler directly
-
-## Performance Issues
-
-### Slow Tile Generation
-
-**Solutions**:
-
-1. Create spatial index: `CREATE INDEX ON table_name USING GIST (geom);`
-2. Analyze table: `ANALYZE table_name;`
-3. Check COG is properly optimized
-
-### High Memory Usage
-
-**Solutions**:
-
-1. Increase container memory limits
-2. Optimize COG tile size
-3. Reduce concurrent requests
-
-## Getting Help
-
-- Check [Backend Documentation](/docs/backend/introduction)
-- Review [Database Schema](/docs/database/schema)
-- See [Infrastructure Documentation](/docs/infrastructure/architecture)
-- Open an issue on GitHub
+```bash
+make clean && make up
+```

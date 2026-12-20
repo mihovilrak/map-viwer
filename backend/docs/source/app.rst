@@ -1,6 +1,11 @@
 app package
 ===========
 
+.. automodule:: app
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 Subpackages
 -----------
 
@@ -8,23 +13,16 @@ Subpackages
    :maxdepth: 4
 
    app.api
+   app.core
    app.db
+   app.services
+   app.utils
 
 Submodules
 ----------
 
-app.main module
----------------
+.. toctree::
+   :maxdepth: 4
 
-.. automodule:: app.main
-   :members:
-   :show-inheritance:
-   :undoc-members:
-
-Module contents
----------------
-
-.. automodule:: app
-   :members:
-   :show-inheritance:
-   :undoc-members:
+   app.main
+   app.schemas

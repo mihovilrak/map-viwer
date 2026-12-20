@@ -1,31 +1,20 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# Generate a standalone Redoc HTML page for the backend API.
 #
-# Generate Redoc HTML documentation from OpenAPI spec.
+# The OpenAPI schema is exported directly from the FastAPI app, so neither a
+# running server nor a database is needed.
 #
-# Usage: ./scripts/generate-redoc.sh [openapi-url] [output-path]
-#
-
+# Usage: ./scripts/generate-redoc.sh [output-html]
 set -euo pipefail
 
-err() {
-  echo "[$(date +'%Y-%m-%dT%H:%M:%S%z')]: $*" >&2
-}
+root="$(cd "$(dirname "$0")/.." && pwd)"
+output="${1:-${root}/docs/static/backend/api.html}"
+schema="${root}/docs/_generated/openapi.json"
 
-main() {
-  local openapi_url="${1:-http://localhost:8000/openapi.json}"
-  local output_path="${2:-docs/_generated/redoc.html}"
+mkdir -p "$(dirname "${schema}")" "$(dirname "${output}")"
 
-  # Create output directory if it doesn't exist
-  mkdir -p "$(dirname "${output_path}")"
+(cd "${root}/backend" && uv run --frozen python -c \
+  "import json; from app.main import app; print(json.dumps(app.openapi(), indent=2))") >"${schema}"
 
-  # Generate Redoc HTML
-  if ! npx --yes redoc-cli bundle "${openapi_url}" -o "${output_path}"; then
-    err "Failed to generate Redoc documentation"
-    exit 1
-  fi
-
-  echo "Redoc documentation generated at: ${output_path}"
-}
-
-main "$@"
-
+npx --yes @redocly/cli@${REDOCLY_CLI_VERSION:-2.97.0} build-docs "${schema}" --output "${output}"
+echo "Redoc page written to ${output}"

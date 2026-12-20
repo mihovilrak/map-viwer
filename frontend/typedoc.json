@@ -1,9 +1,10 @@
 {
   "$schema": "https://typedoc.org/schema.json",
   "entryPoints": ["./src/index.ts"],
-  "out": "../docs/_generated/typedoc",
+  "out": "../docs/docs/frontend/reference",
   "plugin": ["typedoc-plugin-markdown"],
   "readme": "none",
+  "exclude": ["**/*.test.ts", "**/*.test.tsx", "src/test/**"],
   "excludePrivate": true,
   "excludeProtected": true,
   "excludeInternal": true,
@@ -17,9 +18,8 @@
     "Enum",
     "Class",
     "Interface",
-      "TypeAlias",
+    "TypeAlias",
     "Function",
     "Variable"
   ]
 }
-

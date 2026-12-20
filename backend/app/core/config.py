@@ -1,139 +1,99 @@
-"""Application settings and configuration management.
-
-This module provides Pydantic-based settings management that loads
-configuration from environment variables or a .env file. Settings include
-database connection URLs, storage directories, Tegola service URLs, CORS
-origins, and file upload size limits.
+"""Application settings loaded from environment variables or a ``.env`` file.
 
 Example:
-    Settings can be accessed via the cached get_settings() function:
-        >>> from app.core.config import get_settings
-        >>> settings = get_settings()
-        >>> print(settings.database_url)
-
-    Environment variables can override defaults:
-        >>> DATABASE_URL=postgresql://user:pass@localhost:5432/db
-        >>> STORAGE_DIR=/custom/path/uploads
-        >>> MAX_UPLOAD_SIZE_BYTES=1073741824
+    >>> from app.core.config import get_settings
+    >>> settings = get_settings()
+    >>> settings.max_upload_size_bytes
+    536870912
 """
+
+from __future__ import annotations
 
 import functools
 import json
 import pathlib
-from typing import Any, cast
+import tempfile
+from typing import Annotated
 
 import pydantic
 import pydantic_settings
 
+_DEFAULT_DATA_DIR = pathlib.Path(tempfile.gettempdir()) / "map_viewer"
+
 
 class Settings(pydantic_settings.BaseSettings):
-    """Runtime configuration pulled from environment variables or defaults.
+    """Runtime configuration.
 
-    All settings can be overridden via environment variables or .env file.
-    Directory paths are automatically created on initialization via
-    ensure_directories().
+    Every field can be overridden by the upper-case environment variable of
+    the same name (``DATABASE_URL``, ``STORAGE_DIR`` ...).
 
     Attributes:
-        database_url: PostgreSQL connection string with PostGIS support.
-        storage_dir: Directory for temporary file uploads.
-        raster_cache_dir: Directory for Cloud Optimized GeoTIFF storage.
-        tegola_base_url: Base URL for Tegola vector tile service.
-        tegola_config_path: Path to Tegola configuration file (optional,
-            used for automatic map generation).
-        allow_origins: List of allowed CORS origins (["*"] allows all).
-        max_upload_size_bytes: Maximum file upload size (default 512MB).
-
-    Example:
-        Create settings with custom values:
-            >>> settings = Settings(
-            ...     database_url="postgresql://user:pass@localhost:5432/gis",
-            ...     storage_dir=Path("/custom/uploads"),
-            ...     max_upload_size_bytes=1024 * 1024 * 1024  # 1GB
-            ... )
-            >>> settings.ensure_directories()
-
-        Or use environment variables:
-            >>> export DATABASE_URL=postgresql://user:pass@localhost:5432/gis
-            >>> export MAX_UPLOAD_SIZE_BYTES=1073741824
-            >>> settings = Settings()  # Loads from environment
+        database_url: libpq-style PostgreSQL/PostGIS connection URL.
+        storage_dir: Working directory for uploads and ingestion job state.
+        raster_cache_dir: Directory holding ingested Cloud Optimized GeoTIFFs.
+        allow_origins: CORS origins. Accepts a JSON list or a comma-separated
+            string in the environment.
+        max_upload_size_bytes: Maximum accepted upload size.
+        max_zip_members: Maximum number of entries in an uploaded zip archive.
+        max_zip_uncompressed_bytes: Maximum total uncompressed size of a zip.
+        command_timeout_seconds: Timeout for GDAL/OGR subprocesses.
+        db_pool_min_size: Minimum connections kept in the pool.
+        db_pool_max_size: Maximum connections in the pool.
+        db_statement_timeout_ms: Server-side statement timeout per query.
     """
-
-    database_url: str = "postgresql://gis:gis@localhost:5432/gis"
-    storage_dir: pathlib.Path = pathlib.Path("/tmp/map_viewer/uploads")
-    raster_cache_dir: pathlib.Path = pathlib.Path("/tmp/map_viewer/cog")
-    tegola_base_url: pydantic.AnyHttpUrl | str = "http://localhost:8080"
-    tegola_config_path: pathlib.Path | None = None
-    allow_origins: list[str] = pydantic.Field(
-        default=["*"],
-    )
-    max_upload_size_bytes: int = 512 * 1024 * 1024
-
-    @pydantic.model_validator(mode="before")
-    @classmethod
-    def parse_allow_origins(cls, data: object) -> object:
-        """Parse allow_origins from environment variable or use default."""
-        if isinstance(data, dict):
-            data_dict = cast(dict[str, Any], data)
-            v = data_dict.get("allow_origins") or data_dict.get("ALLOW_ORIGINS")
-            if v is not None:
-                if v == "":
-                    data_dict["allow_origins"] = ["*"]
-                elif isinstance(v, str):
-                    try:
-                        parsed = json.loads(v)
-                        if isinstance(parsed, list):
-                            data_dict["allow_origins"] = parsed
-                        else:
-                            data_dict["allow_origins"] = (
-                                [parsed] if parsed else ["*"]
-                            )
-                    except (json.JSONDecodeError, TypeError):
-                        data_dict["allow_origins"] = [v] if v else ["*"]
-                if "ALLOW_ORIGINS" in data_dict:
-                    del data_dict["ALLOW_ORIGINS"]
-        return data
 
     model_config = pydantic_settings.SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
-        case_sensitive=False,
         env_ignore_empty=True,
-        env_prefix="",
+        extra="ignore",
     )
 
+    database_url: str = "postgresql://gis:gis@localhost:5432/gis"
+    storage_dir: pathlib.Path = _DEFAULT_DATA_DIR / "uploads"
+    raster_cache_dir: pathlib.Path = _DEFAULT_DATA_DIR / "cog"
+    allow_origins: Annotated[list[str], pydantic_settings.NoDecode] = [
+        "http://localhost:5173",
+    ]
+    max_upload_size_bytes: int = pydantic.Field(default=512 * 1024**2, gt=0)
+    max_zip_members: int = pydantic.Field(default=1000, gt=0)
+    max_zip_uncompressed_bytes: int = pydantic.Field(default=2 * 1024**3, gt=0)
+    command_timeout_seconds: float = pydantic.Field(default=1800, gt=0)
+    db_pool_min_size: int = pydantic.Field(default=1, ge=0)
+    db_pool_max_size: int = pydantic.Field(default=10, gt=0)
+    db_statement_timeout_ms: int = pydantic.Field(default=60_000, ge=0)
+
+    @pydantic.field_validator("allow_origins", mode="before")
+    @classmethod
+    def _parse_origins(cls, value: object) -> object:
+        if isinstance(value, str):
+            value = value.strip()
+            if value.startswith("["):
+                return json.loads(value)
+            return [o.strip() for o in value.split(",") if o.strip()]
+        return value
+
+    @property
+    def jobs_dir(self) -> pathlib.Path:
+        """Directory holding ingestion job state files."""
+        return self.storage_dir / "jobs"
+
+    @property
+    def uploads_dir(self) -> pathlib.Path:
+        """Directory holding raw uploaded files."""
+        return self.storage_dir / "uploads"
+
     def ensure_directories(self) -> None:
-        """Create local directories for uploads and raster cache.
-
-        Creates storage_dir for uploaded files and raster_cache_dir for
-        Cloud Optimized GeoTIFFs if they don't already exist.
-        """
-        self.storage_dir.mkdir(parents=True, exist_ok=True)
-        self.raster_cache_dir.mkdir(parents=True, exist_ok=True)
+        """Create all working directories if they do not exist yet."""
+        for path in (self.uploads_dir, self.jobs_dir, self.raster_cache_dir):
+            path.mkdir(parents=True, exist_ok=True)
 
 
-@functools.lru_cache
+@functools.cache
 def get_settings() -> Settings:
-    """Get cached settings instance with directories initialized.
+    """Return the process-wide settings instance (cached).
 
-    Settings are loaded from environment variables or .env file and cached
-    for the lifetime of the application. Directories are created on first call.
-    Subsequent calls return the same cached instance.
-
-    Returns:
-        Settings instance with all configuration values populated and
-        directories ensured to exist.
-
-    Example:
-        Get settings anywhere in the application:
-            >>> from app.core.config import get_settings
-            >>> settings = get_settings()
-            >>> print(settings.database_url)
-
-        The settings are cached, so multiple calls return the same instance:
-            >>> settings1 = get_settings()
-            >>> settings2 = get_settings()
-            >>> assert settings1 is settings2  # Same instance
+    Also used as a FastAPI dependency, so tests can override it via
+    ``app.dependency_overrides[get_settings]``.
     """
-    settings = Settings()
-    settings.ensure_directories()
-    return settings
+    return Settings()

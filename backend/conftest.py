@@ -1,186 +1,227 @@
-"""Pytest configuration to expose the backend package for imports.
+"""Shared pytest fixtures.
 
-This module provides reusable fixtures for testing, including:
-- Test settings configuration
-- In-memory repository instances
-- Mock ingestion functions
-- FastAPI app and test client setup
+Unit tests run without a database: the API uses an in-memory repository and
+a placeholder pool, and ingestion functions are replaced by fakes. Tests marked
+``integration`` start a disposable PostGIS container via testcontainers (needs
+Docker), migrate it with Alembic and use the real repository and GDAL tools.
+Set ``TEST_DATABASE_URL`` to run them against an existing PostGIS database
+instead (it is migrated, and only rows created by the tests are removed).
 """
 
 from __future__ import annotations
 
-import pathlib
-import sys
-from typing import TYPE_CHECKING, Any
+import os
+import shutil
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
+from psycopg_pool import ConnectionPool
 
-BACKEND_DIR = pathlib.Path(__file__).resolve().parent
-if str(BACKEND_DIR) not in sys.path:
-    sys.path.insert(0, str(BACKEND_DIR))
+from app import main
+from app.api import deps
+from app.core import config
+from app.db.database import InMemoryLayerRepository, PostgresLayerRepository
+from app.db.models import LayerMetadata
+from app.services import ingest_raster, ingest_vector
 
-from fastapi import testclient  # noqa: E402
+BACKEND_DIR = Path(__file__).resolve().parent
+SAMPLE_DIR = BACKEND_DIR / "sample-data"
+TESTDATA_DIR = SAMPLE_DIR / "testdata"
 
-from app import main  # noqa: E402
-from app.api import ingest as api_ingest  # noqa: E402
-from app.api import layers as api_layers  # noqa: E402
-from app.api import tiles as api_tiles  # noqa: E402
-from app.core import config  # noqa: E402
-from app.db import database  # noqa: E402
-from app.db import models as db_models  # noqa: E402
+HAS_GDAL = all(shutil.which(t) for t in ("gdalwarp", "ogr2ogr", "ogrinfo"))
+requires_gdal = pytest.mark.skipif(not HAS_GDAL, reason="GDAL CLI tools not found")
 
-if TYPE_CHECKING:
-    from collections.abc import Iterator
-
-    import fastapi
+WORLD_3857 = (-20037508.34, -20037508.34, 20037508.34, 20037508.34)
+POSTGIS_IMAGE = "postgis/postgis:19-3.7"
 
 
 @pytest.fixture
-def test_settings(tmp_path: pathlib.Path) -> config.Settings:
-    """Create test settings pointing to temporary directories.
-
-    Args:
-        tmp_path: Pytest temporary directory fixture.
-
-    Returns:
-        Settings instance with temporary storage directories.
-    """
-    settings = config.Settings(
-        storage_dir=tmp_path / "uploads",
+def settings(tmp_path: Path) -> config.Settings:
+    """Settings isolated to a temporary directory (ignores ``.env``)."""
+    s = config.Settings(
+        _env_file=None,
+        storage_dir=tmp_path / "storage",
         raster_cache_dir=tmp_path / "cog",
-        allow_origins=["*"],
+        allow_origins=["http://testserver"],
     )
-    settings.ensure_directories()
-    return settings
+    s.ensure_directories()
+    return s
 
 
 @pytest.fixture
-def test_repo() -> database.InMemoryLayerRepository:
-    """Create an in-memory layer repository for testing.
-
-    Returns:
-        InMemoryLayerRepository instance for isolated testing.
-    """
-    return database.InMemoryLayerRepository()
+def repo() -> InMemoryLayerRepository:
+    """Empty in-memory layer repository."""
+    return InMemoryLayerRepository()
 
 
 @pytest.fixture
-def mock_vector_ingest() -> Any:
-    """Create a mock vector ingestion function.
+def fake_pool() -> object:
+    """Opaque stand-in for the connection pool (never queried in unit tests)."""
+    return object()
 
-    Returns:
-        Mock function that returns test LayerMetadata for vector layers.
-    """
 
-    def _mock_ingest(
-        source_path: pathlib.Path,
-        layer_name: str,
-        _settings: config.Settings,
-    ) -> db_models.LayerMetadata:
-        """Mock ingest_vector_to_postgis to return test metadata."""
-        return db_models.LayerMetadata(
-            id="test-vector-1",
-            name=layer_name,
-            source=str(source_path),
+@pytest.fixture
+def make_layer() -> Callable[..., LayerMetadata]:
+    """Factory for :class:`LayerMetadata` with sensible defaults."""
+
+    def _make(**overrides: Any) -> LayerMetadata:
+        fields: dict[str, Any] = {
+            "id": "layer1",
+            "name": "Layer 1",
+            "source": "layer1.geojson",
+            "provider": "postgis",
+            "table_name": "vec_layer1",
+            "geom_type": "MultiPoint",
+            "srid": 3857,
+            "bbox": WORLD_3857,
+        }
+        fields.update(overrides)
+        return LayerMetadata(**fields)
+
+    return _make
+
+
+@pytest.fixture
+def fake_ingest(
+    monkeypatch: pytest.MonkeyPatch, settings: config.Settings
+) -> list[dict[str, Any]]:
+    """Replace GDAL-based ingestion with fakes; returns the recorded calls."""
+    calls: list[dict[str, Any]] = []
+
+    def _vector(source: str, **kwargs: Any) -> LayerMetadata:
+        calls.append({"kind": "vector", "source": source, **kwargs})
+        return LayerMetadata(
+            id=kwargs["layer_id"],
+            name=kwargs["layer_name"],
+            source=kwargs["original_filename"],
             provider="postgis",
-            table_name=layer_name,
-            geom_type="Polygon",
-            srid=3857,  # Should be 3857 after transformation
-            bbox=(-20037508.34, -20037508.34, 20037508.34, 20037508.34),
-            local_path=None,
+            table_name=ingest_vector.table_name_for(kwargs["layer_id"]),
+            geom_type="MultiPoint",
+            srid=3857,
+            bbox=WORLD_3857,
         )
 
-    return _mock_ingest
-
-
-@pytest.fixture
-def mock_raster_ingest(tmp_path: pathlib.Path) -> Any:
-    """Create a mock raster ingestion function.
-
-    Args:
-        tmp_path: Pytest temporary directory fixture.
-
-    Returns:
-        Mock function that returns test LayerMetadata for raster layers.
-    """
-
-    def _mock_ingest(
-        source_path: pathlib.Path,
-        settings: config.Settings,
-    ) -> db_models.LayerMetadata:
-        """Mock ingest_raster to return test metadata."""
-        cog_path = tmp_path / "test_cog.tif"
-        cog_path.write_bytes(b"fake_cog_data")
-        return db_models.LayerMetadata(
-            id="test-raster-1",
-            name=source_path.stem,
-            source=str(source_path),
+    def _raster(source: str, **kwargs: Any) -> LayerMetadata:
+        calls.append({"kind": "raster", "source": source, **kwargs})
+        cog = settings.raster_cache_dir / f"{kwargs['layer_id']}.tif"
+        cog.write_bytes(b"cog")
+        return LayerMetadata(
+            id=kwargs["layer_id"],
+            name=kwargs["layer_name"],
+            source=kwargs["original_filename"],
             provider="cog",
-            table_name=None,
             geom_type="raster",
-            srid=None,
-            bbox=(-20037508.34, -20037508.34, 20037508.34, 20037508.34),
-            local_path=str(cog_path),
+            srid=3857,
+            bbox=WORLD_3857,
+            local_path=str(cog),
         )
 
-    return _mock_ingest
+    monkeypatch.setattr(ingest_vector, "ingest_vector", _vector)
+    monkeypatch.setattr(ingest_raster, "ingest_raster", _raster)
+    return calls
 
 
 @pytest.fixture
-def app_with_overrides(
-    monkeypatch: pytest.MonkeyPatch,
-    test_settings: config.Settings,
-    test_repo: database.InMemoryLayerRepository,
-    mock_vector_ingest: Any,
-    mock_raster_ingest: Any,
-) -> Iterator[tuple[fastapi.FastAPI, testclient.TestClient]]:
-    """Create FastAPI app with dependency overrides for testing.
+def client(
+    settings: config.Settings,
+    repo: InMemoryLayerRepository,
+    fake_pool: object,
+) -> Iterator[TestClient]:
+    """Test client with settings, repository and pool overridden.
 
-    Sets up:
-    - Test settings
-    - In-memory repository
-    - Mock ingestion functions
-
-    Args:
-        monkeypatch: Pytest monkeypatch fixture.
-        test_settings: Test settings fixture.
-        test_repo: Test repository fixture.
-        mock_vector_ingest: Mock vector ingestion fixture.
-        mock_raster_ingest: Mock raster ingestion fixture.
-
-    Returns:
-        Tuple of (FastAPI app, TestClient) with all dependencies overridden.
+    The lifespan is not run, so no database connection is attempted.
+    Background tasks run synchronously before the response is returned.
     """
-
-    def _get_settings() -> config.Settings:
-        return test_settings
-
-    def _get_repo(
-        _settings: config.Settings,
-    ) -> database.LayerRepositoryProtocol:
-        return test_repo
-
-    monkeypatch.setattr(config, "get_settings", _get_settings)
-    monkeypatch.setattr(database, "get_layer_repository", _get_repo)
-    monkeypatch.setattr("app.db.database.get_layer_repository", _get_repo)
-    monkeypatch.setattr("app.core.config.get_settings", _get_settings)
-
-    monkeypatch.setattr(
-        "app.services.ingest_vector.ingest_vector_to_postgis",
-        mock_vector_ingest,
-    )
-    monkeypatch.setattr(
-        "app.services.ingest_raster.ingest_raster",
-        mock_raster_ingest,
-    )
-
     app = main.create_app()
-    app.dependency_overrides[api_ingest._get_repo] = lambda: test_repo
-    app.dependency_overrides[api_layers._get_repo] = lambda: test_repo
-    app.dependency_overrides[api_tiles._get_repo] = lambda: test_repo
+    app.dependency_overrides[config.get_settings] = lambda: settings
+    app.dependency_overrides[deps.get_pool] = lambda: fake_pool
+    app.dependency_overrides[deps.get_repo] = lambda: repo
+    yield TestClient(app)
+    app.dependency_overrides.clear()
 
-    client = testclient.TestClient(app)
 
-    yield app, client
+# --- integration (PostGIS) ---------------------------------------------------
 
+
+def _migrate(url: str) -> None:
+    """Run Alembic migrations up to ``head`` against ``url``."""
+    from alembic.config import Config
+
+    from alembic import command
+
+    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+    cfg.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
+    cfg.set_main_option("sqlalchemy.url", url)
+    command.upgrade(cfg, "head")
+
+
+@pytest.fixture(scope="session")
+def postgis_url() -> Iterator[str]:
+    """Yield a migrated PostGIS URL (``TEST_DATABASE_URL`` or a container)."""
+    if not HAS_GDAL:
+        pytest.skip("GDAL CLI tools not found")
+    if external := os.environ.get("TEST_DATABASE_URL"):
+        _migrate(external)
+        yield external
+        return
+    try:
+        from testcontainers.community.postgres import PostgresContainer
+    except ImportError:  # pragma: no cover - older testcontainers layout
+        from testcontainers.postgres import PostgresContainer
+
+    container = PostgresContainer(POSTGIS_IMAGE, driver=None)
+    try:
+        container.start()
+    except Exception as exc:  # Docker missing or not running
+        pytest.skip(f"Could not start PostGIS container: {exc}")
+    try:
+        url = container.get_connection_url()
+        _migrate(url)
+        yield url
+    finally:
+        container.stop()
+
+
+@pytest.fixture(scope="session")
+def pg_pool(postgis_url: str) -> Iterator[ConnectionPool]:
+    """Connection pool to the integration database."""
+    pool = ConnectionPool(postgis_url, min_size=1, max_size=4, open=True)
+    try:
+        yield pool
+    finally:
+        pool.close()
+
+
+@pytest.fixture
+def pg_settings(settings: config.Settings, postgis_url: str) -> config.Settings:
+    """Temporary-directory settings pointing at the integration database."""
+    return settings.model_copy(update={"database_url": postgis_url})
+
+
+@pytest.fixture
+def pg_repo(pg_pool: ConnectionPool) -> Iterator[PostgresLayerRepository]:
+    """Postgres repository; layers created by the test are removed afterwards."""
+    repo = PostgresLayerRepository(pg_pool)
+    existing = {layer.id for layer in repo.all()}
+    yield repo
+    for layer in repo.all():
+        if layer.id in existing:
+            continue
+        repo.delete(layer.id)
+        if layer.table_name:
+            ingest_vector.drop_table(pg_pool, layer.table_name)
+
+
+@pytest.fixture
+def pg_client(
+    pg_settings: config.Settings, pg_pool: ConnectionPool, pg_repo: object
+) -> Iterator[TestClient]:
+    """Test client wired to the real database (lifespan not run)."""
+    app = main.create_app()
+    app.state.pool = pg_pool
+    app.dependency_overrides[config.get_settings] = lambda: pg_settings
+    yield TestClient(app)
     app.dependency_overrides.clear()

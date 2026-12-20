@@ -1,166 +1,142 @@
-"""XYZ tile serving endpoints for vector and raster layers.
+"""XYZ tile endpoints (EPSG:3857 / WebMercatorQuad).
 
-This module provides REST API endpoints for serving map tiles in standard
-XYZ format. Vector tiles are proxied to the Tegola service which generates
-MVT (Mapbox Vector Tiles) from PostGIS. Raster tiles are generated on-demand
-from Cloud Optimized GeoTIFFs using rio-tiler.
-
-All tiles are served in EPSG:3857 (Web Mercator) coordinate system.
-Vector tiles are served as Protocol Buffer (.pbf) format, while raster
-tiles are served as PNG images.
-
-Example:
-    Request a vector tile:
-        >>> response = client.get("/tiles/vector/cities/10/512/512.pbf")
-        >>> # Returns MVT tile data (binary Protocol Buffer format)
-        >>> # Proxies to: http://tegola:8080/maps/cities/tiles/10/512/512.pbf
-
-    Request a raster tile:
-        >>> response = client.get("/tiles/raster/layer_123/10/512/512.png")
-        >>> # Returns PNG image tile generated from COG
-        >>> # Tile coordinates: z=10, x=512, y=512
+* Vector: ``/tiles/vector/{layer_id}/{z}/{x}/{y}.pbf`` rendered by PostGIS
+  ``ST_AsMVT``. Every tile has a single MVT layer named ``layer``.
+* Raster: ``/tiles/raster/{layer_id}/{z}/{x}/{y}.png`` rendered from the
+  layer's COG by rio-tiler.
 """
 
-import fastapi
-from fastapi import responses
-from rio_tiler import io as rio_tiler_io
+from __future__ import annotations
 
-from app.core import config
-from app.db import database
-from app.db import models as db_models
+import functools
+from typing import Annotated
+
+import fastapi
+import numpy as np
+from psycopg import errors as pg_errors
+from rasterio.enums import ColorInterp
+from rio_tiler.errors import TileOutsideBounds
+from rio_tiler.io import Reader
+from rio_tiler.models import ImageData
+
+from app.api import deps
+from app.db.database import LayerRepository
+from app.db.models import LayerMetadata
+from app.services import vector_tiles
 
 router = fastapi.APIRouter(prefix="/tiles", tags=["tiles"])
 
+MAX_ZOOM = 24
+TILE_SIZE = 256
+_CACHE_CONTROL = {"Cache-Control": "public, max-age=86400"}
+MVT_MEDIA_TYPE = "application/vnd.mapbox-vector-tile"
 
-def _build_tegola_url(base: str, layer: str, z: int, x: int, y: int) -> str:
-    """Construct a Tegola vector tile URL.
-
-    Args:
-        base: Base URL for the Tegola service.
-        layer: Layer/table name in PostGIS.
-        z: Zoom level.
-        x: Tile X coordinate.
-        y: Tile Y coordinate.
-
-    Returns:
-        Complete URL for the vector tile in MVT format.
-    """
-    return f"{base}/maps/{layer}/tiles/{z}/{x}/{y}.pbf"
+Zoom = Annotated[int, fastapi.Path(ge=0, le=MAX_ZOOM)]
+TileIndex = Annotated[int, fastapi.Path(ge=0)]
 
 
-def _get_repo(
-    settings: config.Settings = fastapi.Depends(config.get_settings),  # noqa: B008
-) -> database.LayerRepositoryProtocol:
-    """Resolve the layer repository dependency.
-
-    Args:
-        settings: Application settings (injected via FastAPI Depends).
-
-    Returns:
-        LayerRepositoryProtocol implementation
-            (PostgresLayerRepository in production).
-    """
-    return database.get_layer_repository(settings)
-
-
-@router.get("/vector/{layer}/{z}/{x}/{y}.pbf")
-async def proxy_vector_tile(
-    layer: str,
-    z: int,
-    x: int,
-    y: int,
-    settings: config.Settings = fastapi.Depends(config.get_settings),  # noqa: B008
-) -> responses.RedirectResponse:
-    """Proxy vector tile requests to Tegola service.
-
-    FastAPI redirects the request to Tegola, which generates MVT tiles
-    from PostGIS. All geometries are expected to be in EPSG:3857.
-    The layer parameter should match the PostGIS table name.
-
-    Args:
-        layer: Layer/table name in PostGIS (must match ingested table name).
-        z: Zoom level (0-20+, standard XYZ tile zoom).
-        x: Tile X coordinate (standard XYZ tile X).
-        y: Tile Y coordinate (standard XYZ tile Y).
-        settings: Application settings (injected via FastAPI Depends).
-
-    Returns:
-        HTTP redirect response (302/307) to Tegola tile endpoint.
-
-    Example:
-        Request a vector tile:
-            >>> response = client.get(
-            ...     "/tiles/vector/cities/10/512/512.pbf",
-            ...     allow_redirects=False
-            ... )
-            >>> # Returns 302 redirect to:
-            >>> # http://tegola:8080/maps/cities/tiles/10/512/512.pbf
-
-        Use in MapLibre GL JS:
-            >>> map.addSource('cities', {
-            ...     type: 'vector',
-            ...     tiles: ['http://api/tiles/vector/cities/{z}/{x}/{y}.pbf']
-            ... });
-    """
-    url = _build_tegola_url(str(settings.tegola_base_url), layer, z, x, y)
-    return responses.RedirectResponse(url)
-
-
-@router.get("/raster/{layer_id}/{z}/{x}/{y}.png")
-async def raster_tile(
-    layer_id: str,
-    z: int,
-    x: int,
-    y: int,
-    repo: database.LayerRepositoryProtocol = fastapi.Depends(_get_repo),  # noqa: B008
-) -> responses.Response:
-    """Generate an XYZ raster tile from a Cloud Optimized GeoTIFF.
-
-    Uses rio-tiler to read the requested tile window from the COG
-    and render it as a PNG image. The COG is expected to be in EPSG:3857.
-    Tiles are generated on-demand, leveraging COG's internal tiling
-    structure for efficient access.
-
-    Args:
-        layer_id: Unique identifier for the raster layer (from layer metadata).
-        z: Zoom level (0-20+, standard XYZ tile zoom).
-        x: Tile X coordinate (standard XYZ tile X).
-        y: Tile Y coordinate (standard XYZ tile Y).
-        repo: Layer repository (injected via FastAPI Depends).
-
-    Returns:
-        PNG image response with the raster tile. Content-Type is image/png.
-
-    Raises:
-        HTTPException: If the layer is not found (404) or is not a raster
-            layer (provider != "cog" or local_path is None).
-
-    Example:
-        Request a raster tile:
-            >>> response = client.get("/tiles/raster/abc-123/10/512/512.png")
-            >>> # Returns PNG image bytes with Content-Type: image/png
-
-        Use in MapLibre GL JS:
-            >>> map.addSource('elevation', {
-            ...     type: 'raster',
-            ...     tiles: ['http://api/tiles/raster/abc-123/{z}/{x}/{y}.png'],
-            ...     tileSize: 256
-            ... });
-    """
-    layer: db_models.LayerMetadata | None = repo.get(layer_id)
-    if not layer or layer.provider != "cog" or not layer.local_path:
+def _check_tile(z: int, x: int, y: int) -> None:
+    limit = 1 << z
+    if x >= limit or y >= limit:
         raise fastapi.HTTPException(
-            status_code=404,
-            detail="Raster layer not found",
+            status_code=400, detail="Tile index out of range for zoom level"
         )
 
-    with rio_tiler_io.COGReader(
-        input=layer.local_path,
-        options={"nodata": 0},  # type: ignore[arg-type]
-    ) as cog:
-        tile = cog.tile(x, y, z)
 
-    return responses.Response(
-        content=tile.render(img_format="PNG"),  # type: ignore[attr-defined]
-        media_type="image/png",
+def _layer(repo: LayerRepository, layer_id: str, provider: str) -> LayerMetadata:
+    layer = repo.get(layer_id)
+    if layer is None or layer.provider != provider:
+        raise fastapi.HTTPException(status_code=404, detail="Layer not found")
+    return layer
+
+
+@router.get(
+    "/vector/{layer_id}/{z}/{x}/{y}.pbf",
+    response_class=fastapi.Response,
+    responses={200: {"content": {MVT_MEDIA_TYPE: {}}}, 204: {}, 404: {}},
+)
+def vector_tile(
+    layer_id: str,
+    z: Zoom,
+    x: TileIndex,
+    y: TileIndex,
+    repo: deps.RepoDep,
+    pool: deps.PoolDep,
+) -> fastapi.Response:
+    """Return a Mapbox Vector Tile for a PostGIS layer (204 if empty)."""
+    _check_tile(z, x, y)
+    layer = _layer(repo, layer_id, "postgis")
+    if not layer.table_name:
+        raise fastapi.HTTPException(status_code=404, detail="Layer not found")
+    try:
+        data = vector_tiles.render_mvt(pool, layer.table_name, z, x, y)
+    except pg_errors.UndefinedTable:
+        # Metadata row without data (e.g. pre-``layer_data`` legacy layers).
+        raise fastapi.HTTPException(
+            status_code=404, detail="Layer data not found"
+        ) from None
+    if not data:
+        return fastapi.Response(status_code=204, headers=_CACHE_CONTROL)
+    return fastapi.Response(
+        content=data, media_type=MVT_MEDIA_TYPE, headers=_CACHE_CONTROL
+    )
+
+
+@functools.cache
+def _empty_png() -> bytes:
+    data = np.ma.MaskedArray(
+        np.zeros((1, TILE_SIZE, TILE_SIZE), dtype="uint8"), mask=True
+    )
+    return ImageData(data).render(img_format="PNG")
+
+
+def _render_cog(path: str, z: int, x: int, y: int) -> bytes:
+    with Reader(input=path) as src:
+        dataset = src.dataset
+        bands = [
+            i + 1 for i, ci in enumerate(dataset.colorinterp) if ci != ColorInterp.alpha
+        ] or [1]
+        indexes = tuple(bands[:3]) if len(bands) >= 3 else (bands[0],)
+        try:
+            img = src.tile(x, y, z, tilesize=TILE_SIZE, indexes=indexes)
+        except TileOutsideBounds:
+            return _empty_png()
+
+        # rio-tiler reports "no palette" as an empty dict, not None.
+        colormap = (src.colormap or None) if len(indexes) == 1 else None
+        if dataset.dtypes[0] != "uint8" and colormap is None:
+            ranges = []
+            for b in indexes:
+                tags = dataset.tags(b)
+                lo = float(tags.get("STATISTICS_MINIMUM", 0))
+                hi = float(tags.get("STATISTICS_MAXIMUM", 255))
+                ranges.append((lo, hi if hi > lo else lo + 1))
+            img = img.rescale(in_range=ranges)
+        return img.render(img_format="PNG", colormap=colormap)
+
+
+@router.get(
+    "/raster/{layer_id}/{z}/{x}/{y}.png",
+    response_class=fastapi.Response,
+    responses={200: {"content": {"image/png": {}}}, 404: {}},
+)
+def raster_tile(
+    layer_id: str,
+    z: Zoom,
+    x: TileIndex,
+    y: TileIndex,
+    repo: deps.RepoDep,
+) -> fastapi.Response:
+    """Return a PNG tile rendered from a COG layer.
+
+    Non-8-bit data is linearly stretched between the band statistics computed
+    at ingest; paletted rasters use their color table.
+    """
+    _check_tile(z, x, y)
+    layer = _layer(repo, layer_id, "cog")
+    if not layer.local_path:
+        raise fastapi.HTTPException(status_code=404, detail="Layer not found")
+    content = _render_cog(layer.local_path, z, x, y)
+    return fastapi.Response(
+        content=content, media_type="image/png", headers=_CACHE_CONTROL
     )

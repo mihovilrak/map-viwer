@@ -5,19 +5,17 @@ import type * as Preset from '@docusaurus/preset-classic';
 const config: Config = {
   title: 'Map Viewer Documentation',
   tagline: 'Geospatial data ingestion and visualization platform',
-  favicon: 'img/favicon.ico',
+  favicon: 'img/logo.svg',
 
-  // Set the production url of your site here
-  url: 'https://yourdomain.com',
-  // Set the /<baseUrl>/ pathname under which your site is served
-  baseUrl: '/',
+  // Override at build time when publishing, e.g.
+  // DOCS_URL=https://<user>.github.io DOCS_BASE_URL=/map-viwer/ npm run build
+  url: process.env.DOCS_URL ?? 'http://localhost:3000',
+  baseUrl: process.env.DOCS_BASE_URL ?? '/',
 
-  // GitHub pages deployment config.
-  organizationName: 'your-org',
-  projectName: 'map-viewer',
-
-  onBrokenLinks: 'warn',
-  onBrokenMarkdownLinks: 'warn',
+  onBrokenLinks: 'throw',
+  markdown: {
+    hooks: {onBrokenMarkdownLinks: 'throw'},
+  },
   staticDirectories: ['static'],
 
   // Even if you don't use internationalization, you can use this field to set
@@ -33,7 +31,7 @@ const config: Config = {
       {
         docs: {
           sidebarPath: './sidebars.ts',
-          editUrl: 'https://github.com/your-org/map-viewer/tree/main/docs/',
+          editUrl: 'https://github.com/mihovilrak/map-viwer/tree/main/docs/',
         },
         blog: false,
         theme: {
@@ -58,7 +56,7 @@ const config: Config = {
           label: 'Docs',
         },
         {
-          href: 'https://github.com/your-org/map-viewer',
+          href: 'https://github.com/mihovilrak/map-viwer',
           label: 'GitHub',
           position: 'right',
         },
@@ -85,7 +83,7 @@ const config: Config = {
           items: [
             {
               label: 'GitHub',
-              href: 'https://github.com/your-org/map-viewer',
+              href: 'https://github.com/mihovilrak/map-viwer',
             },
           ],
         },

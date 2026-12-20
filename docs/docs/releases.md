@@ -1,52 +1,53 @@
 # Releases
 
-## Version History
+## v0.2.0 (unreleased)
 
-### v0.1.0 (Current)
+A modernisation of the whole stack. Tegola is gone: vector tiles are now
+rendered by PostGIS directly.
 
-#### Initial Release
+### Platform
 
-- Vector data ingestion with EPSG:3857 transformation
-- Raster data ingestion with COG conversion
-- Vector tile serving via Tegola
-- Raster tile serving via rio-tiler
-- Interactive map viewer with MapLibre GL
-- Layer management API
-- Automated Tegola configuration
-- Database migrations with Alembic
-- Comprehensive test coverage
+- PostgreSQL 19 + PostGIS 3.7, Python 3.15, Node.js 26, nginx 1.31.
+- Backend tooling: uv and `pyproject.toml`, ruff, ty, pytest, Sphinx.
+- Frontend: Preact 11 (instead of React; about a third of the bundle size),
+  Vite 8, MapLibre GL 6, TypeScript 6, ESLint 10, Vitest 5.
+- Docs site: Docusaurus 3.10.
 
-**Breaking Changes**: None (initial release)
+### Features and fixes
 
-**Migration Notes**:
+- Uploads are ingested in the background (`202` plus job polling) with an
+  upload progress bar; jobs left unfinished by a restart are marked failed.
+- Vector tiles via `ST_AsMVT`; data lives in the `layer_data` schema.
+- Rasters are converted to a COG in a single `gdalwarp` pass.
+- `DELETE /api/layers/{id}` removes a layer and its data.
+- Hardened uploads: size limit, safe file names, zip member and size limits,
+  no zip extraction, subprocess timeouts, no database password on command
+  lines.
+- Production nginx: tile cache, rate limiting, security headers, gzip.
+- Migrations run automatically when the backend container starts.
 
-- Run database migrations: `cd backend && uv run alembic upgrade head`
-- Set up environment variables in `.env`
+### Breaking changes
 
-## Upgrade Guide
+- New API: `POST /api/layers/upload` now starts ingestion itself; the
+  separate `ingest` endpoint is gone. See the [HTTP API](./backend/api.md).
+- Layers ingested by the Tegola-based version have no data in
+  `layer_data` and return 404 for tiles. Upload them again.
+- PostgreSQL 17 data volumes cannot be used by PostgreSQL 19 directly.
+  Dump and restore them as described in `infra/README.md`
+  ("Upgrading PostgreSQL").
 
-### From Previous Versions
+## v0.1.0
 
-1. Pull latest code
-2. Update dependencies:
+Initial version: vector ingestion to EPSG:3857, raster to COG, vector tiles
+through Tegola, raster tiles through rio-tiler, MapLibre viewer.
 
-   ```bash
-   cd backend && uv sync
-   cd frontend && npm install
-   ```
+## Upgrading
 
-3. Run database migrations:
+```bash
+git pull
+make install          # backend and frontend dependencies
+make prod-up          # rebuilds images; migrations run on start
+```
 
-   ```bash
-   cd backend && uv run alembic upgrade head
-   ```
-
-4. Restart services:
-
-   ```bash
-   cd infra && docker-compose restart
-   ```
-
-## Changelog
-
-See [GitHub Releases](https://github.com/your-org/map-viewer/releases) for detailed changelog.
+See [Build and deploy](./infrastructure/playbooks/build-and-deploy.md).
+Commit history: [GitHub](https://github.com/mihovilrak/map-viwer/commits/main).

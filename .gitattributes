@@ -1,0 +1,19 @@
+# Normalize line endings: LF in the repo and in working trees on every OS.
+* text=auto eol=lf
+
+# Windows scripts keep CRLF.
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary geodata and assets.
+*.tif binary
+*.tiff binary
+*.gpkg binary
+*.zip binary
+*.shp binary
+*.shx binary
+*.dbf binary
+*.png binary
+*.jpg binary
+*.ico binary

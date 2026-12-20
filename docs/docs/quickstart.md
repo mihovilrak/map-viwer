@@ -1,128 +1,82 @@
-# Quickstart Guide
+# Quick start
 
-Get the map viewer up and running in minutes.
+Run Map Viewer locally in a few minutes.
 
 ## Prerequisites
 
-- Docker and docker-compose
-- Node.js 20+ (for frontend)
-- Python 3.12+ with uv (for backend)
-- GDAL installed on system (for ingestion)
+- Docker with Compose v2 (`docker compose`)
+- Optional, for running checks outside Docker:
+  [uv](https://docs.astral.sh/uv/) (installs Python 3.15 itself), Node.js 26
+  and GDAL command-line tools (`ogr2ogr`, `gdalwarp`)
 
-## Step 1: Clone the Repository
+## 1. Clone
 
 ```bash
-git clone https://github.com/your-org/map-viewer.git
-cd map-viewer
+git clone https://github.com/mihovilrak/map-viwer.git
+cd map-viwer
+cp .env.example .env   # optional; dev defaults work without it
 ```
 
-## Step 2: Start Infrastructure Services
+## 2. Start the dev stack
 
 ```bash
-cd infra
-docker-compose up -d
+make up    # or ./scripts/start-local.sh
 ```
 
-This starts:
+This builds and starts, and waits until all are healthy:
 
-- PostgreSQL + PostGIS on port 5432
-- Tegola on port 8080
-- Backend on port 8000
-- Frontend on port 5173
+| Service  | URL                                                    |
+| -------- | ------------------------------------------------------ |
+| Frontend | [http://localhost:5173](http://localhost:5173) (Vite, hot reload) |
+| Backend  | [http://localhost:8000/docs](http://localhost:8000/docs) (FastAPI, auto-reload) |
+| PostGIS  | `localhost:5432`                                       |
 
-Wait for services to be healthy (about 10-20 seconds).
-
-## Step 3: Set Up Backend
+Ports are bound to `127.0.0.1` only. Database migrations run automatically
+when the backend starts.
 
 ```bash
-cd backend
-uv sync
-uv run uvicorn app.main:app --reload
+curl http://localhost:8000/health   # {"status":"ok"}
 ```
 
-The backend API will be available at <http://localhost:8000>
+## 3. Upload a layer
 
-Verify it's working:
+### In the browser
+
+1. Open [http://localhost:5173](http://localhost:5173).
+2. Click **Upload** and pick (or drop) a file, e.g. from `backend/sample-data/`.
+3. A progress bar shows the upload, then the ingestion job is polled.
+4. When it finishes, the layer appears in the list and the map zooms to it.
+
+### From the command line
 
 ```bash
-curl http://localhost:8000/health
+uv run tools/test_upload.py --file backend/sample-data/points_wgs84.geojson
 ```
 
-## Step 4: Set Up Frontend
-
-In a new terminal:
+or with curl:
 
 ```bash
-cd frontend
-npm install
-npm run dev
-```
-
-The frontend will be available at <http://localhost:5173>
-
-## Step 5: Verify Installation
-
-1. Open <http://localhost:5173> in your browser
-2. You should see the map viewer interface
-3. The layer list should be empty initially
-
-## Step 6: Upload Your First Layer
-
-### Using the Web Interface
-
-1. Click "Upload" button
-2. Select a GeoJSON or GeoTIFF file
-3. Click "Ingest" after upload completes
-4. The layer should appear in the list
-5. Click "View" to see it on the map
-
-### Using the API
-
-```bash
-# Upload a file
-curl -X POST http://localhost:8000/api/layers/upload \
-  -F "file=@your-file.geojson"
-
-# Response: {"upload_id": "..."}
-
-# Ingest as vector layer
-curl -X POST "http://localhost:8000/api/layers/ingest/{upload_id}?kind=vector&layer_name=my_layer"
-
-# List layers
+curl -F file=@backend/sample-data/points_wgs84.geojson http://localhost:8000/api/layers/upload
+# {"job_id": "...", "upload_id": "...", "filename": "...", "status": "pending"}
+curl http://localhost:8000/api/layers/jobs/<job_id>
 curl http://localhost:8000/api/layers
 ```
 
-## Next Steps
-
-- Read the [API Documentation](/docs/backend/api)
-- Explore [Frontend Documentation](/docs/frontend/introduction)
-- Check out [Database Schema](/docs/database/schema)
-- Review [Troubleshooting Guide](/docs/troubleshooting) if you encounter issues
-
-## Troubleshooting
-
-### Services Not Starting
-
-Check logs:
+## 4. Develop
 
 ```bash
-docker-compose logs
+make install     # uv sync + npm ci
+make check       # lint, type-check and test everything
+make docs        # Sphinx backend docs
+make logs        # follow the dev stack logs
+make down        # stop (keeps data); `make clean` also deletes volumes
 ```
 
-### Backend Connection Errors
+Run `make help` for every target.
 
-Verify database is running:
+## Next steps
 
-```bash
-docker ps | grep postgres
-```
-
-### Frontend Not Loading
-
-Check if backend is accessible:
-
-```bash
-curl http://localhost:8000/health
-```
-
-See [Troubleshooting](/docs/troubleshooting) for more help.
+- [Overview](./overview.md) and [Architecture](./infrastructure/architecture.md)
+- [HTTP API](./backend/api.md)
+- [Build and deploy](./infrastructure/playbooks/build-and-deploy.md)
+- [Troubleshooting](./troubleshooting.md)

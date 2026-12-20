@@ -1,141 +1,117 @@
-"""API endpoint tests for the layers management endpoints.
-
-This module provides tests for the /api/layers endpoints in the FastAPI
-application, covering:
-    - Listing all available vector and raster layers,
-    - Ensuring correct contract for the empty and non-empty layer repository.
-
-All repository operations are monkeypatched for isolation and deterministic
-results. These tests validate that the layer listing API contract remains
-consistent, including with real and mocked layer metadata. Layer repository
-and settings are always injected using dependency overrides
-per project testability standards.
-
-See Also:
-    - backend/app/api/layers.py for API implementation,
-    - backend/app/db/database.py for repository protocol.
-"""
+"""Tests for the layer metadata API."""
 
 from __future__ import annotations
 
-from app.db import models as db_models
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.db.database import InMemoryLayerRepository
+from app.db.models import LayerMetadata
+from app.services import ingest_vector
 
 
-def test_list_layers_empty(
-    app_with_overrides: tuple,
+def test_list_empty(client: TestClient) -> None:
+    resp = client.get("/api/layers")
+    assert resp.status_code == 200
+    assert resp.json() == []
+
+
+def test_list_and_get(
+    client: TestClient,
+    repo: InMemoryLayerRepository,
+    make_layer: Callable[..., LayerMetadata],
 ) -> None:
-    """Test listing layers when repository is empty."""
-    app, client = app_with_overrides
+    repo.add(make_layer(id="a", name="A"))
+    repo.add(make_layer(id="b", name="B", table_name="vec_b"))
 
-    response = client.get("/api/layers")
-    assert response.status_code == 200
-    assert response.json() == []
+    listed = client.get("/api/layers").json()
+    assert {item["id"] for item in listed} == {"a", "b"}
+    assert all("table_name" not in item for item in listed)
+
+    one = client.get("/api/layers/a").json()
+    assert one["name"] == "A"
+    assert one["provider"] == "postgis"
+    assert one["srid"] == 3857
+    lon_min, lat_min, lon_max, lat_max = one["bbox_lonlat"]
+    assert lon_min == pytest.approx(-180, abs=1e-6)
+    assert lon_max == pytest.approx(180, abs=1e-6)
+    assert -86 < lat_min < lat_max < 86
 
 
-def test_list_layers_multiple(
-    app_with_overrides: tuple,
-    test_repo,
+def test_get_missing(client: TestClient) -> None:
+    resp = client.get("/api/layers/nope")
+    assert resp.status_code == 404
+    assert resp.json()["detail"] == "Layer not found"
+
+
+def test_bbox(
+    client: TestClient,
+    repo: InMemoryLayerRepository,
+    make_layer: Callable[..., LayerMetadata],
 ) -> None:
-    """Test listing multiple layers."""
-    app, client = app_with_overrides
-    repo = test_repo
+    repo.add(make_layer(id="a", bbox=(0.0, 0.0, 111319.49, 111325.14)))
+    body = client.get("/api/layers/a/bbox").json()
+    assert body["bbox"] == [0.0, 0.0, 111319.49, 111325.14]
+    assert body["bbox_lonlat"] == pytest.approx([0.0, 0.0, 1.0, 1.0], abs=1e-4)
+    assert client.get("/api/layers/zzz/bbox").status_code == 404
 
-    layer1 = db_models.LayerMetadata(
-        id="layer1",
-        name="cities",
-        source="/path1",
-        provider="postgis",
-        table_name="cities",
-        geom_type="Point",
-        srid=3857,
-        bbox=None,
-        local_path=None,
+
+def test_bbox_absent(
+    client: TestClient,
+    repo: InMemoryLayerRepository,
+    make_layer: Callable[..., LayerMetadata],
+) -> None:
+    repo.add(make_layer(id="a", bbox=None))
+    assert client.get("/api/layers/a/bbox").json() == {
+        "bbox": None,
+        "bbox_lonlat": None,
+    }
+
+
+def test_delete_vector_layer_drops_table(
+    client: TestClient,
+    repo: InMemoryLayerRepository,
+    make_layer: Callable[..., LayerMetadata],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    dropped: list[str] = []
+    monkeypatch.setattr(ingest_vector, "drop_table", lambda _p, t: dropped.append(t))
+    repo.add(make_layer(id="a", table_name="vec_a"))
+
+    assert client.delete("/api/layers/a").status_code == 204
+    assert repo.get("a") is None
+    assert dropped == ["vec_a"]
+    assert client.delete("/api/layers/a").status_code == 404
+
+
+def test_delete_raster_layer_removes_cog(
+    client: TestClient,
+    repo: InMemoryLayerRepository,
+    make_layer: Callable[..., LayerMetadata],
+    tmp_path: Path,
+) -> None:
+    cog = tmp_path / "a.tif"
+    cog.write_bytes(b"cog")
+    repo.add(make_layer(id="a", provider="cog", table_name=None, local_path=str(cog)))
+    assert client.delete("/api/layers/a").status_code == 204
+    assert not cog.exists()
+
+
+def test_delete_raster_layer_missing_file(
+    client: TestClient,
+    repo: InMemoryLayerRepository,
+    make_layer: Callable[..., LayerMetadata],
+    tmp_path: Path,
+) -> None:
+    repo.add(
+        make_layer(
+            id="a",
+            provider="cog",
+            table_name=None,
+            local_path=str(tmp_path / "gone.tif"),
+        )
     )
-    layer2 = db_models.LayerMetadata(
-        id="layer2",
-        name="rivers",
-        source="/path2",
-        provider="postgis",
-        table_name="rivers",
-        geom_type="LineString",
-        srid=3857,
-        bbox=None,
-        local_path=None,
-    )
-    repo.add(layer1)
-    repo.add(layer2)
-
-    response = client.get("/api/layers")
-    assert response.status_code == 200
-    layers_data = response.json()
-    assert len(layers_data) == 2
-    names = {layer["name"] for layer in layers_data}
-    assert names == {"cities", "rivers"}
-
-
-def test_get_layer_bbox_not_found(
-    app_with_overrides: tuple,
-) -> None:
-    """Test getting bbox for non-existent layer returns 404."""
-    app, client = app_with_overrides
-
-    response = client.get("/api/layers/nonexistent/bbox")
-    assert response.status_code == 404
-    assert "not found" in response.json()["detail"].lower()
-
-
-def test_get_layer_bbox_with_bbox(
-    app_with_overrides: tuple,
-    test_repo,
-) -> None:
-    """Test getting bbox for layer with bounding box."""
-    app, client = app_with_overrides
-    repo = test_repo
-
-    layer = db_models.LayerMetadata(
-        id="layer1",
-        name="test",
-        source="/path",
-        provider="postgis",
-        table_name="test",
-        geom_type="Point",
-        srid=3857,
-        bbox=(-20037508.34, -20037508.34, 20037508.34, 20037508.34),
-        local_path=None,
-    )
-    repo.add(layer)
-
-    response = client.get("/api/layers/layer1/bbox")
-    assert response.status_code == 200
-    assert response.json()["bbox"] == [
-        -20037508.34,
-        -20037508.34,
-        20037508.34,
-        20037508.34,
-    ]
-
-
-def test_get_layer_bbox_none_bbox(
-    app_with_overrides: tuple,
-    test_repo,
-) -> None:
-    """Test getting bbox for layer with None bbox."""
-    app, client = app_with_overrides
-    repo = test_repo
-
-    layer = db_models.LayerMetadata(
-        id="layer2",
-        name="test",
-        source="/path",
-        provider="postgis",
-        table_name="test",
-        geom_type="Point",
-        srid=3857,
-        bbox=None,
-        local_path=None,
-    )
-    repo.add(layer)
-
-    response = client.get("/api/layers/layer2/bbox")
-    assert response.status_code == 200
-    assert response.json()["bbox"] is None
+    assert client.delete("/api/layers/a").status_code == 204

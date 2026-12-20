@@ -1,166 +1,131 @@
-# System Architecture
+# Architecture
 
-## Overview
-
-The map viewer system consists of four main components:
-
-1. **Frontend**: React + TypeScript + MapLibre GL JS
-2. **Backend**: FastAPI (Python) for API and ingestion
-3. **Database**: PostgreSQL + PostGIS for vector storage
-4. **Tile Server**: Tegola for vector tiles, rio-tiler for raster tiles
-
-## Architecture Diagram
+Three services: a Preact single-page app served by nginx, a FastAPI backend,
+and PostgreSQL/PostGIS. The backend renders both vector and raster tiles
+itself; there is no separate tile server.
 
 ```mermaid
-flowchart TB
-    subgraph "Client"
-        Browser[Web Browser]
+graph LR
+    Browser[Browser<br/>Preact + MapLibre]
+    subgraph frontend[frontend container]
+        Nginx[nginx<br/>SPA, proxy, tile cache]
     end
-    
-    subgraph "Frontend"
-        React[React App<br/>MapLibre GL]
+    subgraph backend[backend container]
+        API[FastAPI]
+        Storage[(backend_data<br/>uploads, jobs, COGs)]
     end
-    
-    subgraph "Backend Services"
-        FastAPI[FastAPI<br/>Port 8000]
-        Tegola[Tegola<br/>Port 8080]
-    end
-    
-    subgraph "Storage"
-        PostGIS[(PostgreSQL + PostGIS<br/>Port 5432)]
-        COG[COG Files<br/>Local Storage]
-    end
-    
-    Browser -->|HTTP| React
-    React -->|REST API| FastAPI
-    React -->|Vector Tiles| FastAPI
-    React -->|Raster Tiles| FastAPI
-    FastAPI -->|Proxies| Tegola
-    FastAPI -->|Read/Write| PostGIS
-    FastAPI -->|Read| COG
-    Tegola -->|Query| PostGIS
-    
-    style Browser fill:#e1f5ff
-    style React fill:#c8e6c9
-    style FastAPI fill:#fff9c4
-    style Tegola fill:#fff9c4
-    style PostGIS fill:#ffccbc
-    style COG fill:#ffccbc
+    DB[(PostgreSQL 19<br/>PostGIS 3.7)]
+
+    Browser -->|/, /assets| Nginx
+    Browser -->|/api, /tiles| Nginx
+    Nginx -->|proxy| API
+    API -->|ST_AsMVT, metadata| DB
+    API -->|rio-tiler| Storage
+    API -->|ogr2ogr| DB
+    API -->|gdalwarp| Storage
 ```
 
-## Data Flow
+In development, the Vite dev server takes nginx's place and proxies `/api`,
+`/tiles`, `/health`, `/docs` and `/redoc` to the backend.
 
-### Vector Ingestion Flow
+## Upload and ingestion
 
 ```mermaid
 sequenceDiagram
-    participant User
-    participant Frontend
-    participant FastAPI
-    participant PostGIS
-    participant Tegola
-    
-    User->>Frontend: Upload vector file
-    Frontend->>FastAPI: POST /api/layers/upload
-    FastAPI->>FastAPI: Save file to storage
-    FastAPI-->>Frontend: Return upload_id
-    
-    Frontend->>FastAPI: POST /api/layers/ingest/{id}?kind=vector
-    FastAPI->>FastAPI: Transform to EPSG:3857 (ogr2ogr)
-    FastAPI->>PostGIS: Import geometries
-    FastAPI->>PostGIS: Store metadata in layers table
-    FastAPI->>FastAPI: Update Tegola config
-    FastAPI-->>Frontend: Return layer metadata
-    
-    Frontend->>FastAPI: GET /tiles/vector/{layer}/{z}/{x}/{y}.pbf
-    FastAPI->>Tegola: Proxy request
-    Tegola->>PostGIS: Query geometries
-    Tegola->>Tegola: Generate MVT
-    Tegola-->>FastAPI: Return MVT
-    FastAPI-->>Frontend: Return MVT
+    participant UI as Frontend
+    participant API as FastAPI
+    participant BG as Background task
+    participant DB as PostGIS
+    participant FS as Storage
+
+    UI->>API: POST /api/layers/upload (multipart file, layer_name)
+    API->>FS: stream to uploads/<upload_id>/ (size-limited)
+    API->>FS: create jobs/<job_id>.json (pending)
+    API-->>UI: 202 {job_id, upload_id, filename, status}
+    API->>BG: run ingestion
+    alt vector (GeoJSON, zipped Shapefile, GPKG, KML/KMZ, GML, GPX, DXF, FGB)
+        BG->>DB: ogr2ogr → layer_data.vec_<id> (EPSG:3857)
+    else raster (GeoTIFF, IMG, JP2)
+        BG->>FS: gdalwarp → cog/<id>.tif (COG, EPSG:3857)
+    end
+    BG->>DB: INSERT INTO layers
+    BG->>FS: job completed / failed, delete upload
+    loop until completed or failed
+        UI->>API: GET /api/layers/jobs/{job_id}
+    end
+    UI->>API: GET /api/layers
 ```
 
-### Raster Ingestion Flow
+Zip archives are never extracted: after checking the member count and total
+uncompressed size, GDAL reads the main dataset in place through `/vsizip/`
+(hidden files and `__MACOSX` are ignored).
+
+## Tile requests
 
 ```mermaid
 sequenceDiagram
-    participant User
-    participant Frontend
-    participant FastAPI
-    participant COG
-    
-    User->>Frontend: Upload raster file
-    Frontend->>FastAPI: POST /api/layers/upload
-    FastAPI->>FastAPI: Save file to storage
-    FastAPI-->>Frontend: Return upload_id
-    
-    Frontend->>FastAPI: POST /api/layers/ingest/{id}?kind=raster
-    FastAPI->>FastAPI: Transform to EPSG:3857 (gdalwarp)
-    FastAPI->>FastAPI: Convert to COG (gdal_translate)
-    FastAPI->>COG: Save COG file
-    FastAPI->>PostGIS: Store metadata in layers table
-    FastAPI-->>Frontend: Return layer metadata
-    
-    Frontend->>FastAPI: GET /tiles/raster/{id}/{z}/{x}/{y}.png
-    FastAPI->>COG: Read tile from COG (rio-tiler)
-    COG-->>FastAPI: Return PNG tile
-    FastAPI-->>Frontend: Return PNG tile
+    participant Map as MapLibre
+    participant Nginx
+    participant API as FastAPI
+    participant DB as PostGIS
+    participant FS as COG
+
+    Map->>Nginx: GET /tiles/vector/{id}/{z}/{x}/{y}.pbf
+    alt cached
+        Nginx-->>Map: tile (X-Cache-Status: HIT)
+    else
+        Nginx->>API: proxy
+        API->>DB: ST_AsMVT over layer_data.vec_<id>
+        API-->>Nginx: 200 MVT or 204 empty
+        Nginx-->>Map: tile (cached 24 h)
+    end
+
+    Map->>Nginx: GET /tiles/raster/{id}/{z}/{x}/{y}.png
+    Nginx->>API: proxy (if not cached)
+    API->>FS: rio-tiler reads the COG window
+    API-->>Nginx: PNG (transparent outside the data)
 ```
 
-## Service Ports
+## Components
 
-| Service | Port | Description |
-| --------- | ------ | ------------- |
-| Frontend | 5173 | Vite dev server |
-| FastAPI | 8000 | REST API |
-| Tegola | 8080 | Vector tile server |
-| PostgreSQL | 5432 | Database |
+### Frontend (`frontend/`)
 
-## Component Responsibilities
+Preact 11, TypeScript, MapLibre GL 6, built by Vite 8. Lists layers, adds each
+as a vector (`source-layer: "layer"`) or raster source, uploads files with
+progress and job polling, zooms to a layer's bbox and deletes layers.
 
-### Frontend (React + MapLibre GL)
+### Backend (`backend/`)
 
-- Display interactive map
-- Fetch layer metadata from API
-- Render vector tiles (MVT) from Tegola
-- Render raster tiles (PNG) from FastAPI
-- Zoom to layer bounding boxes
+FastAPI on Python 3.15.
 
-### Backend (FastAPI)
+- `app/api/` — routers for uploads/jobs, layers and tiles.
+- `app/services/` — ingestion (file-type detection, zip safety, `ogr2ogr`,
+  `gdalwarp`), the file-based job store, upload storage and MVT rendering.
+- `app/db/` — `LayerRepository` protocol with PostgreSQL and in-memory
+  implementations, and the psycopg connection pool.
+- Alembic owns the schema; `docker-entrypoint.sh` runs `alembic upgrade head`.
 
-- Accept file uploads
-- Ingest vector files to PostGIS (with EPSG:3857 transformation)
-- Ingest raster files to COG format (with EPSG:3857 transformation)
-- Store layer metadata
-- Proxy vector tile requests to Tegola
-- Generate raster tiles from COGs using rio-tiler
-- Serve REST API for layer management
+Ingestion runs as a FastAPI background task in the API process. Job state is a
+JSON file per job; jobs still pending when the process restarts are marked
+failed on startup. The job store is local to the host, so run one backend
+replica (or move jobs to a shared queue before scaling out).
 
-### Database (PostgreSQL + PostGIS)
+### Database
 
-- Store vector geometries in EPSG:3857
-- Store layer metadata
-- Enable spatial queries and indexing
+PostgreSQL 19 + PostGIS 3.7: the `layers` metadata table and one table per
+vector layer in the `layer_data` schema. See [Database Schema](../database/schema.md).
 
-### Tegola
+## Ports
 
-- Generate Mapbox Vector Tiles (MVT) from PostGIS
-- Serve tiles via HTTP
-- Configured via `infra/tegola-config.toml`
+| Service              | Dev                 | Prod                      |
+| -------------------- | ------------------- | ------------------------- |
+| Frontend             | 5173 (Vite)         | `HTTP_PORT` (default 80)  |
+| Backend              | 8000                | internal only             |
+| PostgreSQL           | 5432                | internal only             |
 
-## Coordinate System
+Dev ports are bound to `127.0.0.1`.
 
-**All data must be in EPSG:3857 (Web Mercator)**:
+## Coordinate system
 
-- Vector geometries: Transformed at ingestion using `ogr2ogr -t_srs EPSG:3857`
-- Raster data: Transformed at ingestion using `gdalwarp -t_srs EPSG:3857`
-- Bounding boxes: Stored in Web Mercator coordinates
-- Tiles: Served in Web Mercator projection
-
-## Security Considerations
-
-- Input validation on all API endpoints
-- Parameterized SQL queries to prevent injection
-- File size limits (default 512MB)
-- Layer name sanitization (alphanumeric + underscore only)
-- CORS configuration via `ALLOW_ORIGINS` environment variable
+Everything is stored in EPSG:3857 (Web Mercator). Reprojection happens once,
+at ingest time; tiles are never reprojected per request.

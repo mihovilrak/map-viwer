@@ -1,9 +1,0 @@
-[[providers]]
-name = "postgis"
-type = "postgis"
-uri = "postgres://gis:gis@postgres:5432/gis?sslmode=disable"
-srid = 3857
-
-[[maps]]
-name = "mvt"
-

@@ -4,7 +4,9 @@ Database schema changes are managed using Alembic.
 
 ## Migration History
 
-See the [Migration Changelog](https://github.com/your-org/map-viewer/blob/main/backend/migrations/CHANGELOG.md) for detailed migration history, or check the file at `backend/migrations/CHANGELOG.md` in the repository.
+See the [migration changelog](https://github.com/mihovilrak/map-viwer/blob/main/backend/migrations/CHANGELOG.md)
+(`backend/migrations/CHANGELOG.md`) for the full history. The backend container
+runs `alembic upgrade head` on start unless `SKIP_MIGRATIONS=1`.
 
 ## Running Migrations
 

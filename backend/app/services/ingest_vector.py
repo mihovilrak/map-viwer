@@ -1,188 +1,194 @@
-"""Vector data ingestion service using ogr2ogr.
+"""Vector ingestion: any OGR-readable dataset -> PostGIS table in EPSG:3857.
 
-This module provides functionality to import vector datasets into PostGIS
-using the ogr2ogr command-line tool. All geometries are automatically
-transformed to EPSG:3857 (Web Mercator) at ingestion time using the
-`-t_srs EPSG:3857` flag, ensuring consistent coordinate systems for
-web mapping applications.
-
-After import, the service extracts metadata including geometry type,
-spatial reference system (SRID), and bounding box from the PostGIS table.
-
-Example:
-    Ingest a GeoJSON file into PostGIS:
-        >>> from app.core.config import get_settings
-        >>> from app.services.ingest_vector import ingest_vector_to_postgis
-        >>> from pathlib import Path
-
-        >>> settings = get_settings()
-        >>> source_file = Path("data.geojson")
-        >>> table_name = "my_layer"
-
-        >>> metadata = ingest_vector_to_postgis(
-        ...     source_path=source_file,
-        ...     table_name=table_name,
-        ...     settings=settings
-        ... )
-        >>> # Returns LayerMetadata with:
-        >>> # - geom_type: "Point", "LineString", "Polygon", etc.
-        >>> # - srid: 3857 (always Web Mercator after ingestion)
-        >>> # - bbox: (minx, miny, maxx, maxy) in Web Mercator coordinates
+Each layer gets its own table ``layer_data.vec_<layer_id>``, with a ``fid``
+integer primary key and a ``geom`` column (multi-geometries, EPSG:3857) with a
+GiST index, ready for ``ST_AsMVT`` tile rendering.
 """
 
 from __future__ import annotations
 
-import uuid
-from typing import TYPE_CHECKING, NamedTuple, cast
+import json
+import logging
+from typing import Any
 
-import psycopg2.extensions
+from psycopg import sql
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
+from psycopg_pool import ConnectionPool
 
-from app.db import database
-from app.db import models as db_models
-from app.utils import gdal_helpers
+from app.core.config import Settings
+from app.db.models import BBox, LayerMetadata
+from app.utils.gdal_helpers import run_command
 
-if TYPE_CHECKING:
-    import pathlib
+logger = logging.getLogger(__name__)
 
-    from app.core import config
+SCHEMA = "layer_data"
+
+_GEOM_TYPES = {
+    "POINT": "Point",
+    "MULTIPOINT": "MultiPoint",
+    "LINESTRING": "LineString",
+    "MULTILINESTRING": "MultiLineString",
+    "POLYGON": "Polygon",
+    "MULTIPOLYGON": "MultiPolygon",
+    "GEOMETRYCOLLECTION": "GeometryCollection",
+}
 
 
-BBox = tuple[float, float, float, float]
+def table_name_for(layer_id: str) -> str:
+    """Return the PostGIS table name used for a layer id."""
+    return f"vec_{layer_id}"
 
 
-class VectorMetadata(NamedTuple):
-    geom_type: str | None
-    srid: int | None
-    bbox: BBox | None
+def ogr_pg_target(database_url: str) -> tuple[str, dict[str, str]]:
+    """Build an OGR ``PG:`` datasource string without the password.
 
-
-def _fetch_metadata(
-    table_name: str, settings: config.Settings
-) -> VectorMetadata:
-    """Compute geometry type, SRID, and bounding box from PostGIS.
+    The password is returned separately as ``PGPASSWORD`` so it is passed via
+    the environment rather than being visible in the process list.
 
     Args:
-        table_name: Name of the PostGIS table to query.
-        settings: Application settings for database connection.
+        database_url: libpq URL or key/value connection string.
 
     Returns:
-        Tuple of (geometry_type, srid, bbox) where:
-        - geometry_type: String like 'POINT', 'LINESTRING', 'POLYGON', or None
-        - srid: Integer SRID code (should be 3857 after ingestion), or None
-        - bbox: Tuple of (minx, miny, maxx, maxy) in Web Mercator, or None
+        ``(pg_datasource, extra_env)``.
     """
-    with database.get_connection(settings) as conn, conn.cursor() as cur:
-        quoted_table = psycopg2.extensions.quote_ident(  # type: ignore[arg-type]
-            table_name,
-            conn,
-        )
-        cur.execute(
-            f"""SELECT GeometryType(geom),
-                    ST_SRID(geom)
-                FROM {quoted_table}
-                LIMIT 1;""",
-        )
-        row = cur.fetchone()
-        geom_type, srid = row if row is not None else (None, None)
-
-        cur.execute(
-            f"""
-            SELECT ST_XMin(ext), ST_YMin(ext), ST_XMax(ext), ST_YMax(ext)
-            FROM (SELECT ST_Extent(geom) AS ext FROM {quoted_table}) AS b;
-            """,
-        )
-        bbox_row = cur.fetchone()
-        bbox: BBox | None = None
-        if (
-            bbox_row
-            and all(v is not None for v in bbox_row)
-            and len(bbox_row) == 4
-        ):
-            bbox = cast(BBox, tuple(map(float, bbox_row)))
-        return VectorMetadata(geom_type, srid, bbox)
+    params = conninfo_to_dict(database_url)
+    password = params.pop("password", None)
+    env = {"PGPASSWORD": str(password)} if password else {}
+    return f"PG:{make_conninfo('', **params)}", env
 
 
-def ingest_vector_to_postgis(
-    source_path: pathlib.Path,
-    table_name: str,
-    settings: config.Settings,
-) -> db_models.LayerMetadata:
-    r"""Import a vector dataset into PostGIS using ogr2ogr.
-
-    Transforms all geometries to EPSG:3857 (Web Mercator) at ingestion time
-    to ensure consistent coordinate system for web mapping. The transformation
-    is performed using the `-t_srs EPSG:3857` flag in ogr2ogr, which reprojects
-    all geometries regardless of their source coordinate system.
-
-    After import, metadata is extracted from PostGIS including geometry type,
-    SRID (should be 3857), and bounding box in Web Mercator coordinates.
+def first_vector_layer(source: str, *, timeout: float | None = None) -> str:
+    """Return the name of the first layer with geometry in a dataset.
 
     Args:
-        source_path: Path to the uploaded vector file
-            (any OGR-supported format).
-        table_name: Destination layer/table name in PostGIS (must be valid
-            identifier: alphanumeric + underscores only).
-        settings: Application settings containing database connection URL.
-
-    Returns:
-        LayerMetadata describing the ingested layer with:
-        - provider: "postgis"
-        - table_name: The PostGIS table name
-        - geom_type: Geometry type from PostGIS
-        - srid: 3857 (always Web Mercator after transformation)
-        - bbox: Bounding box in Web Mercator coordinates
+        source: Path (or GDAL virtual path) of the dataset.
+        timeout: Subprocess timeout in seconds.
 
     Raises:
-        CommandError: If ogr2ogr command fails
-            (invalid file, database error, etc.).
-
-    Example:
-        Ingest a GeoJSON file:
-            >>> from pathlib import Path
-            >>> from app.core.config import get_settings
-            >>> from app.services.ingest_vector import ingest_vector_to_postgis
-
-            >>> settings = get_settings()
-            >>> metadata = ingest_vector_to_postgis(
-            ...     source_path=Path("cities.geojson"),
-            ...     table_name="cities",
-            ...     settings=settings
-            ... )
-            >>> # Returns LayerMetadata with srid=3857, bbox in Web Mercator
-
-        The ogr2ogr command executed:
-            $ ogr2ogr -f PostgreSQL "postgresql://..." cities.geojson \\
-            $    -t_srs EPSG:3857 -nln cities -lco GEOMETRY_NAME=geom -overwrite
+        ValueError: If the dataset has no layer with geometry.
+        CommandError: If ``ogrinfo`` cannot open the dataset.
     """
-    ogr_db_url = settings.database_url.replace(
-        "postgresql+psycopg2://", "postgresql://"
+    out = run_command(
+        ["ogrinfo", "-json", "-so", "-nomd", "-nocount", source], timeout=timeout
     )
+    for layer in json.loads(out).get("layers", []):
+        if layer.get("geometryFields"):
+            return layer["name"]
+    raise ValueError("Dataset contains no layer with geometry")
 
-    command = (
+
+def ingest_vector(
+    source: str,
+    *,
+    layer_id: str,
+    layer_name: str,
+    original_filename: str,
+    settings: Settings,
+    pool: ConnectionPool,
+) -> LayerMetadata:
+    """Load a vector dataset into PostGIS, reprojected to EPSG:3857.
+
+    Args:
+        source: Path (or ``/vsizip/...`` path) of the dataset.
+        layer_id: Id of the layer to create; determines the table name.
+        layer_name: Display name.
+        original_filename: Uploaded filename, recorded as the layer source.
+        settings: Application settings.
+        pool: Database connection pool.
+
+    Returns:
+        Metadata for the new layer (not yet persisted in the repository).
+
+    Raises:
+        CommandError: If ``ogrinfo``/``ogr2ogr`` fail.
+        ValueError: If the dataset has no usable geometry.
+    """
+    timeout = settings.command_timeout_seconds
+    src_layer = first_vector_layer(source, timeout=timeout)
+    table = table_name_for(layer_id)
+    target, env = ogr_pg_target(settings.database_url)
+    command = [
         "ogr2ogr",
         "-f",
         "PostgreSQL",
-        ogr_db_url,
-        str(source_path),
+        target,
+        source,
+        src_layer,
+        "-nln",
+        f"{SCHEMA}.{table}",
         "-t_srs",
         "EPSG:3857",
-        "-nln",
-        table_name,
+        "-nlt",
+        "PROMOTE_TO_MULTI",
         "-lco",
         "GEOMETRY_NAME=geom",
-        "-overwrite",
-    )
-    gdal_helpers.run_command(command)
-    vector_metadata = _fetch_metadata(table_name, settings)
-
-    return db_models.LayerMetadata(
-        id=str(uuid.uuid4()),
-        name=table_name,
-        source=str(source_path),
+        "-lco",
+        "FID=fid",
+        "-lco",
+        "SPATIAL_INDEX=GIST",
+    ]
+    try:
+        run_command(command, env=env, timeout=timeout)
+        geom_type, bbox = fetch_table_metadata(pool, table)
+    except Exception:
+        drop_table(pool, table)  # ogr2ogr may have left a partial table
+        raise
+    if bbox is None:
+        drop_table(pool, table)
+        raise ValueError("Dataset contains no features with geometry")
+    return LayerMetadata(
+        id=layer_id,
+        name=layer_name,
+        source=original_filename,
         provider="postgis",
-        table_name=table_name,
-        geom_type=vector_metadata.geom_type,
-        srid=vector_metadata.srid,
-        bbox=vector_metadata.bbox,
-        local_path=None,
+        table_name=table,
+        geom_type=geom_type,
+        srid=3857,
+        bbox=bbox,
     )
+
+
+def fetch_table_metadata(
+    pool: ConnectionPool, table: str
+) -> tuple[str | None, BBox | None]:
+    """Read geometry type and EPSG:3857 extent of an ingested table.
+
+    Args:
+        pool: Database connection pool.
+        table: Table name inside :data:`SCHEMA`.
+
+    Returns:
+        ``(geom_type, bbox)``; ``bbox`` is ``None`` for an empty table.
+    """
+    extent_sql = sql.SQL(
+        "SELECT ST_XMin(e), ST_YMin(e), ST_XMax(e), ST_YMax(e) "
+        "FROM (SELECT ST_Extent(geom) AS e FROM {}) s"
+    ).format(sql.Identifier(SCHEMA, table))
+    with pool.connection() as conn:
+        row: Any = conn.execute(
+            "SELECT type FROM geometry_columns "
+            "WHERE f_table_schema = %s AND f_table_name = %s",
+            (SCHEMA, table),
+        ).fetchone()
+        extent: Any = conn.execute(extent_sql).fetchone()
+    raw_type = row[0] if row else None
+    geom_type = _GEOM_TYPES.get(str(raw_type).upper(), raw_type)
+    bbox: BBox | None = None
+    if extent and None not in extent:
+        bbox = (
+            float(extent[0]),
+            float(extent[1]),
+            float(extent[2]),
+            float(extent[3]),
+        )
+    return geom_type, bbox
+
+
+def drop_table(pool: ConnectionPool, table: str) -> None:
+    """Drop a layer table if it exists (best effort, errors are logged)."""
+    stmt = sql.SQL("DROP TABLE IF EXISTS {}").format(sql.Identifier(SCHEMA, table))
+    try:
+        with pool.connection() as conn:
+            conn.execute(stmt)
+    except Exception:
+        logger.exception("Failed to drop table %s.%s", SCHEMA, table)

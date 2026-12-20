@@ -42,65 +42,21 @@
 
 ## Project-Specific Patterns
 
-### Critical Requirements (from Instructions.md - source of truth)
+See `CLAUDE.md` for commands, architecture and conventions. It is the
+up-to-date reference; keep this section short.
 
-- **CRITICAL**: ALL vector geometries MUST be transformed to EPSG:3857 at ingestion time using `-t_srs EPSG:3857` in ogr2ogr
-- **CRITICAL**: ALL rasters MUST be transformed to EPSG:3857 before COG creation
-- Vector tiles served via Tegola (separate service, FastAPI proxies)
-- Raster tiles generated on-demand from COGs using rio-tiler
-- All coordinate transformations happen at ingestion, not runtime
-
-### Architecture Patterns
-
-- FastAPI backend + Tegola for vector tiles; rio-tiler for raster XYZ
-- Repository pattern for layer metadata (PostgresLayerRepository, InMemoryLayerRepository)
-- Service layer pattern: API handlers delegate to service modules
-- Dependency injection via FastAPI Depends() for testability
-- Settings management via Pydantic BaseSettings with .env support
-
-### Code Quality Standards
-
-- Follow Google Python Style Guide for docstrings (Google-style)
-- Follow Google TypeScript style via ESLint + Prettier
-- Python: ruff for formatting and linting (NOT black+isort)
-- Python: ty for type checking (NOT mypy - project uses ty, which is NOT a pyright wrapper)
-- TypeScript: strict mode enabled, TSDoc for documentation
-- Keep API handlers small: delegate work to service modules with tests
-
-### Testing Requirements
-
-- Every new feature needs tests beside the code
-- Backend: pytest with 70% coverage requirement
-- Frontend: vitest with 60% coverage requirement
-- Integration tests must verify SRID is 3857 after ingestion
-- Use testcontainers or docker-compose for integration tests
-
-### Security & Validation
-
-- Validate inputs: layer names (alphanumeric + underscore only), SRID, bbox, upload sizes
-- Always use parameterized SQL queries to prevent SQL injection
-- No secrets in repo; use `.env`/Docker compose for credentials
-- File size limits enforced (default 512MB)
-
-### Development Workflow
-
-- Use uv for Python package management (NOT pip)
-- Run formatters before commit: ruff format/check for Python; eslint+prettier for TS
-- Keep README/PROJECT_STATUS.md updated when changing endpoints or workflows
-- Add infra changes to docker-compose/tegola config when touching tiles
-- Instructions.md is the authoritative source of truth for all specifications
-
-### Known Issues to Address
-
-- ✅ **ALL CRITICAL ISSUES RESOLVED** - All requirements from Instructions.md are implemented:
-  - ✅ Vector ingestion includes `-t_srs EPSG:3857` transformation (service + helper script)
-  - ✅ Raster ingestion includes EPSG:3857 transformation (service + helper script)
-  - ✅ Tegola config has automated per-layer map generation
-  - ✅ SRID verification tests ensure 3857 after ingestion
-  - ✅ Helper scripts (`tools/ingest_vector.sh`, `tools/make_cog.sh`) include transformations
-
-### Implementation Notes
-
-- Project uses `ty` for type checking (NOT mypy, and ty is NOT a pyright wrapper)
-- Frontend uses Ladle/Storybook instead of TSDoc generation - provides better interactive documentation
-- All critical requirements from Instructions.md are fully implemented and tested
+- ALL data is reprojected to EPSG:3857 at ingestion (`ogr2ogr -t_srs
+  EPSG:3857`, `gdalwarp -t_srs EPSG:3857`), never at tile time.
+- Vector tiles: PostGIS `ST_AsMVT` from `layer_data.vec_<id>` (no Tegola).
+  Raster tiles: rio-tiler from COGs.
+- Alembic owns the schema; add a migration for every schema change.
+- Python: uv (not pip), ruff (lint + format), ty (types), Google-style
+  docstrings, pytest (coverage >= 70%, integration tests marked
+  `integration`).
+- Frontend: Preact (not React; hooks from `preact/hooks`), strict
+  TypeScript, ESLint + Prettier, TSDoc, Vitest (coverage >= 60%).
+- Keep API handlers small; put logic in `app/services/` with tests.
+- Parameterised SQL only; identifiers via `psycopg.sql.Identifier`.
+- No secrets in the repo; use `.env` (see `.env.example`).
+- Update docs (`docs/docs/`, READMEs, `PROJECT_STATUS.md`) when endpoints or
+  workflows change.

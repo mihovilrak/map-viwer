@@ -1,32 +1,37 @@
 import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
+import preact from "@preact/preset-vite";
+
+// Dev-server proxy target. Kept separate from VITE_API_BASE_URL (which is
+// baked into the bundle) so the browser can use relative URLs in dev.
+const backend = process.env.BACKEND_URL ?? "http://localhost:8000";
+const proxied = [
+  "/api",
+  "/tiles",
+  "/docs",
+  "/redoc",
+  "/openapi.json",
+  "/health",
+];
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react()],
-  server: {
-    proxy: {
-      // Proxy API requests to backend
-      "/api": {
-        target: process.env.VITE_API_BASE_URL || "http://localhost:8000",
-        changeOrigin: true,
-      },
-      // Proxy tile requests to backend
-      "/tiles": {
-        target: process.env.VITE_API_BASE_URL || "http://localhost:8000",
-        changeOrigin: true,
-      },
-      // Proxy OpenAPI docs to backend
-      "/docs": {
-        target: process.env.VITE_API_BASE_URL || "http://localhost:8000",
-        changeOrigin: true,
-      },
-      // Proxy OpenAPI spec to backend
-      "/openapi.json": {
-        target: process.env.VITE_API_BASE_URL || "http://localhost:8000",
-        changeOrigin: true,
+  plugins: [preact()],
+  build: {
+    rolldownOptions: {
+      output: {
+        // Keep MapLibre (~1 MB) in its own long-lived chunk so app changes
+        // don't invalidate it in browser and nginx caches.
+        codeSplitting: {
+          groups: [{ name: "maplibre", test: /node_modules[\\/]maplibre-gl/ }],
+        },
       },
     },
+    // MapLibre alone is larger than the default 500 kB warning limit.
+    chunkSizeWarningLimit: 1200,
+  },
+  server: {
+    proxy: Object.fromEntries(
+      proxied.map((p) => [p, { target: backend, changeOrigin: true }]),
+    ),
   },
 });
-

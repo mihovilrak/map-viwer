@@ -1,82 +1,90 @@
-"""Integration test for the end-to-end vector and raster ingest flow.
+"""Integration: full vector flow through the API against a real PostGIS.
 
-This module performs an integration test that:
-    - Uploads both vector and raster files via the public API,
-    - Ingests both types and verifies SRID transformation to EPSG:3857,
-    - Ensures both are registered and present in the layer repository,
-    - Simulates the production ingestion contract.
-
-Critical project requirements enforced by these tests:
-    - All vector geometries MUST be transformed to EPSG:3857 at ingestion time.
-    - All rasters MUST be transformed to EPSG:3857 before COG creation.
-    - Layer names, metadata, and sources are correctly validated and managed.
-
-See Also:
-    - backend/app/services/ingest_vector.py and ingest_raster.py
-      for implementation.
+upload -> ogr2ogr into ``layer_data`` -> layer persisted -> MVT tile -> delete.
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+import morecantile
+import pytest
+from fastapi.testclient import TestClient
+from psycopg_pool import ConnectionPool
 
-if TYPE_CHECKING:
-    pass
+from conftest import SAMPLE_DIR, TESTDATA_DIR
 
+pytestmark = pytest.mark.integration
 
-def test_full_vector_and_raster_flow(
-    app_with_overrides: tuple,
-) -> None:
-    """Upload vector and raster, ingest both, list layers."""
-    app, client = app_with_overrides
-
-    upload_resp = client.post(
-        "/api/layers/upload",
-        files={
-            "file": (
-                "vector.geojson",
-                b'{"type":"FeatureCollection","features":[]}',
-            )
-        },
-    )
-    assert upload_resp.status_code == 200
-    upload_id = upload_resp.json()["upload_id"]
-
-    ingest_resp = client.post(
-        f"/api/layers/ingest/{upload_id}?kind=vector&layer_name=demo",
-    )
-    assert ingest_resp.status_code == 200
-
-    raster_upload = client.post(
-        "/api/layers/upload",
-        files={"file": ("raster.tif", b"fake")},
-    )
-    raster_id = raster_upload.json()["upload_id"]
-    raster_ingest = client.post(
-        f"/api/layers/ingest/{raster_id}?kind=raster",
-    )
-    assert raster_ingest.status_code == 200
-
-    layers_resp = client.get("/api/layers")
-    assert layers_resp.status_code == 200
-    names = {layer["name"] for layer in layers_resp.json()}
-    assert {"demo", "raster"}.issubset(names)
-
-    bbox_resp = client.get("/api/layers/test-vector-1/bbox")
-    assert bbox_resp.status_code == 200
-    # Mock returns Web Mercator bounds
-    bbox = bbox_resp.json()["bbox"]
-    assert bbox is not None
-    assert len(bbox) == 4
+TMS = morecantile.tms.get("WebMercatorQuad")
 
 
-def test_ingest_invalid_upload(
-    app_with_overrides: tuple,
-) -> None:
-    """Missing upload should return 404."""
-    app, client = app_with_overrides
+def _table_exists(pool: ConnectionPool, table: str) -> bool:
+    with pool.connection() as conn:
+        row = conn.execute("SELECT to_regclass(%s)", (f"layer_data.{table}",))
+        return row.fetchone()[0] is not None  # ty: ignore[not-subscriptable]
 
+
+def _ingest(client: TestClient, path, name: str) -> dict:
     resp = client.post(
-        "/api/layers/ingest/unknown?kind=vector&layer_name=demo",
+        "/api/layers/upload",
+        files={"file": (path.name, path.read_bytes())},
+        data={"layer_name": name},
     )
-    assert resp.status_code == 404
+    assert resp.status_code == 202, resp.text
+    job = client.get(f"/api/layers/jobs/{resp.json()['job_id']}").json()
+    assert job["status"] == "completed", job["error"]
+    return job["layer"]
+
+
+def test_vector_upload_tile_delete(
+    pg_client: TestClient, pg_pool: ConnectionPool
+) -> None:
+    layer = _ingest(pg_client, SAMPLE_DIR / "points_wgs84.geojson", "Points")
+    assert layer["provider"] == "postgis"
+    assert layer["geom_type"] == "MultiPoint"
+    assert layer["srid"] == 3857
+    table = f"vec_{layer['id']}"
+    assert _table_exists(pg_pool, table)
+
+    # Persisted in the layers table and visible through the API.
+    assert [item["id"] for item in pg_client.get("/api/layers").json()] == [layer["id"]]
+
+    # "Paris" sample point is at (2E, 48N).
+    tile = TMS.tile(2.0, 48.0, 8)
+    resp = pg_client.get(f"/tiles/vector/{layer['id']}/{tile.z}/{tile.x}/{tile.y}.pbf")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"] == "application/vnd.mapbox-vector-tile"
+    assert b"layer" in resp.content  # MVT layer name
+    assert b"name" in resp.content  # feature attributes are encoded
+
+    # A tile far away from every point is empty.
+    far = TMS.tile(150.0, -60.0, 8)
+    empty = pg_client.get(f"/tiles/vector/{layer['id']}/{far.z}/{far.x}/{far.y}.pbf")
+    assert empty.status_code == 204
+
+    assert pg_client.delete(f"/api/layers/{layer['id']}").status_code == 204
+    assert not _table_exists(pg_pool, table)
+    assert pg_client.get("/api/layers").json() == []
+
+
+def test_zipped_shapefile_upload(pg_client: TestClient) -> None:
+    layer = _ingest(pg_client, TESTDATA_DIR / "sample_shapefile.zip", "Shapefile")
+    assert layer["geom_type"] == "MultiPoint"
+    assert layer["source"] == "sample_shapefile.zip"
+
+
+def test_geopackage_upload(pg_client: TestClient) -> None:
+    layer = _ingest(pg_client, TESTDATA_DIR / "sample.gpkg", "Cities")
+    assert layer["bbox"] is not None
+
+
+def test_invalid_vector_reports_error(
+    pg_client: TestClient, pg_pool: ConnectionPool
+) -> None:
+    resp = pg_client.post(
+        "/api/layers/upload", files={"file": ("broken.geojson", b"{not json")}
+    )
+    assert resp.status_code == 202
+    job = pg_client.get(f"/api/layers/jobs/{resp.json()['job_id']}").json()
+    assert job["status"] == "failed"
+    assert "ogrinfo failed" in job["error"]
+    assert pg_client.get("/api/layers").json() == []

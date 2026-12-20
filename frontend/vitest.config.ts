@@ -1,8 +1,8 @@
 import { defineConfig } from "vitest/config";
-import react from "@vitejs/plugin-react";
+import preact from "@preact/preset-vite";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [preact()],
   test: {
     environment: "jsdom",
     globals: true,
@@ -10,6 +10,13 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       reporter: ["text", "lcov"],
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: [
+        "src/**/*.test.{ts,tsx}",
+        "src/test/**",
+        "src/main.tsx",
+        "src/index.ts",
+      ],
       thresholds: {
         statements: 60,
         branches: 60,

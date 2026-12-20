@@ -1,0 +1,7 @@
+{
+  // Editor and `npm run typecheck` support only; Docusaurus compiles with its own loaders.
+  "extends": "@docusaurus/tsconfig",
+  // @docusaurus/tsconfig still sets the TS 6-deprecated `baseUrl`.
+  "compilerOptions": { "ignoreDeprecations": "6.0" },
+  "exclude": [".docusaurus", "build", "_generated", "static/backend"]
+}

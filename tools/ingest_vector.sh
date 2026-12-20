@@ -5,6 +5,12 @@
 #
 # Requires GDAL/OGR installed and DATABASE_URL environment variable set.
 #
+# NOTE: this is a low-level helper. It writes a plain table into the `public`
+# schema and does NOT register a layer, so the result is not visible in the
+# app. To add a layer to the map viewer, upload through the API instead
+# (`uv run tools/test_upload.py --file <path>`), which stores data in
+# `layer_data.vec_<id>` and records it in the `layers` table.
+#
 # Usage: ./tools/ingest_vector.sh <vector_file> <layer_name>
 #
 

@@ -4,6 +4,29 @@ This file documents all database schema changes made through Alembic migrations.
 
 ## Migration History
 
+### a1c2e3f40001 - layer_data_schema (2026-12-20)
+
+**Description**: Dedicated schema for ingested vector tables and listing index.
+
+**Changes**:
+
+- Creates the `layer_data` schema. Every ingested vector layer is written to
+  `layer_data.vec_<layer_id>` (columns `fid`, `geom`, plus source attributes),
+  keeping user data out of `public` alongside the `layers` and `alembic_version`
+  tables.
+- Creates index `ix_layers_created_at` on `layers (created_at)` (layers are listed
+  oldest first).
+- Sets `layers.created_at` to `NOT NULL`.
+
+**Notes**: Layers ingested before this revision (Tegola era) reference tables in
+`public`; their vector tile endpoint now returns 404 ("Layer data not found").
+Re-ingest them, or delete them via `DELETE /api/layers/{id}`.
+
+**Rollback**: Drops the index and `NOT NULL` constraint, then drops the
+`layer_data` schema only if it is empty.
+
+---
+
 ### 6fcd36138a6e - initial_layers_table (2025-12-27)
 
 **Description**: Creates the initial layers table for storing layer metadata.
@@ -64,5 +87,5 @@ uv run alembic current
 ## Notes
 
 - All geometries stored in PostGIS must be in EPSG:3857 (Web Mercator)
-- The `layers` table is created automatically by `PostgresLayerRepository` on initialization
+- Alembic owns the schema: run `uv run alembic upgrade head` before starting the API (the Docker entrypoint does this). The app never creates tables itself, except per-layer `layer_data.vec_*` tables written by `ogr2ogr`
 - Migrations use raw SQL since the project doesn't use SQLAlchemy ORM models

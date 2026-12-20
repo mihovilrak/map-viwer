@@ -1,20 +1,21 @@
-import React from "react";
-import ReactDOM from "react-dom/client";
+import { render } from "preact";
 import App from "./App";
+import { Toaster } from "./toast";
 
 import "./styles.css";
 
 /**
  * Application entry point.
  *
- * Initializes the React application and renders the root App component
- * into the DOM element with id "root". Uses React.StrictMode for
- * development-time checks and warnings.
+ * Renders the root {@link App} component and the toast container into the
+ * element with id "root".
  *
  * @module main
  */
-ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-  <React.StrictMode>
+render(
+  <>
     <App />
-  </React.StrictMode>,
+    <Toaster />
+  </>,
+  document.getElementById("root") as HTMLElement,
 );

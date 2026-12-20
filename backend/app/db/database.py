@@ -1,321 +1,189 @@
-"""Repository pattern implementation for layer metadata persistence.
+"""Layer metadata persistence (repository pattern) and connection pooling.
 
-This module provides the repository abstraction for storing and retrieving
-layer metadata. It includes both in-memory (for testing) and PostgreSQL
-(for production) implementations. The repository pattern enables dependency
-injection and testability.
-
-The PostgresLayerRepository automatically creates the PostGIS extension and
-layers table schema on initialization. All database operations use
-parameterized queries to prevent SQL injection.
-
-Example:
-    Using the repository in production:
-        >>> from app.core.config import get_settings
-        >>> from app.db.database import get_layer_repository
-        >>> from app.db.models import LayerMetadata
-
-        >>> settings = get_settings()
-        >>> repo = get_layer_repository(settings)
-
-        >>> # Add a layer
-        >>> layer = LayerMetadata(id="1", name="test", ...)
-        >>> stored = repo.add(layer)
-
-        >>> # Retrieve a layer
-        >>> found = repo.get("1")
-
-        >>> # List all layers
-        >>> for layer in repo.all():
-        ...     print(layer.name)
-
-    Using in-memory repository for testing:
-        >>> repo = InMemoryLayerRepository()
-        >>> repo.add(layer)
-        >>> assert repo.get("1") is not None
+The schema is owned by Alembic (``backend/alembic``); nothing here creates
+tables at runtime.
 """
 
 from __future__ import annotations
 
-import datetime
-from typing import TYPE_CHECKING, Protocol, cast
+import threading
+from typing import Any, Protocol
 
-import psycopg2
-import psycopg2.extensions
+from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
 
-from app.db import models as db_models
+from app.core.config import Settings
+from app.db.models import LayerMetadata
 
-if TYPE_CHECKING:
-    from collections.abc import Iterable
-
-    from app.core import config
-
-
-def _cast[T](value: object | None, dtype: type[T]) -> T | None:  # type: ignore[misc]
-    """Cast a value to a specific type, returning None if value is None."""
-    return cast(T, value) if value is not None else None
-
-
-class LayerRepositoryProtocol(Protocol):
-    """Protocol interface for storing and retrieving layer metadata.
-
-    Implementations provide persistence for LayerMetadata objects,
-    supporting both in-memory (testing) and PostgreSQL (production) backends.
-    """
-
-    def add(
-        self,
-        layer: db_models.LayerMetadata,
-    ) -> db_models.LayerMetadata: ...
-
-    def get(self, layer_id: str) -> db_models.LayerMetadata | None: ...
-
-    def all(self) -> Iterable[db_models.LayerMetadata]: ...
+_COLUMNS = (
+    "id",
+    "name",
+    "source",
+    "provider",
+    "table_name",
+    "geom_type",
+    "srid",
+    "bbox_minx",
+    "bbox_miny",
+    "bbox_maxx",
+    "bbox_maxy",
+    "local_path",
+    "created_at",
+)
+_SELECT_SQL = f"SELECT {', '.join(_COLUMNS)} FROM layers"  # noqa: S608 - constant
+_UPSERT_SQL = f"""
+INSERT INTO layers ({", ".join(_COLUMNS)})
+VALUES ({", ".join(f"%({c})s" for c in _COLUMNS)})
+ON CONFLICT (id) DO UPDATE SET
+    {", ".join(f"{c} = EXCLUDED.{c}" for c in _COLUMNS if c != "id")}
+"""  # noqa: S608 - constant
 
 
-class InMemoryLayerRepository(LayerRepositoryProtocol):
-    """Simple in-memory store for tests and local development.
+class LayerRepository(Protocol):
+    """Storage interface for :class:`LayerMetadata`."""
 
-    Stores layer metadata in a dictionary. Data is lost when the process exits.
-    Suitable for testing and development scenarios.
-    """
+    def add(self, layer: LayerMetadata) -> None:
+        """Insert or replace a layer."""
+        ...
 
-    def __init__(self):
-        """Initialize an empty in-memory repository."""
-        self._store: dict[str, db_models.LayerMetadata] = {}
+    def get(self, layer_id: str) -> LayerMetadata | None:
+        """Return a layer by id, or ``None``."""
+        ...
 
-    def add(self, layer: db_models.LayerMetadata) -> db_models.LayerMetadata:
-        """Add or update a layer in the repository.
+    def all(self) -> list[LayerMetadata]:
+        """Return all layers, oldest first."""
+        ...
 
-        Args:
-            layer: Layer metadata to store.
-
-        Returns:
-            The stored layer metadata.
-        """
-        self._store[layer.id] = layer
-        return layer
-
-    def get(self, layer_id: str) -> db_models.LayerMetadata | None:
-        """Retrieve a layer by ID.
-
-        Args:
-            layer_id: Unique identifier for the layer.
-
-        Returns:
-            LayerMetadata if found, None otherwise.
-        """
-        return self._store.get(layer_id)
-
-    def all(self) -> Iterable[db_models.LayerMetadata]:
-        """Get all stored layers.
-
-        Returns:
-            Iterable of all LayerMetadata objects in the repository.
-        """
-        return self._store.values()
+    def delete(self, layer_id: str) -> bool:
+        """Delete a layer; return ``True`` if it existed."""
+        ...
 
 
-class PostgresLayerRepository(LayerRepositoryProtocol):
-    """PostgreSQL/PostGIS-backed repository for layer metadata.
+class InMemoryLayerRepository:
+    """Thread-safe in-memory repository, used by tests."""
 
-    Persists layer metadata to a PostgreSQL database with PostGIS extension.
-    Automatically creates the layers table and enables PostGIS
-    on initialization.
-    """
+    def __init__(self) -> None:
+        """Create an empty repository."""
+        self._layers: dict[str, LayerMetadata] = {}
+        self._lock = threading.Lock()
 
-    CREATE_TABLE_SQL = """
-    CREATE TABLE IF NOT EXISTS layers (
-      id TEXT PRIMARY KEY,
-      name TEXT NOT NULL,
-      source TEXT NOT NULL,
-      provider TEXT NOT NULL,
-      table_name TEXT,
-      geom_type TEXT,
-      srid INTEGER,
-      bbox_minx DOUBLE PRECISION,
-      bbox_miny DOUBLE PRECISION,
-      bbox_maxx DOUBLE PRECISION,
-      bbox_maxy DOUBLE PRECISION,
-      local_path TEXT,
-      created_at TIMESTAMPTZ DEFAULT now()
-    );
-    """
+    def add(self, layer: LayerMetadata) -> None:
+        """Insert or replace a layer."""
+        with self._lock:
+            self._layers[layer.id] = layer
 
-    def __init__(self, settings: config.Settings):
-        """Initialize repository with database settings.
+    def get(self, layer_id: str) -> LayerMetadata | None:
+        """Return a layer by id, or ``None``."""
+        return self._layers.get(layer_id)
 
-        Args:
-            settings: Application settings containing database connection URL.
-        """
-        self.settings = settings
-        self._ensure_schema()
+    def all(self) -> list[LayerMetadata]:
+        """Return all layers, oldest first."""
+        with self._lock:
+            return sorted(self._layers.values(), key=lambda la: la.created_at)
 
-    def _connection(self) -> psycopg2.extensions.connection:
-        """Create a new database connection.
+    def delete(self, layer_id: str) -> bool:
+        """Delete a layer; return ``True`` if it existed."""
+        with self._lock:
+            return self._layers.pop(layer_id, None) is not None
 
-        Returns:
-            psycopg2 connection object.
-        """
-        return psycopg2.connect(self.settings.database_url)
 
-    def _ensure_schema(self) -> None:
-        """Ensure PostGIS extension and layers table exist.
+class PostgresLayerRepository:
+    """Repository backed by the ``layers`` table."""
 
-        Creates the PostGIS extension if not present and creates the layers
-        table if it doesn't exist. Called automatically on initialization.
-        Handles race conditions and duplicate key errors gracefully.
-        """
-        import psycopg2.errors  # noqa: PLC0415
+    def __init__(self, pool: ConnectionPool) -> None:
+        """Bind the repository to a connection pool."""
+        self._pool = pool
 
-        with self._connection() as conn, conn.cursor() as cur:
-            cur.execute("CREATE EXTENSION IF NOT EXISTS postgis;")
-            try:
-                cur.execute(self.CREATE_TABLE_SQL)
-                conn.commit()
-            except psycopg2.errors.UniqueViolation:
-                conn.rollback()
+    def add(self, layer: LayerMetadata) -> None:
+        """Insert or replace a layer."""
+        with self._pool.connection() as conn:
+            conn.execute(_UPSERT_SQL, _to_row(layer))
 
-    def add(self, layer: db_models.LayerMetadata) -> db_models.LayerMetadata:
-        with self._connection() as conn, conn.cursor() as cur:
-            cur.execute(
-                """
-                INSERT INTO layers (
-                    id, name, source, provider, table_name, geom_type, srid,
-                    bbox_minx, bbox_miny, bbox_maxx, bbox_maxy, local_path,
-                    created_at
-                ) VALUES (%(id)s, %(name)s, %(source)s, %(provider)s,
-                    %(table_name)s, %(geom_type)s, %(srid)s, %(bbox_minx)s,
-                    %(bbox_miny)s, %(bbox_maxx)s, %(bbox_maxy)s,
-                    %(local_path)s, %(created_at)s)
-                ON CONFLICT (id) DO UPDATE SET
-                    name = EXCLUDED.name,
-                    source = EXCLUDED.source,
-                    provider = EXCLUDED.provider,
-                    table_name = EXCLUDED.table_name,
-                    geom_type = EXCLUDED.geom_type,
-                    srid = EXCLUDED.srid,
-                    bbox_minx = EXCLUDED.bbox_minx,
-                    bbox_miny = EXCLUDED.bbox_miny,
-                    bbox_maxx = EXCLUDED.bbox_maxx,
-                    bbox_maxy = EXCLUDED.bbox_maxy,
-                    local_path = EXCLUDED.local_path;
-                """,
-                self._to_row(layer),
-            )
-            conn.commit()
-        return layer
-
-    def get(self, layer_id: str) -> db_models.LayerMetadata | None:
-        with self._connection() as conn, conn.cursor() as cur:
-            cur.execute("SELECT * FROM layers WHERE id = %s", (layer_id,))
+    def get(self, layer_id: str) -> LayerMetadata | None:
+        """Return a layer by id, or ``None``."""
+        with (
+            self._pool.connection() as conn,
+            conn.cursor(row_factory=dict_row) as cur,
+        ):
+            cur.execute(f"{_SELECT_SQL} WHERE id = %s", (layer_id,))
             row = cur.fetchone()
-            if row is None:
-                return None
-            else:
-                return self._from_row(cast(dict[str, object], row))
+        return _from_row(row) if row else None
 
-    def all(self) -> Iterable[db_models.LayerMetadata]:
-        with self._connection() as conn, conn.cursor() as cur:
-            cur.execute("SELECT * FROM layers ORDER BY created_at DESC")
-            for row in cur.fetchall():
-                yield self._from_row(cast(dict[str, object], row))
+    def all(self) -> list[LayerMetadata]:
+        """Return all layers, oldest first."""
+        with (
+            self._pool.connection() as conn,
+            conn.cursor(row_factory=dict_row) as cur,
+        ):
+            cur.execute(f"{_SELECT_SQL} ORDER BY created_at, id")
+            rows = cur.fetchall()
+        return [_from_row(r) for r in rows]
 
-    @staticmethod
-    def _to_row(layer: db_models.LayerMetadata) -> dict[str, object]:
-        """Convert LayerMetadata to database row dictionary.
+    def delete(self, layer_id: str) -> bool:
+        """Delete a layer; return ``True`` if it existed."""
+        with self._pool.connection() as conn:
+            cur = conn.execute("DELETE FROM layers WHERE id = %s", (layer_id,))
+            return cur.rowcount > 0
 
-        Args:
-            layer: Layer metadata to convert.
 
-        Returns:
-            Dictionary suitable for parameterized SQL insertion.
-        """
-        bbox = layer.bbox or (None, None, None, None)
-        return {
-            "id": layer.id,
-            "name": layer.name,
-            "source": layer.source,
-            "provider": layer.provider,
-            "table_name": layer.table_name,
-            "geom_type": layer.geom_type,
-            "srid": layer.srid,
-            "bbox_minx": bbox[0],
-            "bbox_miny": bbox[1],
-            "bbox_maxx": bbox[2],
-            "bbox_maxy": bbox[3],
-            "local_path": layer.local_path,
-            "created_at": layer.created_at,
-        }
+def _to_row(layer: LayerMetadata) -> dict[str, Any]:
+    minx, miny, maxx, maxy = layer.bbox or (None, None, None, None)
+    return {
+        "id": layer.id,
+        "name": layer.name,
+        "source": layer.source,
+        "provider": layer.provider,
+        "table_name": layer.table_name,
+        "geom_type": layer.geom_type,
+        "srid": layer.srid,
+        "bbox_minx": minx,
+        "bbox_miny": miny,
+        "bbox_maxx": maxx,
+        "bbox_maxy": maxy,
+        "local_path": layer.local_path,
+        "created_at": layer.created_at,
+    }
 
-    @staticmethod
-    def _from_row(row: dict[str, object]) -> db_models.LayerMetadata:
-        """Convert database row dictionary to LayerMetadata.
 
-        Args:
-            row: Dictionary from database query result.
-
-        Returns:
-            LayerMetadata object with all fields populated.
-        """
+def _from_row(row: dict[str, Any]) -> LayerMetadata:
+    corners = (row["bbox_minx"], row["bbox_miny"], row["bbox_maxx"], row["bbox_maxy"])
+    bbox = None
+    if all(c is not None for c in corners):
         bbox = (
-            row.get("bbox_minx"),
-            row.get("bbox_miny"),
-            row.get("bbox_maxx"),
-            row.get("bbox_maxy"),
+            float(corners[0]),
+            float(corners[1]),
+            float(corners[2]),
+            float(corners[3]),
         )
-        if any(v is None for v in bbox):
-            bbox_tuple = None
-        else:
-            bbox_tuple = tuple(bbox)  # type: ignore[arg-type]
-        srid_value = row.get("srid")
-        srid = int(cast(int, srid_value)) if srid_value is not None else None
-        table_name_value = row.get("table_name")
-        table_name = _cast(table_name_value, str)
-        geom_type_value = row.get("geom_type")
-        geom_type = _cast(geom_type_value, str)
-        local_path_value = row.get("local_path")
-        local_path = _cast(local_path_value, str)
-        created_at_value = row.get("created_at")
-        created_at = _cast(
-            created_at_value, datetime.datetime
-        ) or datetime.datetime.now(datetime.UTC)
-
-        return db_models.LayerMetadata(
-            id=str(row["id"]),
-            name=str(row["name"]),
-            source=str(row["source"]),
-            provider=cast(db_models.Provider, str(row["provider"])),
-            table_name=table_name,
-            geom_type=geom_type,
-            srid=srid,
-            bbox=bbox_tuple,  # type: ignore[arg-type]
-            local_path=local_path,
-            created_at=created_at,
-        )
+    return LayerMetadata(
+        id=row["id"],
+        name=row["name"],
+        source=row["source"],
+        provider=row["provider"],
+        table_name=row["table_name"],
+        geom_type=row["geom_type"],
+        srid=row["srid"],
+        bbox=bbox,
+        local_path=row["local_path"],
+        created_at=row["created_at"],
+    )
 
 
-def get_layer_repository(settings: config.Settings) -> LayerRepositoryProtocol:
-    """Factory function to create a layer repository.
+def create_pool(settings: Settings) -> ConnectionPool:
+    """Create (but do not open) a connection pool.
 
     Args:
-        settings: Application settings for database connection.
+        settings: Application settings with the database URL and pool sizes.
 
     Returns:
-        PostgresLayerRepository instance for production use.
+        An unopened :class:`ConnectionPool`; call ``open()`` on startup.
     """
-    return PostgresLayerRepository(settings)
-
-
-def get_connection(
-    settings: config.Settings,
-) -> psycopg2.extensions.connection:
-    """Create a synchronous psycopg2 extensions connection.
-
-    Args:
-        settings: Application settings containing database connection URL.
-
-    Returns:
-        psycopg2 extensions connection object for direct database access.
-    """
-    return psycopg2.connect(settings.database_url)
+    options = f"-c statement_timeout={settings.db_statement_timeout_ms}"
+    return ConnectionPool(
+        settings.database_url,
+        min_size=settings.db_pool_min_size,
+        max_size=settings.db_pool_max_size,
+        kwargs={"options": options},
+        open=False,
+        name="map-viewer",
+    )
