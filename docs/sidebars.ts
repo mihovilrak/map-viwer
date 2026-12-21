@@ -24,6 +24,7 @@ const sidebars: SidebarsConfig = {
       items: [
         'backend/introduction',
         'backend/api',
+        'backend/expressions',
       ],
     },
     {

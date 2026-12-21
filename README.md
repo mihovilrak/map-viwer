@@ -9,6 +9,9 @@ Upload vector or raster geodata and view it on a web map.
   GeoTIFFs with `gdalwarp`. The backend serves them as PNG XYZ tiles with
   rio-tiler.
 - All data is reprojected to EPSG:3857 when it is ingested.
+- Vector layers have a QGIS-style attribute table: sort, select and filter with
+  expressions, add and delete fields, and a field calculator that saves to
+  PostGIS.
 
 | Part     | Stack                                                            |
 | -------- | ---------------------------------------------------------------- |

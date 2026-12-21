@@ -5,13 +5,19 @@ import { expect, test } from "@playwright/test";
 /**
  * End-to-end flow against a running stack (dev or prod):
  * upload the classified sample COG, check its legend, identify a pixel and
- * remove the layer again.
+ * remove the layer again; upload the sample cities and work with their
+ * attribute table.
  */
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SAMPLE_COG = path.resolve(
   here,
   "../../backend/sample-data/testdata/sample_cog.tif",
+);
+
+const SAMPLE_POINTS = path.resolve(
+  here,
+  "../../backend/sample-data/points_wgs84.geojson",
 );
 
 test.describe("Map Viewer", () => {
@@ -66,5 +72,95 @@ test.describe("Map Viewer", () => {
     await item.locator(".tree-name").click({ button: "right" });
     await page.getByRole("menuitem", { name: /remove layer/i }).click();
     await expect(item).toBeHidden();
+  });
+
+  test("selects, filters and calculates in the attribute table", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const name = `e2e_points_${Date.now()}`;
+    await page.goto("/");
+    await page
+      .getByRole("button", { name: /add layer/i })
+      .first()
+      .click();
+    const upload = page.getByRole("dialog");
+    await upload.locator("#file-input").setInputFiles(SAMPLE_POINTS);
+    await upload.getByLabel(/layer name/i).fill(name);
+    await upload.getByRole("button", { name: "Upload & Ingest" }).click();
+    await expect(upload).toBeHidden({ timeout: 90_000 });
+
+    const item = page.getByRole("treeitem", { name, exact: true });
+    await item.locator(".tree-name").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Open Attribute Table" }).click();
+    const grid = page.getByRole("grid", { name: `Attributes of ${name}` });
+    const rows = grid.locator("tbody tr[aria-selected]");
+    const selected = grid.locator('tr[aria-selected="true"]');
+    const row = (city: string) => rows.filter({ hasText: city });
+    const tool = (label: string) =>
+      page.getByRole("button", { name: label, exact: true });
+    await expect(row("Split")).toBeVisible();
+    const total = await rows.count();
+
+    // Sort: the capital is the largest city.
+    await grid.getByRole("button", { name: /^population/ }).click();
+    await expect(rows.last()).toContainText("Zagreb");
+    await grid.getByRole("button", { name: /^population/ }).click();
+    await expect(rows.first()).toContainText("Zagreb");
+
+    // A mistake is explained and selects nothing.
+    await tool("Select by expression…").click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Expression", { exact: true }).fill("nothing > 1");
+    await dialog.getByRole("button", { name: "Select", exact: true }).click();
+    await expect(dialog.getByRole("alert")).toContainText("nothing");
+    await dialog
+      .getByLabel("Expression", { exact: true })
+      .fill('"population" > 200000');
+    await dialog.getByRole("button", { name: "Select", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(selected).toHaveCount(1);
+    await expect(selected).toContainText("Zagreb");
+
+    await tool("Invert selection").click();
+    await expect(selected).toHaveCount(total - 1);
+    await tool("Invert selection").click();
+    await expect(selected).toHaveCount(1);
+    await tool("Show only selected").click();
+    await expect(rows).toHaveCount(1);
+    await tool("Show only selected").click();
+    await expect(rows).toHaveCount(total);
+
+    // Calculate a new field for the selected row only.
+    await tool("Add field…").click();
+    await dialog.getByLabel("Name").fill("thousands");
+    await dialog.getByLabel("Type").selectOption("integer");
+    await dialog.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(row("Zagreb")).toContainText("NULL");
+    await tool("Field calculator…").click();
+    await dialog.getByLabel("Update an existing field").check();
+    await dialog.getByLabel("Field", { exact: true }).selectOption("thousands");
+    await dialog
+      .getByLabel("Expression", { exact: true })
+      .fill('round("population" / 1000)');
+    page.once("dialog", (d) => void d.accept());
+    await dialog.getByRole("button", { name: "Calculate" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(row("Zagreb")).toContainText("767");
+    await expect(row("Split")).toContainText("NULL");
+
+    await tool("Delete fields…").click();
+    await dialog.getByRole("checkbox", { name: /thousands/ }).check();
+    page.once("dialog", (d) => void d.accept());
+    await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(grid.getByRole("button", { name: /^thousands/ })).toBeHidden();
+
+    page.once("dialog", (d) => void d.accept());
+    await item.locator(".tree-name").click({ button: "right" });
+    await page.getByRole("menuitem", { name: /remove layer/i }).click();
+    await expect(item).toBeHidden();
+    await expect(grid).toBeHidden();
   });
 });

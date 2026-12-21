@@ -2,14 +2,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   MVT_SOURCE_LAYER,
+  addField,
   apiBase,
+  calculateField,
+  deleteFields,
   deleteLayer,
   errorMessage,
   getJob,
   getLegend,
   getPixelValues,
+  getRows,
+  getSelectionBBox,
   listLayers,
   rasterTileUrl,
+  selectFeatures,
   uploadLayer,
   vectorTileUrl,
 } from "./api";
@@ -25,8 +31,8 @@ describe("URLs", () => {
   });
 
   it("builds tile URL templates and encodes ids", () => {
-    expect(vectorTileUrl("a b")).toBe(
-      `${apiBase}/tiles/vector/a%20b/{z}/{x}/{y}.pbf`,
+    expect(vectorTileUrl("a b", 3)).toBe(
+      `${apiBase}/tiles/vector/a%20b/{z}/{x}/{y}.pbf?v=3`,
     );
     expect(rasterTileUrl("r1")).toBe(
       `${apiBase}/tiles/raster/r1/{z}/{x}/{y}.png`,
@@ -141,5 +147,41 @@ describe("errorMessage", () => {
     );
     expect(errorMessage(new Error("boom"))).toBe("boom");
     expect(errorMessage("plain")).toBe("plain");
+  });
+});
+
+describe("attribute table requests", () => {
+  const url = (path: string) => `${apiBase}/api/layers/a%20b/${path}`;
+
+  it("posts queries and unwraps the answers", async () => {
+    axiosSpies.post.mockResolvedValue({ data: { fids: [1, 2], bbox: null } });
+    await expect(selectFeatures("a b", { invert: [3] })).resolves.toEqual([
+      1, 2,
+    ]);
+    expect(axiosSpies.post).toHaveBeenLastCalledWith(url("select"), {
+      invert: [3],
+    });
+    await expect(getSelectionBBox("a b", [1])).resolves.toBeNull();
+    expect(axiosSpies.post).toHaveBeenLastCalledWith(url("selection/bbox"), {
+      fids: [1],
+    });
+    await getRows("a b", { limit: 5 });
+    expect(axiosSpies.post).toHaveBeenLastCalledWith(url("rows"), { limit: 5 });
+  });
+
+  it("posts changes and returns the updated layer", async () => {
+    axiosSpies.post.mockResolvedValue({ data: vectorLayer });
+    await expect(addField("a b", "x", "text")).resolves.toEqual(vectorLayer);
+    expect(axiosSpies.post).toHaveBeenLastCalledWith(url("fields"), {
+      name: "x",
+      type: "text",
+    });
+    await deleteFields("a b", ["x"]);
+    expect(axiosSpies.post).toHaveBeenLastCalledWith(url("fields/delete"), {
+      names: ["x"],
+    });
+    const request = { field: "x", expression: "1" };
+    await calculateField("a b", request);
+    expect(axiosSpies.post).toHaveBeenLastCalledWith(url("calculate"), request);
   });
 });

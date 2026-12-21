@@ -16,7 +16,12 @@ export type IdentifyPanelProps = {
   onClose: () => void;
 };
 
-function show(value: unknown): string {
+/**
+ * Attribute value as text; missing values read `NULL`.
+ *
+ * @param value - Attribute value.
+ */
+export function show(value: unknown): string {
   if (value === null || value === undefined) {
     return "NULL";
   }

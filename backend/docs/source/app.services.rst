@@ -12,6 +12,8 @@ Submodules
 .. toctree::
    :maxdepth: 4
 
+   app.services.attributes
+   app.services.expressions
    app.services.ingest_raster
    app.services.ingest_vector
    app.services.ingestion

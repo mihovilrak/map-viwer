@@ -43,6 +43,8 @@ class Settings(pydantic_settings.BaseSettings):
         job_retention_hours: How long finished (completed/failed) job files
             are kept before housekeeping deletes them. ``0`` keeps them
             forever.
+        max_table_page_size: Maximum attribute table rows per request.
+        max_selected_features: Maximum features in one attribute selection.
     """
 
     model_config = pydantic_settings.SettingsConfigDict(
@@ -66,6 +68,8 @@ class Settings(pydantic_settings.BaseSettings):
     db_pool_max_size: int = pydantic.Field(default=10, gt=0)
     db_statement_timeout_ms: int = pydantic.Field(default=60_000, ge=0)
     job_retention_hours: float = pydantic.Field(default=168, ge=0)
+    max_table_page_size: int = pydantic.Field(default=500, gt=0)
+    max_selected_features: int = pydantic.Field(default=100_000, gt=0)
 
     @pydantic.field_validator("allow_origins", mode="before")
     @classmethod

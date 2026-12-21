@@ -19,6 +19,7 @@ import type { LayerMetadata, RasterLegend } from "../api";
 import { BASEMAPS } from "../map/basemaps";
 import { geometryKind, type LayerStyle } from "../map/symbology";
 import { Icon, type IconName } from "./Icons";
+import { ToolButton } from "./ToolButton";
 import { RasterLegendRows, Swatch } from "./Swatch";
 
 /** Where a layer is moved to. */
@@ -42,6 +43,8 @@ export type LayerTreeProps = {
   onMove: (id: string, to: MoveTarget) => void;
   onZoomTo: (id: string) => void;
   onProperties: (id: string) => void;
+  /** Open the attribute table (vector layers). */
+  onOpenTable: (id: string) => void;
   onRemove: (id: string) => void;
   onBasemap: (id: string) => void;
   onAdd: () => void;
@@ -57,28 +60,6 @@ function describe(layer: LayerMetadata): string {
   const kind =
     layer.provider === "cog" ? "Raster" : (layer.geom_type ?? "Vector");
   return `${layer.name}\n${kind} · ${layer.source}`;
-}
-
-type ToolButtonProps = {
-  icon: IconName;
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-};
-
-function ToolButton({ icon, label, onClick, disabled }: ToolButtonProps) {
-  return (
-    <button
-      type="button"
-      class="tool-button"
-      title={label}
-      aria-label={label}
-      onClick={onClick}
-      disabled={disabled}
-    >
-      <Icon name={icon} />
-    </button>
-  );
 }
 
 /** The layers panel. */
@@ -98,6 +79,7 @@ export function LayerTree(props: LayerTreeProps) {
     onMove,
     onZoomTo,
     onProperties,
+    onOpenTable,
     onRemove,
     onBasemap,
     onAdd,
@@ -249,6 +231,14 @@ export function LayerTree(props: LayerTreeProps) {
           label="Layer properties…"
           disabled={!selectedId}
           onClick={() => selectedId && onProperties(selectedId)}
+        />
+        <ToolButton
+          icon="table"
+          label="Open attribute table (F6)"
+          disabled={
+            !layers.some((l) => l.id === selectedId && l.provider !== "cog")
+          }
+          onClick={() => selectedId && onOpenTable(selectedId)}
         />
         <span class="toolbar-separator" />
         <ToolButton
@@ -454,7 +444,7 @@ export function LayerTree(props: LayerTreeProps) {
           aria-label={`${menuLayer.name} actions`}
           style={{
             left: `${Math.min(menu.x, window.innerWidth - 220)}px`,
-            top: `${Math.min(menu.y, window.innerHeight - 260)}px`,
+            top: `${Math.min(menu.y, window.innerHeight - 300)}px`,
           }}
         >
           <MenuItem
@@ -462,6 +452,13 @@ export function LayerTree(props: LayerTreeProps) {
             label="Zoom to Layer"
             onClick={runMenu(() => onZoomTo(menu.id))}
           />
+          {menuLayer.provider !== "cog" && (
+            <MenuItem
+              icon="table"
+              label="Open Attribute Table"
+              onClick={runMenu(() => onOpenTable(menu.id))}
+            />
+          )}
           <MenuItem
             icon="properties"
             label="Properties…"

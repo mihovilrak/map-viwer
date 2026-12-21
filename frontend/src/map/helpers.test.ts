@@ -26,6 +26,7 @@ import {
   withAlpha,
 } from "./symbology";
 import {
+  SELECTION_COLOR,
   createStyleFunction,
   featureFamily,
   labelStyle,
@@ -42,6 +43,7 @@ const layer = (overrides: Partial<LayerMetadata>): LayerMetadata => ({
   bbox: null,
   bbox_lonlat: null,
   created_at: "2026-01-01T00:00:00Z",
+  data_version: 1,
   ...overrides,
 });
 
@@ -262,5 +264,29 @@ describe("vectorStyle", () => {
     expect(fn(new Feature({ geometry: new Point([0, 0]) }))).toBeInstanceOf(
       Style,
     );
+  });
+});
+
+describe("selection style", () => {
+  const style = { ...defaultStyle(layer({}), 0), labelField: null };
+
+  it("draws selected features in yellow, above the others", () => {
+    const fn = createStyleFunction(style, new Set([7]));
+    const feature = (id: number) => {
+      const f = new Feature({
+        geometry: new LineString([
+          [0, 0],
+          [1, 1],
+        ]),
+      });
+      f.setId(id);
+      return f;
+    };
+    const selected = fn(feature(7)) as Style;
+    const other = fn(feature(8)) as Style;
+    expect(selected.getStroke()?.getColor()).toBe(SELECTION_COLOR);
+    expect(selected.getZIndex()).toBe(1);
+    expect(other.getStroke()?.getColor()).toBe(style.stroke);
+    expect(other.getZIndex()).toBeUndefined();
   });
 });

@@ -6,6 +6,7 @@
  * - Left dock: QGIS-like layer tree with symbology swatches, legends,
  *   drag-and-drop ordering and a basemap switcher
  * - Right dock: identify results
+ * - Bottom dock: attribute table of a vector layer
  * - Bottom status bar: coordinates, editable scale, zoom, CRS
  *
  * Layer order, styles, the basemap and the view are kept in
@@ -31,6 +32,7 @@ import {
   type LayerMetadata,
   type RasterLegend,
 } from "./api";
+import { AttributeTable } from "./components/AttributeTable";
 import { Icon } from "./components/Icons";
 import { IdentifyPanel } from "./components/IdentifyPanel";
 import { LayerProperties } from "./components/LayerProperties";
@@ -58,6 +60,9 @@ export type { LayerMetadata } from "./api";
 
 /** Tree id of the basemap group (expanded by default). */
 const BASEMAP_GROUP = "__basemaps";
+
+/** Selection of layers without selected features. */
+const NO_FEATURES: ReadonlySet<number> = new Set();
 
 type Identify = { results: IdentifyResult[]; lonLat: [number, number] };
 
@@ -244,6 +249,12 @@ function App() {
   const [measurement, setMeasurement] = useState<string | null>(null);
   const [propertiesId, setPropertiesId] = useState<string | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [tableId, setTableId] = useState<string | null>(null);
+  const [tableHeight, setTableHeight] = useState(280);
+  // Selected features (fids) by layer id.
+  const [selections, setSelections] = useState<
+    Record<string, ReadonlySet<number>>
+  >({});
 
   // Latest persisted state, for saving the view from map callbacks.
   const persistedRef = useRef({ styles, order, basemap });
@@ -309,6 +320,15 @@ function App() {
   useEffect(() => {
     controllerRef.current?.sync(layers, order, styles);
   }, [layers, order, styles]);
+
+  useEffect(() => {
+    for (const layer of layers) {
+      controllerRef.current?.setSelection(
+        layer.id,
+        selections[layer.id] ?? NO_FEATURES,
+      );
+    }
+  }, [layers, selections]);
 
   useLayoutEffect(() => {
     layerStateRef.current = { layers, order, styles };
@@ -420,6 +440,12 @@ function App() {
         return next;
       });
       setSelected((cur) => (cur === id ? null : cur));
+      setTableId((cur) => (cur === id ? null : cur));
+      setSelections((cur) => {
+        const next = { ...cur };
+        delete next[id];
+        return next;
+      });
       setIdentify((cur) =>
         cur
           ? { ...cur, results: cur.results.filter((r) => r.layerId !== id) }
@@ -447,10 +473,35 @@ function App() {
       return style ? { ...cur, [id]: { ...style, ...patch } } : cur;
     });
 
+  /** Take over a layer whose fields or values were changed. */
+  const onDataChanged = (layer: LayerMetadata, deleted: string[]) => {
+    const { id } = layer;
+    setLayers((cur) => cur.map((l) => (l.id === id ? layer : l)));
+    // Read again from the new tiles.
+    setFields((cur) => {
+      const next = { ...cur };
+      delete next[id];
+      return next;
+    });
+    setStyles((cur) => {
+      const style = cur[id];
+      return style?.labelField && deleted.includes(style.labelField)
+        ? { ...cur, [id]: { ...style, labelField: null } }
+        : cur;
+    });
+    // Identify results show the old values.
+    if (identify?.results.some((r) => r.layerId === id)) {
+      identifySeqRef.current++;
+      setIdentify(null);
+      controllerRef.current?.clearHighlight();
+    }
+  };
+
   const clear = () => {
     controllerRef.current?.clearGraphics();
     setMeasurement(null);
     setIdentify(null);
+    setSelections({});
   };
 
   const fullExtent = () => {
@@ -465,15 +516,27 @@ function App() {
   // -------------------------------------------------------------- keyboard
 
   const modalOpen = uploadOpen || propertiesId !== null;
-  useEffect(() => {
+  const selectedVector =
+    layers.find((l) => l.id === selected && l.provider !== "cog")?.id ?? null;
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (
         modalOpen ||
+        document.querySelector('[aria-modal="true"]') ||
         e.ctrlKey ||
         e.metaKey ||
-        e.altKey ||
-        isTyping(e.target)
+        e.altKey
       ) {
+        return;
+      }
+      if (e.key === "F6") {
+        if (selectedVector || tableId) {
+          e.preventDefault();
+          setTableId(selectedVector === tableId ? null : selectedVector);
+        }
+        return;
+      }
+      if (isTyping(e.target)) {
         return;
       }
       if (e.key === "Escape") {
@@ -489,9 +552,10 @@ function App() {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [modalOpen]);
+  }, [modalOpen, selectedVector, tableId]);
 
   const propertiesLayer = propertiesId ? layerById(propertiesId) : undefined;
+  const tableLayer = tableId ? layerById(tableId) : undefined;
   const propertiesStyle = propertiesId ? styles[propertiesId] : undefined;
 
   return (
@@ -564,26 +628,44 @@ function App() {
           onMove={(id, to) => setOrder((cur) => moveInOrder(cur, id, to))}
           onZoomTo={zoomTo}
           onProperties={setPropertiesId}
+          onOpenTable={setTableId}
           onRemove={(id) => void remove(id)}
           onBasemap={setBasemap}
           onAdd={() => setUploadOpen(true)}
         />
 
-        <main class="map-area">
-          <div ref={mapElRef} class={`map tool-${tool}`} aria-label="Map" />
-          {error && (
-            <div class="map-banner" role="alert">
-              <span>Could not load layers: {error}</span>
-              <button
-                type="button"
-                class="button"
-                onClick={() => void refresh()}
-              >
-                Retry
-              </button>
-            </div>
+        <div class="map-column">
+          <main class="map-area">
+            <div ref={mapElRef} class={`map tool-${tool}`} aria-label="Map" />
+            {error && (
+              <div class="map-banner" role="alert">
+                <span>Could not load layers: {error}</span>
+                <button
+                  type="button"
+                  class="button"
+                  onClick={() => void refresh()}
+                >
+                  Retry
+                </button>
+              </div>
+            )}
+          </main>
+          {tableLayer && (
+            <AttributeTable
+              key={tableLayer.id}
+              layer={tableLayer}
+              selection={selections[tableLayer.id] ?? NO_FEATURES}
+              height={tableHeight}
+              onHeight={setTableHeight}
+              onSelection={(next) =>
+                setSelections((cur) => ({ ...cur, [tableLayer.id]: next }))
+              }
+              onZoom={(extent) => controllerRef.current?.zoomToFeatures(extent)}
+              onChanged={onDataChanged}
+              onClose={() => setTableId(null)}
+            />
           )}
-        </main>
+        </div>
 
         {identify && (
           <IdentifyPanel

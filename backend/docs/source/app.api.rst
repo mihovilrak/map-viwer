@@ -12,6 +12,7 @@ Submodules
 .. toctree::
    :maxdepth: 4
 
+   app.api.attributes
    app.api.deps
    app.api.ingest
    app.api.layers

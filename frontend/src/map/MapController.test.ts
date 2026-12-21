@@ -31,6 +31,7 @@ const vector: LayerMetadata = {
   bbox: [1_500_000, 5_000_000, 2_000_000, 5_800_000],
   bbox_lonlat: [13.5, 40.9, 18, 46.1],
   created_at: "2026-01-01T00:00:00Z",
+  data_version: 1,
 };
 
 const raster: LayerMetadata = {
@@ -72,6 +73,39 @@ describe("MapController", () => {
     expect(view.getRotation()).toBe(0);
     expect(view.getMinZoom()).toBe(1);
     expect(WORLD_EXTENT[2]).toBeCloseTo(20_037_508.34, 1);
+  });
+
+  it("loads new tiles when the data version changes", () => {
+    controller = new MapController(target);
+    const styles = { v1: defaultStyle(vector, 0) };
+    controller.sync([vector], ["v1"], styles);
+    const source = (dataLayers(controller)[0] as VectorTileLayer).getSource();
+    expect(source?.getUrls()?.[0]).toMatch(/\.pbf\?v=1$/);
+    controller.sync([{ ...vector, data_version: 2 }], ["v1"], styles);
+    expect(source?.getUrls()?.[0]).toMatch(/\.pbf\?v=2$/);
+  });
+
+  it("restyles a layer when its selection changes", () => {
+    controller = new MapController(target);
+    controller.sync([vector], ["v1"], { v1: defaultStyle(vector, 0) });
+    const managed = dataLayers(controller)[0] as VectorTileLayer;
+    const before = managed.getStyle();
+    const selection = new Set([1]);
+    controller.setSelection("v1", selection);
+    const after = managed.getStyle();
+    expect(after).not.toBe(before);
+    controller.setSelection("v1", selection);
+    expect(managed.getStyle()).toBe(after);
+    controller.setSelection("missing", selection);
+  });
+
+  it("zooms to a single point with some space around it", () => {
+    controller = new MapController(target);
+    const zoom = vi.spyOn(controller, "zoomToExtent");
+    controller.zoomToFeatures([10, 20, 10, 20]);
+    expect(zoom).toHaveBeenCalledWith([-90, -80, 110, 120]);
+    controller.zoomToFeatures([0, 0, 1000, 1000]);
+    expect(zoom).toHaveBeenLastCalledWith([0, 0, 1000, 1000]);
   });
 
   it("adds, styles, orders and removes data layers", () => {

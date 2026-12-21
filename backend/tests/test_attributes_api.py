@@ -1,0 +1,88 @@
+"""Attribute table API: request checks, without a database."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.core import config
+from app.db.database import InMemoryLayerRepository
+from app.db.models import LayerMetadata
+from app.services import attributes
+from app.services.expressions import ExpressionError
+
+BASE = "/api/layers/layer1"
+REQUESTS = [
+    ("/rows", {}),
+    ("/select", {}),
+    ("/selection/bbox", {"fids": [1]}),
+    ("/fields", {"name": "a", "type": "text"}),
+    ("/fields/delete", {"names": ["a"]}),
+    ("/calculate", {"field": "a", "expression": "1"}),
+]
+
+
+@pytest.mark.parametrize(("path", "body"), REQUESTS)
+def test_missing_and_raster_layers(
+    client: TestClient,
+    repo: InMemoryLayerRepository,
+    make_layer: Callable[..., LayerMetadata],
+    path: str,
+    body: dict,
+) -> None:
+    assert client.post(BASE + path, json=body).status_code == 404
+    repo.add(make_layer(provider="cog", table_name=None))
+    resp = client.post(BASE + path, json=body)
+    assert resp.status_code == 400
+    assert resp.json() == {"detail": "Only available for vector layers"}
+
+
+@pytest.mark.parametrize(
+    ("error", "status"),
+    [
+        (attributes.LayerDataNotFoundError("gone"), 404),
+        (attributes.ConflictError("busy"), 409),
+        (attributes.AttributeTableError("bad"), 400),
+        (ExpressionError("bad", 3), 400),
+    ],
+)
+def test_service_errors(
+    client: TestClient,
+    repo: InMemoryLayerRepository,
+    make_layer: Callable[..., LayerMetadata],
+    monkeypatch: pytest.MonkeyPatch,
+    error: Exception,
+    status: int,
+) -> None:
+    repo.add(make_layer())
+
+    def _fail(*args: object, **kwargs: object) -> None:
+        raise error
+
+    monkeypatch.setattr(attributes, "add_field", _fail)
+    resp = client.post(f"{BASE}/fields", json={"name": "a", "type": "text"})
+    assert resp.status_code == status
+    assert resp.json() == {"detail": str(error)}
+
+
+def test_limits(
+    client: TestClient,
+    repo: InMemoryLayerRepository,
+    make_layer: Callable[..., LayerMetadata],
+    settings: config.Settings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    repo.add(make_layer())
+    monkeypatch.setattr(settings, "max_selected_features", 2)
+    resp = client.post(f"{BASE}/rows", json={"limit": 501})
+    assert resp.status_code == 400
+    assert "500 rows" in resp.json()["detail"]
+    resp = client.post(f"{BASE}/selection/bbox", json={"fids": [1, 2, 3]})
+    assert resp.status_code == 400
+    assert "At most 2 features" in resp.json()["detail"]
+    for body in ({"offset": -1}, {"limit": 0}, {"selected": [2**63]}):
+        assert client.post(f"{BASE}/rows", json=body).status_code == 422
+    resp = client.post(f"{BASE}/fields", json={"name": "a", "type": "geometry"})
+    assert resp.status_code == 422

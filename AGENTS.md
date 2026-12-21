@@ -50,12 +50,15 @@ docker compose -f infra/docker-compose.test.yml down -v
   marks interrupted jobs failed.
 - `app/api/`: thin routers. `ingest.py` (`POST /api/layers/upload` -> 202 +
   job, `GET /api/layers/jobs/{id}`), `layers.py` (list/get/bbox/delete),
+  `attributes.py` (attribute table: fields, rows, select, calculate),
   `tiles.py` (`/tiles/vector/...pbf`, `/tiles/raster/...png`). Dependencies
   in `deps.py`.
 - `app/services/`: the logic. `ingestion.py` (pipeline, kind detection, zip
   inspection via `/vsizip/`, never extracted), `ingest_vector.py` (ogr2ogr to
   `layer_data.vec_<id>`), `ingest_raster.py` (one `gdalwarp -of COG` pass),
   `ingestion_job.py` (JSON job files), `upload_storage.py`,
+  `attributes.py` (attribute table queries and changes), `expressions.py`
+  (the typed expression language, compiled to `psycopg.sql`),
   `vector_tiles.py` (`ST_AsMVT`, source layer `layer`), `raster_render.py`
   (rio-tiler PNG tiles, colour ramps, legend, pixel values).
 - `app/db/`: `LayerMetadata` dataclass and `LayerRepository` protocol with
@@ -67,7 +70,7 @@ docker compose -f infra/docker-compose.test.yml down -v
 - `frontend/src/`: `App.tsx` (layout, layer state, identify), `map/`
   (`MapController` wrapping OpenLayers, basemaps, vector styles, symbology,
   measure), `components/` (`LayerTree`, `LayerProperties`, `MapToolbar`,
-  `StatusBar`, `IdentifyPanel`, `Swatch`, `UploadDialog`), `api.ts` (typed
+  `StatusBar`, `IdentifyPanel`, `AttributeTable`, `ExpressionEditor`, `FieldDialogs`, `Swatch`, `UploadDialog`), `api.ts` (typed
   client, tile URL helpers), `toast.tsx` (own toast module).
 - `frontend/nginx.conf`: production server: SPA, proxy to `backend:8000`,
   tile cache, rate limits, security headers/CSP.
@@ -84,6 +87,8 @@ docker compose -f infra/docker-compose.test.yml down -v
   code (per-layer data tables in `layer_data` are the exception).
 - **SQL:** parameters for values, `psycopg.sql.Identifier` for names. Table
   names come from `vec_<uuid hex>` only.
+- **Attribute changes** increment `layers.data_version` in the same transaction;
+  it is part of the vector tile URL (`?v=`), which keeps caches correct.
 - **Subprocesses:** argument lists (no shell), timeout from settings, the DB
   password via `PGPASSWORD`, never on the command line.
 - **API contract:** layers are listed oldest first; delete returns 204; empty

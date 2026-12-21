@@ -28,6 +28,7 @@ const make = (
   bbox: [0, 0, 1, 1],
   bbox_lonlat: null,
   created_at: "2026-01-01T00:00:00Z",
+  data_version: 1,
 });
 
 const roads = make("roads", "postgis", "MULTILINESTRING");
@@ -70,6 +71,7 @@ function renderTree(overrides: Partial<LayerTreeProps> = {}) {
     onMove: vi.fn(),
     onZoomTo: vi.fn(),
     onProperties: vi.fn(),
+    onOpenTable: vi.fn(),
     onRemove: vi.fn(),
     onBasemap: vi.fn(),
     onAdd: vi.fn(),
@@ -447,5 +449,30 @@ describe("StatusBar", () => {
     fireEvent.keyDown(input, { key: "Enter" });
     fireEvent.blur(input);
     expect(onScale).toHaveBeenCalledWith(5000);
+  });
+});
+
+describe("LayerTree attribute table", () => {
+  it("opens the table for vector layers only", () => {
+    const { props, rerender } = renderTree({ selectedId: "roads" });
+    const button = () =>
+      screen.getByRole("button", { name: /open attribute table/i });
+    fireEvent.click(button());
+    expect(props.onOpenTable).toHaveBeenCalledWith("roads");
+    rerender(<LayerTree {...props} selectedId="dem" />);
+    expect(button()).toBeDisabled();
+  });
+
+  it("offers the table in the menu of vector layers", () => {
+    const { props } = renderTree();
+    fireEvent.contextMenu(screen.getByText("parks"));
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: "Open Attribute Table" }),
+    );
+    expect(props.onOpenTable).toHaveBeenCalledWith("parks");
+    fireEvent.contextMenu(screen.getByText("dem"));
+    expect(
+      screen.queryByRole("menuitem", { name: "Open Attribute Table" }),
+    ).toBeNull();
   });
 });

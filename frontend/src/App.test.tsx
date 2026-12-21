@@ -26,6 +26,7 @@ import {
   rasterLayer,
   resetMocks,
   serveLayers,
+  servePosts,
   vectorLayer,
 } from "./test/mocks";
 import { toast } from "./toast";
@@ -432,6 +433,77 @@ describe("App", () => {
     fireEvent.contextMenu(rowOf("cities"));
     fireEvent.click(screen.getByRole("menuitem", { name: "Zoom to Layer" }));
     expect(controllerSpies.zoomToLayer).toHaveBeenCalledWith(pointLayer);
+  });
+
+  it("opens the attribute table and highlights its selection on the map", async () => {
+    serveLayers([pointLayer, rasterLayer]);
+    servePosts({ select: () => ({ fids: [1, 2] }) });
+    render(<App />);
+    await screen.findByRole("treeitem", { name: "cities" });
+    fireEvent.click(rowOf("cities"));
+    fireEvent.keyDown(document, { key: "F6" });
+    await screen.findByText("city 1");
+    fireEvent.click(screen.getByRole("button", { name: "Select all" }));
+    await waitFor(() =>
+      expect(controllerSpies.setSelection).toHaveBeenCalledWith(
+        "p1",
+        new Set([1, 2]),
+      ),
+    );
+    fireEvent.keyDown(document, { key: "F6" });
+    expect(screen.queryByRole("grid")).toBeNull();
+  });
+
+  it("drops labels and identify results of a deleted field", async () => {
+    serveLayers([pointLayer]);
+    servePosts({
+      "fields/delete": () => ({ ...pointLayer, data_version: 2 }),
+    });
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    render(<App />);
+    await screen.findByRole("treeitem", { name: "cities" });
+    act(() =>
+      lastController.callbacks.onFields?.("p1", ["name", "population"]),
+    );
+    fireEvent.dblClick(rowOf("cities"));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("tab", { name: "Labels" }));
+    fireEvent.change(within(dialog).getByRole("combobox"), {
+      target: { value: "population" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "OK" }));
+    await waitFor(() =>
+      expect(syncedStyle("p1")).toMatchObject({ labelField: "population" }),
+    );
+    act(() =>
+      lastController.callbacks.onIdentify?.(
+        [
+          {
+            layerId: "p1",
+            layerName: "cities",
+            geometryType: "Point",
+            properties: { population: 1 },
+          },
+        ],
+        [15.5, 45.25],
+      ),
+    );
+    fireEvent.click(rowOf("cities"));
+    fireEvent.click(
+      screen.getByRole("button", { name: /open attribute table/i }),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Delete fields…" }),
+    );
+    await screen.findByText("city 1");
+    fireEvent.click(screen.getByRole("checkbox", { name: /population/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() =>
+      expect(syncedStyle("p1")).toMatchObject({ labelField: null }),
+    );
+    expect(screen.queryByText("Identify Results")).toBeNull();
+    const layers = controllerSpies.sync.mock.lastCall?.[0] as LayerMetadata[];
+    expect(layers[0].data_version).toBe(2);
   });
 
   it("edits a vector style in the properties dialog; Cancel restores it", async () => {
