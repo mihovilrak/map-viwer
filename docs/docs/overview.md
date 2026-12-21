@@ -17,7 +17,7 @@ as tiled layers on an interactive map.
 
 | Part       | Technology                                                        |
 | ---------- | ----------------------------------------------------------------- |
-| Frontend   | Preact 11, TypeScript 6, MapLibre GL 6, Vite 8                    |
+| Frontend   | Preact 11, TypeScript 6, OpenLayers 10, Vite 8                    |
 | Backend    | Python 3.15, FastAPI, psycopg 3, Alembic, GDAL, rasterio, rio-tiler |
 | Database   | PostgreSQL 19 + PostGIS 3.7                                       |
 | Serving    | nginx 1.31 (SPA, reverse proxy, tile cache)                       |
@@ -30,7 +30,7 @@ as tiled layers on an interactive map.
    `layer_data.vec_<id>`, rasters with `gdalwarp` into a COG.
 3. The frontend polls `GET /api/layers/jobs/{job_id}` until it is `completed`,
    then reloads `GET /api/layers`.
-4. MapLibre requests `/tiles/vector/{id}/{z}/{x}/{y}.pbf` or
+4. OpenLayers requests `/tiles/vector/{id}/{z}/{x}/{y}.pbf` or
    `/tiles/raster/{id}/{z}/{x}/{y}.png`; nginx caches the tiles.
 
 See [Architecture](./infrastructure/architecture.md) for diagrams.

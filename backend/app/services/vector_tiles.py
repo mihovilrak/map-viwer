@@ -8,7 +8,7 @@ from psycopg_pool import ConnectionPool
 from app.services.ingest_vector import SCHEMA
 
 MVT_LAYER_NAME = "layer"
-"""Name of the single layer inside every tile (MapLibre ``source-layer``)."""
+"""Name of the single layer inside every tile (the client-side ``source-layer``)."""
 
 EXTENT = 4096
 BUFFER = 64

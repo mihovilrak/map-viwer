@@ -1,260 +1,625 @@
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import * as maplibregl from "maplibre-gl";
-import type { Map, StyleSpecification } from "maplibre-gl";
+/**
+ * The Map Viewer application: a desktop-GIS style layout around an
+ * OpenLayers map.
+ *
+ * - Header with the map toolbar (navigation, identify, measure)
+ * - Left dock: QGIS-like layer tree with symbology swatches, legends,
+ *   drag-and-drop ordering and a basemap switcher
+ * - Right dock: identify results
+ * - Bottom status bar: coordinates, editable scale, zoom, CRS
+ *
+ * Layer order, styles, the basemap and the view are kept in
+ * `localStorage`.
+ *
+ * @module
+ */
+
 import {
-  MVT_SOURCE_LAYER,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "preact/hooks";
+
+import {
   deleteLayer,
   errorMessage,
+  getLegend,
+  getPixelValues,
   listLayers,
-  rasterTileUrl,
-  vectorTileUrl,
   type LayerMetadata,
+  type RasterLegend,
 } from "./api";
+import { Icon } from "./components/Icons";
+import { IdentifyPanel } from "./components/IdentifyPanel";
+import { LayerProperties } from "./components/LayerProperties";
+import { LayerTree, type MoveTarget } from "./components/LayerTree";
+import { MapToolbar, TOOL_KEYS } from "./components/MapToolbar";
+import { StatusBar } from "./components/StatusBar";
 import { UploadDialog } from "./components/UploadDialog";
+import {
+  MapController,
+  type IdentifyResult,
+  type Tool,
+  type ViewInfo,
+} from "./map/MapController";
+import {
+  defaultStyle,
+  geometryKind,
+  loadState,
+  saveState,
+  type LayerStyle,
+  type SavedState,
+} from "./map/symbology";
+import { toast } from "./toast";
 
 export type { LayerMetadata } from "./api";
 
-/** OpenStreetMap raster basemap. */
-export const BASE_STYLE: StyleSpecification = {
-  version: 8,
-  sources: {
-    osm: {
-      type: "raster",
-      tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-      tileSize: 256,
-      maxzoom: 19,
-      attribution:
-        '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    },
-  },
-  layers: [{ id: "osm-base", type: "raster", source: "osm" }],
-};
+/** Tree id of the basemap group (expanded by default). */
+const BASEMAP_GROUP = "__basemaps";
 
-const VECTOR_COLOR = "#2563eb";
-
-/** Map layer ids created for an app layer (removed together). */
-const mapLayerIds = (layer: LayerMetadata): string[] =>
-  layer.provider === "postgis"
-    ? [`${layer.id}-fill`, `${layer.id}-line`, `${layer.id}-point`]
-    : [`${layer.id}-raster`];
-
-const sourceId = (layer: LayerMetadata): string => `src-${layer.id}`;
+type Identify = { results: IdentifyResult[]; lonLat: [number, number] };
 
 /**
- * Add a layer's tile source and style layers to the map (idempotent).
+ * New tree order: kept ids stay where they were, new layers go on top
+ * (newest first, as layers are listed oldest first).
  *
- * Vector tiles contain one MVT layer named `layer`; fill/line/circle styles
- * are filtered by feature type so any geometry type renders sensibly.
+ * @param current - Current order, top first.
+ * @param layers - Layers from the backend, oldest first.
  */
-export function addLayerToMap(map: Map, layer: LayerMetadata): void {
-  const src = sourceId(layer);
-  if (map.getSource(src)) {
-    return;
-  }
-  if (layer.provider === "postgis") {
-    map.addSource(src, {
-      type: "vector",
-      tiles: [vectorTileUrl(layer.id)],
-      bounds: layer.bbox_lonlat ?? undefined,
-    });
-    const common = { source: src, "source-layer": MVT_SOURCE_LAYER };
-    const [fill, line, point] = mapLayerIds(layer);
-    map.addLayer({
-      ...common,
-      id: fill,
-      type: "fill",
-      filter: ["==", "$type", "Polygon"],
-      paint: { "fill-color": VECTOR_COLOR, "fill-opacity": 0.35 },
-    });
-    map.addLayer({
-      ...common,
-      id: line,
-      type: "line",
-      filter: ["in", "$type", "LineString", "Polygon"],
-      paint: { "line-color": VECTOR_COLOR, "line-width": 2 },
-    });
-    map.addLayer({
-      ...common,
-      id: point,
-      type: "circle",
-      filter: ["==", "$type", "Point"],
-      paint: {
-        "circle-color": VECTOR_COLOR,
-        "circle-radius": 5,
-        "circle-stroke-color": "#fff",
-        "circle-stroke-width": 1,
-      },
-    });
-  } else {
-    map.addSource(src, {
-      type: "raster",
-      tiles: [rasterTileUrl(layer.id)],
-      tileSize: 256,
-      bounds: layer.bbox_lonlat ?? undefined,
-    });
-    map.addLayer({
-      id: mapLayerIds(layer)[0],
-      type: "raster",
-      source: src,
-      paint: { "raster-opacity": 0.85 },
-    });
-  }
-}
-
-/** Remove a layer's style layers and source from the map, if present. */
-export function removeLayerFromMap(map: Map, layer: LayerMetadata): void {
-  for (const id of mapLayerIds(layer)) {
-    if (map.getLayer(id)) {
-      map.removeLayer(id);
-    }
-  }
-  if (map.getSource(sourceId(layer))) {
-    map.removeSource(sourceId(layer));
-  }
+export function reconcileOrder(
+  current: string[],
+  layers: LayerMetadata[],
+): string[] {
+  const ids = new Set(layers.map((l) => l.id));
+  const kept = current.filter((id) => ids.has(id));
+  const keptSet = new Set(kept);
+  const fresh = layers
+    .filter((l) => !keptSet.has(l.id))
+    .map((l) => l.id)
+    .reverse();
+  return [...fresh, ...kept];
 }
 
 /**
- * Main application: layer list sidebar plus a MapLibre map.
+ * Move `id` within `order`.
  *
- * - Lists layers from `GET /api/layers`
- * - "View" adds the layer (MVT for `postgis`, PNG for `cog`) and zooms to it
- * - "Delete" removes the layer from the backend and the map
- * - "Upload Data" opens the {@link UploadDialog}
+ * @param order - Layer ids, top first.
+ * @param id - Layer to move.
+ * @param to - Where to.
+ */
+export function moveInOrder(
+  order: string[],
+  id: string,
+  to: MoveTarget,
+): string[] {
+  const index = order.indexOf(id);
+  if (index < 0) {
+    return order;
+  }
+  const rest = order.filter((x) => x !== id);
+  const target =
+    to === "top"
+      ? 0
+      : to === "bottom"
+        ? rest.length
+        : to === "up"
+          ? Math.max(0, index - 1)
+          : Math.min(rest.length, index + 1);
+  rest.splice(target, 0, id);
+  return rest;
+}
+
+/**
+ * Put `id` before or after `targetId`.
+ *
+ * @param order - Layer ids, top first.
+ * @param id - Dragged layer.
+ * @param targetId - Layer it was dropped on.
+ * @param after - Drop below the target instead of above.
+ */
+export function dropInOrder(
+  order: string[],
+  id: string,
+  targetId: string,
+  after: boolean,
+): string[] {
+  if (id === targetId || !order.includes(id)) {
+    return order;
+  }
+  const rest = order.filter((x) => x !== id);
+  const index = rest.indexOf(targetId);
+  if (index < 0) {
+    return order;
+  }
+  rest.splice(after ? index + 1 : index, 0, id);
+  return rest;
+}
+
+/**
+ * Union of the layers' EPSG:3857 extents, or `null` when none has one.
+ *
+ * @param layers - Layers to cover.
+ */
+export function unionExtent(layers: LayerMetadata[]): number[] | null {
+  const boxes = layers.map((l) => l.bbox).filter((b) => !!b);
+  if (boxes.length === 0) {
+    return null;
+  }
+  return [
+    Math.min(...boxes.map((b) => b[0])),
+    Math.min(...boxes.map((b) => b[1])),
+    Math.max(...boxes.map((b) => b[2])),
+    Math.max(...boxes.map((b) => b[3])),
+  ];
+}
+
+/**
+ * Identify results for the visible raster layers under a point, top first.
+ * Layers whose request fails, or that have no pixel there, are left out.
+ *
+ * @param layers - Rasters to query, in tree order.
+ * @param lonLat - The clicked point in WGS84.
+ */
+export async function identifyRasters(
+  layers: LayerMetadata[],
+  [lon, lat]: [number, number],
+): Promise<IdentifyResult[]> {
+  const hits = layers.filter((l) => {
+    const b = l.bbox_lonlat;
+    return (
+      l.provider === "cog" &&
+      (!b || (lon >= b[0] && lon <= b[2] && lat >= b[1] && lat <= b[3]))
+    );
+  });
+  const settled = await Promise.allSettled(
+    hits.map((l) => getPixelValues(l.id, lon, lat)),
+  );
+  return hits.flatMap((layer, i) => {
+    const outcome = settled[i];
+    if (outcome?.status !== "fulfilled" || outcome.value.length === 0) {
+      return [];
+    }
+    const values = outcome.value;
+    const properties: Record<string, unknown> = {};
+    for (const v of values) {
+      const field = values.length > 1 ? `Band ${v.band}` : "Value";
+      properties[field] = v.value;
+      if (v.label) {
+        properties[values.length > 1 ? `${field} class` : "Class"] = v.label;
+      }
+    }
+    return [
+      {
+        layerId: layer.id,
+        layerName: layer.name,
+        geometryType: "Raster",
+        properties,
+      },
+    ];
+  });
+}
+
+const isTyping = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable ||
+    ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName));
+
+/**
+ * Main application component.
  *
  * @public
  */
 function App() {
-  const mapRef = useRef<Map | null>(null);
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [saved] = useState<SavedState>(loadState);
+  const mapElRef = useRef<HTMLDivElement>(null);
+  const controllerRef = useRef<MapController | null>(null);
+
   const [layers, setLayers] = useState<LayerMetadata[]>([]);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
+  const [order, setOrder] = useState<string[]>(saved.order);
+  const [styles, setStyles] = useState<Record<string, LayerStyle>>(
+    saved.styles,
+  );
+  const [legends, setLegends] = useState<Record<string, RasterLegend | null>>(
+    {},
+  );
+  const [fields, setFields] = useState<Record<string, string[]>>({});
+  const [expanded, setExpanded] = useState<Set<string>>(
+    () => new Set([BASEMAP_GROUP]),
+  );
+  const [selected, setSelected] = useState<string | null>(null);
+  const [basemap, setBasemap] = useState(saved.basemap);
+  const [tool, setTool] = useState<Tool>("pan");
+  const [view, setView] = useState<ViewInfo>({
+    zoom: saved.view?.zoom ?? 5,
+    scale: 0,
+    canBack: false,
+    canForward: false,
+  });
+  const [pointer, setPointer] = useState<[number, number] | null>(null);
+  const [identify, setIdentify] = useState<Identify | null>(null);
+  const [measurement, setMeasurement] = useState<string | null>(null);
+  const [propertiesId, setPropertiesId] = useState<string | null>(null);
+  const [uploadOpen, setUploadOpen] = useState(false);
+
+  // Latest persisted state, for saving the view from map callbacks.
+  const persistedRef = useRef({ styles, order, basemap });
+  // Colour ramp each raster legend was fetched for.
+  const legendKeysRef = useRef<Record<string, string>>({});
+  // Layers and their state, for map callbacks.
+  const layerStateRef = useRef({ layers, order, styles });
+  // Number of the latest identify click; older raster answers are dropped.
+  const identifySeqRef = useRef(0);
+  // Raster layers already seen (their legend starts expanded once).
+  const seenRastersRef = useRef(new Set<string>());
+
+  // ------------------------------------------------------------------ map
 
   useEffect(() => {
-    if (!containerRef.current) {
+    if (!mapElRef.current) {
       return undefined;
     }
-    const map = new maplibregl.Map({
-      container: containerRef.current,
-      style: BASE_STYLE,
-      center: [0, 20],
-      zoom: 1.5,
-    });
-    map.addControl(new maplibregl.NavigationControl());
-    mapRef.current = map;
+    const map = new MapController(
+      mapElRef.current,
+      {
+        onPointer: setPointer,
+        onView: (info) => {
+          setView(info);
+          saveState({ ...persistedRef.current, view: map.getView() });
+        },
+        onIdentify: (results, lonLat) => {
+          setIdentify({ results, lonLat });
+          const seq = ++identifySeqRef.current;
+          const { layers: all, order: ids, styles: st } = layerStateRef.current;
+          const byId = new Map(all.map((l) => [l.id, l]));
+          const visible = ids
+            .map((id) => byId.get(id))
+            .filter((l): l is LayerMetadata => !!l && !!st[l.id]?.visible);
+          void identifyRasters(visible, lonLat).then((rasters) => {
+            if (rasters.length > 0 && seq === identifySeqRef.current) {
+              setIdentify((cur) =>
+                cur ? { ...cur, results: [...cur.results, ...rasters] } : cur,
+              );
+            }
+          });
+        },
+        onMeasure: setMeasurement,
+        onFields: (id, names) => setFields((cur) => ({ ...cur, [id]: names })),
+      },
+      saved.view,
+    );
+    controllerRef.current = map;
     return () => {
-      map.remove();
-      mapRef.current = null;
+      map.dispose();
+      controllerRef.current = null;
     };
-  }, []);
+  }, [saved]);
 
-  const fetchLayers = useCallback(() => {
-    listLayers()
-      .then((data) => {
-        setLayers(data);
-        setError(null);
-      })
-      .catch((err: unknown) => setError(errorMessage(err)));
+  useEffect(() => {
+    controllerRef.current?.setBasemap(basemap);
+  }, [basemap]);
+
+  useEffect(() => {
+    controllerRef.current?.setTool(tool);
+  }, [tool]);
+
+  useEffect(() => {
+    controllerRef.current?.sync(layers, order, styles);
+  }, [layers, order, styles]);
+
+  useLayoutEffect(() => {
+    layerStateRef.current = { layers, order, styles };
+  }, [layers, order, styles]);
+
+  useEffect(() => {
+    persistedRef.current = { styles, order, basemap };
+    if (loaded) {
+      saveState({
+        styles,
+        order,
+        basemap,
+        view: controllerRef.current?.getView() ?? saved.view,
+      });
+    }
+  }, [styles, order, basemap, loaded, saved]);
+
+  // Legends of raster layers; refetched when the colour ramp changes.
+  useEffect(() => {
+    for (const layer of layers) {
+      if (geometryKind(layer) !== "raster") {
+        continue;
+      }
+      const ramp = styles[layer.id]?.colormap ?? null;
+      const key = ramp ?? "";
+      if (legendKeysRef.current[layer.id] === key) {
+        continue;
+      }
+      legendKeysRef.current[layer.id] = key;
+      getLegend(layer.id, ramp ?? undefined)
+        .then((legend) => setLegends((cur) => ({ ...cur, [layer.id]: legend })))
+        .catch(() => setLegends((cur) => ({ ...cur, [layer.id]: null })));
+    }
+  }, [layers, styles]);
+
+  // ---------------------------------------------------------------- layers
+
+  const refresh = useCallback(async (): Promise<LayerMetadata[] | null> => {
+    try {
+      const data = await listLayers();
+      const newRasters = data.filter(
+        (l) =>
+          geometryKind(l) === "raster" && !seenRastersRef.current.has(l.id),
+      );
+      for (const layer of newRasters) {
+        seenRastersRef.current.add(layer.id);
+      }
+      setLayers(data);
+      setOrder((cur) => reconcileOrder(cur, data));
+      setStyles((cur) => {
+        const next: Record<string, LayerStyle> = {};
+        data.forEach((layer, index) => {
+          next[layer.id] = { ...defaultStyle(layer, index), ...cur[layer.id] };
+        });
+        return next;
+      });
+      if (newRasters.length > 0) {
+        setExpanded((cur) => new Set([...cur, ...newRasters.map((l) => l.id)]));
+      }
+      setError(null);
+      setLoaded(true);
+      return data;
+    } catch (err: unknown) {
+      setError(errorMessage(err));
+      return null;
+    }
   }, []);
 
   useEffect(() => {
-    fetchLayers();
-  }, [fetchLayers]);
+    void refresh().then((data) => {
+      if (data && !saved.view) {
+        const extent = unionExtent(data);
+        if (extent) {
+          controllerRef.current?.zoomToExtent(extent);
+        }
+      }
+    });
+  }, [refresh, saved]);
 
-  const focusLayer = (layer: LayerMetadata) => {
-    setSelected(layer.id);
-    const map = mapRef.current;
-    if (!map) {
-      return;
-    }
-    addLayerToMap(map, layer);
-    const bbox = layer.bbox_lonlat;
-    if (bbox) {
-      map.fitBounds(
-        [
-          [bbox[0], bbox[1]],
-          [bbox[2], bbox[3]],
-        ],
-        { padding: 32, maxZoom: 16 },
-      );
+  const layerById = (id: string) => layers.find((l) => l.id === id);
+  const treeLayers = order
+    .map(layerById)
+    .filter((l): l is LayerMetadata => !!l);
+
+  const zoomTo = (id: string) => {
+    const layer = layerById(id);
+    if (layer) {
+      controllerRef.current?.zoomToLayer(layer);
     }
   };
 
-  const handleDelete = async (layer: LayerMetadata) => {
+  const remove = async (id: string) => {
+    const layer = layerById(id);
     if (
-      !window.confirm(`Delete layer "${layer.name}"? This cannot be undone.`)
+      !layer ||
+      !window.confirm(
+        `Remove layer "${layer.name}"?\n\nThis deletes it from the server and cannot be undone.`,
+      )
     ) {
       return;
     }
     try {
-      await deleteLayer(layer.id);
-      if (mapRef.current) {
-        removeLayerFromMap(mapRef.current, layer);
-      }
-      setSelected((cur) => (cur === layer.id ? null : cur));
-      setLayers((cur) => cur.filter((l) => l.id !== layer.id));
+      await deleteLayer(id);
+      setLayers((cur) => cur.filter((l) => l.id !== id));
+      setOrder((cur) => cur.filter((x) => x !== id));
+      setStyles((cur) => {
+        const next = { ...cur };
+        delete next[id];
+        return next;
+      });
+      setSelected((cur) => (cur === id ? null : cur));
+      setIdentify((cur) =>
+        cur
+          ? { ...cur, results: cur.results.filter((r) => r.layerId !== id) }
+          : cur,
+      );
+      delete legendKeysRef.current[id];
+      toast.success(`Removed "${layer.name}"`);
     } catch (err: unknown) {
-      setError(`Delete failed: ${errorMessage(err)}`);
+      toast.error(`Remove failed: ${errorMessage(err)}`);
     }
   };
 
+  const onUploaded = (layer?: LayerMetadata | null) => {
+    void refresh().then(() => {
+      if (layer) {
+        setSelected(layer.id);
+        controllerRef.current?.zoomToLayer(layer);
+      }
+    });
+  };
+
+  const updateStyle = (id: string, patch: Partial<LayerStyle>) =>
+    setStyles((cur) => {
+      const style = cur[id];
+      return style ? { ...cur, [id]: { ...style, ...patch } } : cur;
+    });
+
+  const clear = () => {
+    controllerRef.current?.clearGraphics();
+    setMeasurement(null);
+    setIdentify(null);
+  };
+
+  const fullExtent = () => {
+    const extent = unionExtent(layers.filter((l) => styles[l.id]?.visible));
+    if (extent) {
+      controllerRef.current?.zoomToExtent(extent);
+    } else {
+      controllerRef.current?.zoomFull();
+    }
+  };
+
+  // -------------------------------------------------------------- keyboard
+
+  const modalOpen = uploadOpen || propertiesId !== null;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (
+        modalOpen ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        isTyping(e.target)
+      ) {
+        return;
+      }
+      if (e.key === "Escape") {
+        setTool("pan");
+        return;
+      }
+      const next =
+        TOOL_KEYS[e.key.toLowerCase()] ??
+        (e.key === "=" ? "zoomIn" : undefined);
+      if (next) {
+        setTool(next);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [modalOpen]);
+
+  const propertiesLayer = propertiesId ? layerById(propertiesId) : undefined;
+  const propertiesStyle = propertiesId ? styles[propertiesId] : undefined;
+
   return (
     <div class="app">
-      <aside class="sidebar">
-        <div class="sidebar-header">
+      <header class="app-header">
+        <div class="brand">
+          <Icon name="map" size={22} />
           <h1>Map Viewer</h1>
-          <button
-            type="button"
-            class="upload-button"
-            onClick={() => setUploadDialogOpen(true)}
-          >
-            Upload Data
-          </button>
         </div>
-        {error && (
-          <p class="error" role="alert">
-            {error}
-          </p>
+        <MapToolbar
+          tool={tool}
+          canBack={view.canBack}
+          canForward={view.canForward}
+          onTool={setTool}
+          onFullExtent={fullExtent}
+          onBack={() => controllerRef.current?.back()}
+          onForward={() => controllerRef.current?.forward()}
+          onClear={clear}
+        />
+        <span class="header-spacer" />
+        <button
+          type="button"
+          class="button button-primary"
+          onClick={() => setUploadOpen(true)}
+        >
+          <Icon name="add" size={16} /> Add Layer
+        </button>
+      </header>
+
+      <div class="workspace">
+        <LayerTree
+          layers={treeLayers}
+          styles={styles}
+          legends={legends}
+          expanded={expanded}
+          selectedId={selected}
+          basemap={basemap}
+          onSelect={setSelected}
+          onToggleVisible={(id) =>
+            updateStyle(id, { visible: !styles[id]?.visible })
+          }
+          onToggleExpanded={(id) =>
+            setExpanded((cur) => {
+              const next = new Set(cur);
+              if (!next.delete(id)) {
+                next.add(id);
+              }
+              return next;
+            })
+          }
+          onExpandAll={(expand) =>
+            setExpanded((cur) => {
+              const next = new Set(cur);
+              for (const layer of layers) {
+                if (geometryKind(layer) !== "raster") {
+                  continue;
+                }
+                if (expand) {
+                  next.add(layer.id);
+                } else {
+                  next.delete(layer.id);
+                }
+              }
+              return next;
+            })
+          }
+          onDrop={(id, target, after) =>
+            setOrder((cur) => dropInOrder(cur, id, target, after))
+          }
+          onMove={(id, to) => setOrder((cur) => moveInOrder(cur, id, to))}
+          onZoomTo={zoomTo}
+          onProperties={setPropertiesId}
+          onRemove={(id) => void remove(id)}
+          onBasemap={setBasemap}
+          onAdd={() => setUploadOpen(true)}
+        />
+
+        <main class="map-area">
+          <div ref={mapElRef} class={`map tool-${tool}`} aria-label="Map" />
+          {error && (
+            <div class="map-banner" role="alert">
+              <span>Could not load layers: {error}</span>
+              <button
+                type="button"
+                class="button"
+                onClick={() => void refresh()}
+              >
+                Retry
+              </button>
+            </div>
+          )}
+        </main>
+
+        {identify && (
+          <IdentifyPanel
+            results={identify.results}
+            lonLat={identify.lonLat}
+            onClose={() => {
+              setIdentify(null);
+              controllerRef.current?.clearGraphics();
+            }}
+          />
         )}
-        {!error && layers.length === 0 && (
-          <p class="empty">No layers yet. Upload a file to get started.</p>
-        )}
-        <ul>
-          {layers.map((layer) => (
-            <li key={layer.id} class={layer.id === selected ? "selected" : ""}>
-              <div>
-                <strong>{layer.name}</strong>{" "}
-                <small>
-                  (
-                  {layer.provider === "cog"
-                    ? "raster"
-                    : (layer.geom_type ?? "vector")}
-                  )
-                </small>
-              </div>
-              <div class="layer-actions">
-                <button type="button" onClick={() => focusLayer(layer)}>
-                  View
-                </button>
-                <button
-                  type="button"
-                  class="danger"
-                  aria-label={`Delete ${layer.name}`}
-                  onClick={() => void handleDelete(layer)}
-                >
-                  Delete
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </aside>
-      <main ref={containerRef} class="map" />
+      </div>
+
+      <StatusBar
+        pointer={pointer}
+        scale={view.scale}
+        zoom={view.zoom}
+        measurement={measurement}
+        onScale={(scale) => controllerRef.current?.setScale(scale)}
+      />
+
+      {propertiesLayer && propertiesStyle && (
+        <LayerProperties
+          layer={propertiesLayer}
+          style={propertiesStyle}
+          legend={legends[propertiesLayer.id]}
+          fields={fields[propertiesLayer.id] ?? []}
+          onApply={(style) => updateStyle(propertiesLayer.id, style)}
+          onClose={() => setPropertiesId(null)}
+        />
+      )}
+
       <UploadDialog
-        isOpen={uploadDialogOpen}
-        onClose={() => setUploadDialogOpen(false)}
-        onSuccess={fetchLayers}
+        isOpen={uploadOpen}
+        onClose={() => setUploadOpen(false)}
+        onSuccess={onUploaded}
       />
     </div>
   );

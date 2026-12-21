@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from typing import Literal
 
 import pydantic
 
@@ -75,3 +76,40 @@ class JobOut(pydantic.BaseModel):
     layer: LayerOut | None = None
     created_at: str
     updated_at: str
+
+
+class LegendEntry(pydantic.BaseModel):
+    """One legend row: a value (band, class or ramp stop) and its colour."""
+
+    value: float
+    color: str = pydantic.Field(description="CSS colour, #rrggbb")
+    label: str
+
+
+class RasterLegend(pydantic.BaseModel):
+    """How a raster layer's tiles are coloured.
+
+    ``rgb``: one entry per displayed band. ``palette``: one entry per class
+    present in the data. ``continuous``: colour stops from ``min`` to ``max``.
+    """
+
+    kind: Literal["rgb", "palette", "continuous"]
+    entries: list[LegendEntry]
+    min: float | None = None
+    max: float | None = None
+
+
+class PixelValue(pydantic.BaseModel):
+    """The value of one raster band at a point."""
+
+    band: int = pydantic.Field(description="1-based band index")
+    value: float | None = pydantic.Field(description="None where the pixel is nodata")
+    label: str | None = pydantic.Field(
+        default=None, description="Class name from the band's palette tags"
+    )
+
+
+class PixelValues(pydantic.BaseModel):
+    """Band values of a raster layer at a point; empty outside the raster."""
+
+    values: list[PixelValue]

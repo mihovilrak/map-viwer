@@ -38,7 +38,66 @@ export type LayerMetadata = {
   created_at?: string;
 };
 
+/**
+ * Colour ramps the backend can draw a single-band raster with
+ * (`?colormap=` on raster tiles and legends).
+ */
+export const COLOR_RAMPS = [
+  "gray",
+  "viridis",
+  "magma",
+  "inferno",
+  "plasma",
+  "cividis",
+  "turbo",
+  "terrain",
+  "gist_earth",
+  "spectral",
+  "rdylgn",
+  "rdylbu",
+  "coolwarm",
+  "blues",
+  "greens",
+  "reds",
+  "ylorrd",
+] as const;
+
+/** A named colour ramp, see {@link COLOR_RAMPS}. */
+export type ColorRamp = (typeof COLOR_RAMPS)[number];
+
+/** One legend row: a band, palette class or ramp stop and its colour. */
+export type LegendEntry = {
+  value: number;
+  /** CSS colour, `#rrggbb`. */
+  color: string;
+  label: string;
+};
+
+/**
+ * How a raster layer's tiles are coloured (`GET /api/layers/{id}/legend`).
+ *
+ * - `rgb`: one entry per displayed band
+ * - `palette`: one entry per class present in the data
+ * - `continuous`: colour stops from `min` to `max`
+ */
+export type RasterLegend = {
+  kind: "rgb" | "palette" | "continuous";
+  entries: LegendEntry[];
+  min?: number | null;
+  max?: number | null;
+};
+
 /** Response of `POST /api/layers/upload` (HTTP 202). */
+/** The value of one raster band at a point. */
+export type PixelValue = {
+  /** 1-based band index. */
+  band: number;
+  /** `null` where the pixel is nodata. */
+  value: number | null;
+  /** Class name from the raster's palette, if any. */
+  label: string | null;
+};
+
 export type UploadAccepted = {
   job_id: string;
   upload_id: string;
@@ -75,14 +134,55 @@ export const MVT_SOURCE_LAYER = "layer";
 export const vectorTileUrl = (id: string): string =>
   `${apiBase}/tiles/vector/${encodeURIComponent(id)}/{z}/{x}/{y}.pbf`;
 
-/** XYZ template for a raster layer's tiles. */
-export const rasterTileUrl = (id: string): string =>
-  `${apiBase}/tiles/raster/${encodeURIComponent(id)}/{z}/{x}/{y}.png`;
+/**
+ * XYZ template for a raster layer's tiles.
+ *
+ * @param colormap - Colour ramp for single-band rasters without a palette.
+ */
+export const rasterTileUrl = (
+  id: string,
+  colormap?: ColorRamp | null,
+): string =>
+  `${apiBase}/tiles/raster/${encodeURIComponent(id)}/{z}/{x}/{y}.png` +
+  (colormap ? `?colormap=${colormap}` : "");
 
 /** Fetch all layers, oldest first. */
 export async function listLayers(): Promise<LayerMetadata[]> {
   const resp = await axios.get<LayerMetadata[]>(`${apiBase}/api/layers`);
   return resp.data;
+}
+
+/**
+ * Fetch the legend of a raster layer.
+ *
+ * @param colormap - The ramp the tiles are drawn with, if any.
+ */
+export async function getLegend(
+  id: string,
+  colormap?: ColorRamp | null,
+): Promise<RasterLegend> {
+  const resp = await axios.get<RasterLegend>(
+    `${apiBase}/api/layers/${encodeURIComponent(id)}/legend`,
+    colormap ? { params: { colormap } } : undefined,
+  );
+  return resp.data;
+}
+
+/**
+ * Fetch a raster layer's band values at a WGS84 point (identify).
+ *
+ * @returns One entry per band; empty when the point is outside the raster.
+ */
+export async function getPixelValues(
+  id: string,
+  lon: number,
+  lat: number,
+): Promise<PixelValue[]> {
+  const resp = await axios.get<{ values: PixelValue[] }>(
+    `${apiBase}/api/layers/${encodeURIComponent(id)}/value`,
+    { params: { lon, lat } },
+  );
+  return resp.data.values;
 }
 
 /** Delete a layer and its stored data. */

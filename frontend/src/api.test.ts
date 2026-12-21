@@ -6,6 +6,8 @@ import {
   deleteLayer,
   errorMessage,
   getJob,
+  getLegend,
+  getPixelValues,
   listLayers,
   rasterTileUrl,
   uploadLayer,
@@ -29,6 +31,9 @@ describe("URLs", () => {
     expect(rasterTileUrl("r1")).toBe(
       `${apiBase}/tiles/raster/r1/{z}/{x}/{y}.png`,
     );
+    expect(rasterTileUrl("r1", "viridis")).toBe(
+      `${apiBase}/tiles/raster/r1/{z}/{x}/{y}.png?colormap=viridis`,
+    );
     expect(MVT_SOURCE_LAYER).toBe("layer");
   });
 });
@@ -44,6 +49,31 @@ describe("requests", () => {
     axiosSpies.delete.mockResolvedValue({ status: 204 });
     await deleteLayer("v1");
     expect(axiosSpies.delete).toHaveBeenCalledWith(`${apiBase}/api/layers/v1`);
+  });
+
+  it("fetches a legend with an optional colour ramp", async () => {
+    const legend = { kind: "continuous", entries: [], min: 0, max: 1 };
+    axiosSpies.get.mockResolvedValue({ data: legend });
+    await expect(getLegend("r1")).resolves.toEqual(legend);
+    expect(axiosSpies.get).toHaveBeenCalledWith(
+      `${apiBase}/api/layers/r1/legend`,
+      undefined,
+    );
+    await getLegend("r1", "magma");
+    expect(axiosSpies.get).toHaveBeenLastCalledWith(
+      `${apiBase}/api/layers/r1/legend`,
+      { params: { colormap: "magma" } },
+    );
+  });
+
+  it("fetches pixel values", async () => {
+    const values = [{ band: 1, value: 5, label: "Urban" }];
+    axiosSpies.get.mockResolvedValue({ data: { values } });
+    await expect(getPixelValues("r 1", 15.9, 45.8)).resolves.toEqual(values);
+    expect(axiosSpies.get).toHaveBeenCalledWith(
+      `${apiBase}/api/layers/r%201/value`,
+      { params: { lon: 15.9, lat: 45.8 } },
+    );
   });
 
   it("fetches a job", async () => {

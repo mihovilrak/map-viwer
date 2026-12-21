@@ -5,14 +5,15 @@ from __future__ import annotations
 import contextlib
 import logging
 from pathlib import Path
+from typing import Annotated
 
 import fastapi
 
 from app.api import deps
 from app.db.database import LayerRepository
 from app.db.models import LayerMetadata
-from app.schemas import BBoxOut, LayerOut
-from app.services import ingest_vector
+from app.schemas import BBoxOut, LayerOut, PixelValues, RasterLegend
+from app.services import ingest_vector, raster_render
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +44,42 @@ def get_layer_bbox(layer_id: str, repo: deps.RepoDep) -> BBoxOut:
     """Return a layer's extent in EPSG:3857 and EPSG:4326."""
     out = LayerOut.from_metadata(_get_or_404(repo, layer_id))
     return BBoxOut(bbox=out.bbox, bbox_lonlat=out.bbox_lonlat)
+
+
+def _raster_path(repo: LayerRepository, layer_id: str) -> str:
+    """Return the COG path of a raster layer, or raise 400/404."""
+    layer = _get_or_404(repo, layer_id)
+    if layer.provider != "cog":
+        raise fastapi.HTTPException(
+            status_code=400, detail="Only available for raster layers"
+        )
+    if not layer.local_path or not Path(layer.local_path).is_file():
+        raise fastapi.HTTPException(status_code=404, detail="Layer data not found")
+    return layer.local_path
+
+
+@router.get("/{layer_id}/legend", responses={400: {}, 404: {}})
+def get_layer_legend(
+    layer_id: str,
+    repo: deps.RepoDep,
+    colormap: Annotated[raster_render.ColorRamp | None, fastapi.Query()] = None,
+) -> RasterLegend:
+    """Return the legend of a raster layer, matching its tiles.
+
+    Pass the same ``colormap`` as the tile requests to get that ramp's colours.
+    """
+    return raster_render.legend(_raster_path(repo, layer_id), colormap)
+
+
+@router.get("/{layer_id}/value", responses={400: {}, 404: {}})
+def get_pixel_value(
+    layer_id: str,
+    repo: deps.RepoDep,
+    lon: Annotated[float, fastapi.Query(ge=-180, le=180)],
+    lat: Annotated[float, fastapi.Query(ge=-90, le=90)],
+) -> PixelValues:
+    """Return a raster layer's band values at a WGS84 point (identify)."""
+    return raster_render.pixel_values(_raster_path(repo, layer_id), lon, lat)
 
 
 @router.delete(

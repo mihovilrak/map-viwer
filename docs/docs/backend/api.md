@@ -34,6 +34,8 @@ import IframeEmbed from '@site/src/components/IframeEmbed';
 | GET    | `/api/layers`            | All layers, oldest first. |
 | GET    | `/api/layers/{id}`       | One layer. |
 | GET    | `/api/layers/{id}/bbox`  | `{bbox, bbox_lonlat}`. |
+| GET    | `/api/layers/{id}/legend?colormap=` | Raster legend matching the tiles: `{kind, entries, min, max}`. `kind` is `rgb`, `palette` (one entry per class, labels from `class_<value>` band tags) or `continuous` (a ramp from `min` to `max`). Vector layers return **400**. |
+| GET    | `/api/layers/{id}/value?lon=&lat=` | Raster identify: `{values: [{band, value, label}]}` at a WGS84 point; empty outside the raster, `value` is `null` on nodata. Vector layers return **400**; coordinates out of range return **422**. |
 | DELETE | `/api/layers/{id}`       | Delete the layer and its data (table or COG). Returns **204**. |
 
 A layer looks like this (internal table names and file paths are not exposed):
@@ -59,7 +61,11 @@ A layer looks like this (internal table names and file paths are not exposed):
 | Method | Path                                    | Description |
 | ------ | --------------------------------------- | ----------- |
 | GET    | `/tiles/vector/{id}/{z}/{x}/{y}.pbf`    | Mapbox Vector Tile (source layer name `layer`); **204** when the tile is empty. |
-| GET    | `/tiles/raster/{id}/{z}/{x}/{y}.png`    | PNG rendered from the COG; transparent outside the data. |
+| GET    | `/tiles/raster/{id}/{z}/{x}/{y}.png`    | PNG rendered from the COG; transparent outside the data. Optional `?colormap=` applies a colour ramp to single-band rasters without a palette. |
+
+`colormap` is one of `gray`, `viridis`, `magma`, `inferno`, `plasma`,
+`cividis`, `turbo`, `terrain`, `gist_earth`, `spectral`, `rdylgn`, `rdylbu`,
+`coolwarm`, `blues`, `greens`, `reds`, `ylorrd`; anything else returns **422**.
 
 Tiles are sent with `Cache-Control: public, max-age=86400`, and nginx caches
 them in production. Coordinates outside the zoom level's range return 400.

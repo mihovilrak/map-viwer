@@ -1,74 +1,150 @@
 {
-  "type": "FeatureCollection",
-  "name": "sample_points",
-  "crs": {
-    "type": "name",
-    "properties": {
-      "name": "urn:ogc:def:crs:OGC:1.3:CRS84"
-    }
+ "name": "airports",
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Zagreb Franjo Tuđman",
+    "iata": "ZAG",
+    "kind": "international",
+    "runway_m": 3252
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     16.0688,
+     45.7429
+    ]
+   }
   },
-  "features": [
-    {
-      "type": "Feature",
-      "properties": {
-        "id": 1,
-        "name": "New York",
-        "population": 8336817
-      },
-      "geometry": {
-        "type": "Point",
-        "coordinates": [-74.006, 40.7128]
-      }
-    },
-    {
-      "type": "Feature",
-      "properties": {
-        "id": 2,
-        "name": "Los Angeles",
-        "population": 3979576
-      },
-      "geometry": {
-        "type": "Point",
-        "coordinates": [-118.2437, 34.0522]
-      }
-    },
-    {
-      "type": "Feature",
-      "properties": {
-        "id": 3,
-        "name": "Chicago",
-        "population": 2693976
-      },
-      "geometry": {
-        "type": "Point",
-        "coordinates": [-87.6298, 41.8781]
-      }
-    },
-    {
-      "type": "Feature",
-      "properties": {
-        "id": 4,
-        "name": "Houston",
-        "population": 2320268
-      },
-      "geometry": {
-        "type": "Point",
-        "coordinates": [-95.3698, 29.7604]
-      }
-    },
-    {
-      "type": "Feature",
-      "properties": {
-        "id": 5,
-        "name": "Phoenix",
-        "population": 1680992
-      },
-      "geometry": {
-        "type": "Point",
-        "coordinates": [-112.074, 33.4484]
-      }
-    }
-  ]
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Split",
+    "iata": "SPU",
+    "kind": "international",
+    "runway_m": 2550
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     16.298,
+     43.5389
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Dubrovnik",
+    "iata": "DBV",
+    "kind": "international",
+    "runway_m": 3300
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     18.2682,
+     42.5614
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Zadar",
+    "iata": "ZAD",
+    "kind": "international",
+    "runway_m": 2500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     15.3467,
+     44.1083
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Pula",
+    "iata": "PUY",
+    "kind": "international",
+    "runway_m": 2950
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     13.9222,
+     44.8935
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Rijeka",
+    "iata": "RJK",
+    "kind": "international",
+    "runway_m": 2500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     14.5703,
+     45.2169
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Osijek",
+    "iata": "OSI",
+    "kind": "international",
+    "runway_m": 2500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     18.8102,
+     45.4627
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Brač",
+    "iata": "BWK",
+    "kind": "regional",
+    "runway_m": 1760
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     16.6797,
+     43.2857
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Mali Lošinj",
+    "iata": "LSZ",
+    "kind": "regional",
+    "runway_m": 900
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     14.3931,
+     44.5658
+    ]
+   }
+  }
+ ]
 }
-
-

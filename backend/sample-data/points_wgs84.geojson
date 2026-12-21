@@ -1,42 +1,213 @@
 {
-  "type": "FeatureCollection",
-  "crs": {
-    "type": "name",
-    "properties": {
-      "name": "urn:ogc:def:crs:EPSG::4326"
-    }
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Zagreb",
+    "county": "City of Zagreb",
+    "population": 767131,
+    "capital": true
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     15.9819,
+     45.815
+    ]
+   }
   },
-  "features": [
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [0.0, 0.0]
-      },
-      "properties": {
-        "name": "Origin"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [2.0, 48.0]
-      },
-      "properties": {
-        "name": "Paris"
-      }
-    },
-    {
-      "type": "Feature",
-      "geometry": {
-        "type": "Point",
-        "coordinates": [-74.0, 40.7]
-      },
-      "properties": {
-        "name": "New York"
-      }
-    }
-  ]
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Split",
+    "county": "Split-Dalmatia",
+    "population": 160577,
+    "capital": false
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     16.4402,
+     43.5081
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Rijeka",
+    "county": "Primorje-Gorski Kotar",
+    "population": 107964,
+    "capital": false
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     14.4422,
+     45.3271
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Osijek",
+    "county": "Osijek-Baranja",
+    "population": 96313,
+    "capital": false
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     18.6955,
+     45.555
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Zadar",
+    "county": "Zadar",
+    "population": 70779,
+    "capital": false
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     15.2314,
+     44.1194
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Pula",
+    "county": "Istria",
+    "population": 52220,
+    "capital": false
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     13.8496,
+     44.8666
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Slavonski Brod",
+    "county": "Brod-Posavina",
+    "population": 49891,
+    "capital": false
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     18.0158,
+     45.1603
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Karlovac",
+    "county": "Karlovac",
+    "population": 49377,
+    "capital": false
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     15.5553,
+     45.4929
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Varaždin",
+    "county": "Varaždin",
+    "population": 43782,
+    "capital": false
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     16.3366,
+     46.3057
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Šibenik",
+    "county": "Šibenik-Knin",
+    "population": 42599,
+    "capital": false
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     15.8952,
+     43.735
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Sisak",
+    "county": "Sisak-Moslavina",
+    "population": 40185,
+    "capital": false
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     16.3783,
+     45.4872
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Dubrovnik",
+    "county": "Dubrovnik-Neretva",
+    "population": 41562,
+    "capital": false
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     18.0944,
+     42.6507
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Gospić",
+    "county": "Lika-Senj",
+    "population": 11502,
+    "capital": false
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     15.3747,
+     44.5461
+    ]
+   }
+  }
+ ]
 }
-

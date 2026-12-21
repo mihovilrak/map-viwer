@@ -1,29 +1,59 @@
 # Map Viewer frontend
 
-This is a small [Preact](https://preactjs.com/) and TypeScript app that uses
-[MapLibre GL JS](https://maplibre.org/). It lists layers from the backend,
-draws vector (MVT) and raster (PNG) tiles on an OpenStreetMap basemap, and
-uploads files while tracking each ingestion job.
+A [Preact](https://preactjs.com/) and TypeScript desktop-GIS style viewer
+built on [OpenLayers](https://openlayers.org/). It shows the backend's layers
+as vector (MVT) and raster (PNG) tiles over a choice of basemaps and uploads
+files while tracking each ingestion job.
 
-Preact keeps the app code at about **31 kB gzipped**. MapLibre is built as a
-separate, cacheable chunk (about 263 kB gzipped). Vite minifies and
-content-hashes everything it outputs, and nginx serves `/assets/*` with a
-one-year `immutable` cache and gzip.
+## Features
+
+- **Layers panel (QGIS-like):** visibility checkboxes, drag-and-drop draw
+  order, symbol swatches per layer, expandable raster legends (palette
+  classes or a colour ramp), right-click menu (zoom to, properties, move to
+  top/bottom, remove) and a panel toolbar.
+- **Basemaps:** OpenStreetMap, Esri Light/Dark Gray canvas, OpenTopoMap, Esri
+  World Imagery, or none. All keyless.
+- **Layer properties:** symbology (fill, stroke, width, point size, opacity),
+  raster colour ramps, labels from an attribute, layer information.
+- **Map tools:** pan, zoom in/out by box, full extent, previous/next extent,
+  identify (vector attributes and raster pixel values, with class names),
+  measure length and area, clear.
+- **Status bar:** cursor coordinates (decimal or DMS), editable scale, zoom
+  level, CRS. Scale line and overview map on the map.
+- The view is limited to the Web Mercator world (no endless horizontal
+  wrapping). Layer order, styles, basemap and view are kept in
+  `localStorage`.
+
+Vite minifies and content-hashes every output file. OpenLayers is a
+separate cacheable chunk (about 112 kB gzipped; the app itself is about
+44 kB). nginx serves `/assets/*` with a one-year `immutable` cache and gzip.
 
 ## Layout
 
 ```text
 src/
-├── main.tsx                    # mounts <App/> and <Toaster/>
-├── App.tsx                     # map, sidebar, layer list, zoom-to-extent
-├── api.ts                      # typed client for /api/layers and job polling
-├── toast.tsx                   # tiny toast store + <Toaster/> (no dependency)
-├── components/UploadDialog.tsx # drag & drop upload with job progress
-├── index.ts                    # public exports (TypeDoc entry point)
-├── styles.css
-└── test/                       # Vitest setup and MapLibre mocks
-e2e/                            # Playwright smoke test
-nginx.conf                      # production server (static + API proxy, CSP)
+├── main.tsx              # mounts <App/> and <Toaster/>
+├── App.tsx               # layout, layer state, identify, upload/delete
+├── api.ts                # typed client: layers, legends, pixel values, jobs
+├── map/
+│   ├── MapController.ts  # OpenLayers map, layers, tools, view history
+│   ├── basemaps.ts       # basemap definitions
+│   ├── vectorStyle.ts    # OpenLayers styles from a LayerStyle
+│   ├── symbology.ts      # default styles, saved state
+│   └── measure.ts        # length/area/scale/coordinate formatting
+├── components/
+│   ├── LayerTree.tsx     # layers panel, legends, context menu, basemaps
+│   ├── LayerProperties.tsx
+│   ├── MapToolbar.tsx, StatusBar.tsx, IdentifyPanel.tsx
+│   ├── Swatch.tsx        # symbol swatches and raster legend rows
+│   ├── Icons.tsx         # inline SVG icon set
+│   └── UploadDialog.tsx  # drag & drop upload with job progress
+├── toast.tsx             # tiny toast store + <Toaster/> (no dependency)
+├── index.ts              # public exports (TypeDoc entry point)
+├── styles.css            # theme variables and layout
+└── test/                 # Vitest setup and mocks
+e2e/                      # Playwright: upload, legend, identify, remove
+nginx.conf                # production server (static + API proxy, CSP)
 ```
 
 ## Development

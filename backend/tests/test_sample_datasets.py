@@ -20,12 +20,12 @@ pytestmark = pytest.mark.integration
 @pytest.mark.parametrize(
     ("filename", "geom_type", "count", "lonlat"),
     [
-        # Points in New York, Paris and (0, 0).
-        ("points_wgs84.geojson", "MultiPoint", 3, (-74.0, 0.0, 2.0, 48.0)),
-        # UTM 33N line near 15E, 54N.
-        ("lines_utm33n.geojson", "MultiLineString", 1, (15.0, 54.1, 15.4, 54.3)),
-        # Already Web Mercator: whole world.
-        ("polygons_3857.geojson", "MultiPolygon", 1, (-180.0, -85.05, 180.0, 85.05)),
+        # Croatian cities, Pula to Osijek and Dubrovnik to Varaždin.
+        ("points_wgs84.geojson", "MultiPoint", 13, (13.85, 42.65, 18.70, 46.31)),
+        # Motorways in UTM 33N.
+        ("lines_utm33n.geojson", "MultiLineString", 5, (14.46, 43.07, 19.08, 46.39)),
+        # National parks, already Web Mercator.
+        ("polygons_3857.geojson", "MultiPolygon", 8, (13.72, 42.73, 17.63, 45.47)),
     ],
 )
 def test_sample_dataset(

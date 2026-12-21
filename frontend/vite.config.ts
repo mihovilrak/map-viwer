@@ -19,14 +19,19 @@ export default defineConfig({
   build: {
     rolldownOptions: {
       output: {
-        // Keep MapLibre (~1 MB) in its own long-lived chunk so app changes
+        // Keep OpenLayers in its own long-lived chunk so app changes
         // don't invalidate it in browser and nginx caches.
         codeSplitting: {
-          groups: [{ name: "maplibre", test: /node_modules[\\/]maplibre-gl/ }],
+          groups: [
+            {
+              name: "ol",
+              test: /node_modules[\\/](ol|rbush|quickselect|earcut|pbf|color-[a-z]+)[\\/]/,
+            },
+          ],
         },
       },
     },
-    // MapLibre alone is larger than the default 500 kB warning limit.
+    // OpenLayers alone is larger than the default 500 kB warning limit.
     chunkSizeWarningLimit: 1200,
   },
   server: {

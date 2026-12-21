@@ -16,11 +16,16 @@ automatically.
 
 | Export | Kind | Description |
 | --- | --- | --- |
-| `App` | component | Map, layer list, upload and delete actions |
-| `addLayerToMap` / `removeLayerFromMap` | functions | Add/remove a layer's source and style layers on a MapLibre map |
+| `App` | component | Layout, layer state, identify, upload and delete |
+| `MapController` | class | OpenLayers map: layers, basemap, tools, view history |
+| `LayerTree`, `LayerProperties`, `MapToolbar`, `StatusBar`, `IdentifyPanel` | components | The GIS panels and dialogs |
+| `Swatch`, `RasterLegendRows` | components | Symbol swatches and raster legends |
 | `UploadDialog` | component | Validated upload with progress and job polling |
+| `BASEMAPS`, `basemapById` | constant / function | Basemap definitions |
+| `defaultStyle`, `loadState`, `saveState`, `LayerStyle` | functions / type | Symbology and persisted state |
+| `formatLength`, `formatArea`, `formatScale`, `parseScale`, `formatLonLat` | functions | Measurement and coordinate formatting |
 | `toast`, `Toaster` | function / component | Minimal toast notifications (success, error, loading) |
-| `LayerMetadata`, `UploadAccepted`, `Job`, `BBox` | types | Mirrors of the backend response models |
-| `listLayers`, `uploadLayer`, `getJob`, `deleteLayer` | functions | Typed axios client for the backend API |
+| `LayerMetadata`, `RasterLegend`, `PixelValue`, `UploadAccepted`, `Job`, `BBox` | types | Mirrors of the backend response models |
+| `listLayers`, `getLegend`, `getPixelValues`, `uploadLayer`, `getJob`, `deleteLayer` | functions | Typed axios client for the backend API |
 | `vectorTileUrl`, `rasterTileUrl` | functions | Tile URL templates for a layer |
 | `errorMessage` | function | Human-readable message from an API error |

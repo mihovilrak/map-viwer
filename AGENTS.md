@@ -2,8 +2,8 @@
 
 Guidance for AI coding agents working in this repository.
 
-Map Viewer: upload vector/raster GIS files, view them as tiles on a MapLibre
-map. FastAPI + PostGIS backend, Preact frontend, nginx in production.
+Map Viewer: upload vector/raster GIS files, view them as tiles on an
+OpenLayers map with a QGIS-style layer panel. FastAPI + PostGIS backend, Preact frontend, nginx in production.
 
 ## Commands
 
@@ -56,16 +56,19 @@ docker compose -f infra/docker-compose.test.yml down -v
   inspection via `/vsizip/`, never extracted), `ingest_vector.py` (ogr2ogr to
   `layer_data.vec_<id>`), `ingest_raster.py` (one `gdalwarp -of COG` pass),
   `ingestion_job.py` (JSON job files), `upload_storage.py`,
-  `vector_tiles.py` (`ST_AsMVT`, source layer `layer`).
+  `vector_tiles.py` (`ST_AsMVT`, source layer `layer`), `raster_render.py`
+  (rio-tiler PNG tiles, colour ramps, legend, pixel values).
 - `app/db/`: `LayerMetadata` dataclass and `LayerRepository` protocol with
   Postgres and in-memory implementations.
 - `app/schemas.py`: public response models (`LayerOut` hides table names and
   file paths).
 - `backend/alembic/`: migrations own the schema. The Docker entrypoint runs
   `alembic upgrade head` unless `SKIP_MIGRATIONS=1`.
-- `frontend/src/`: `App.tsx` (map + layer list), `components/UploadDialog.tsx`
-  (upload, progress, job polling), `api.ts` (typed client, tile URL helpers),
-  `toast.tsx` (own toast module).
+- `frontend/src/`: `App.tsx` (layout, layer state, identify), `map/`
+  (`MapController` wrapping OpenLayers, basemaps, vector styles, symbology,
+  measure), `components/` (`LayerTree`, `LayerProperties`, `MapToolbar`,
+  `StatusBar`, `IdentifyPanel`, `Swatch`, `UploadDialog`), `api.ts` (typed
+  client, tile URL helpers), `toast.tsx` (own toast module).
 - `frontend/nginx.conf`: production server: SPA, proxy to `backend:8000`,
   tile cache, rate limits, security headers/CSP.
 - `infra/`: compose files (dev, prod, test, docs) and a host TLS nginx example.

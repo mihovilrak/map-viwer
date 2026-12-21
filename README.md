@@ -14,7 +14,7 @@ Upload vector or raster geodata and view it on a web map.
 | -------- | ---------------------------------------------------------------- |
 | Backend  | Python 3.15, FastAPI, psycopg 3, Alembic, GDAL, rio-tiler, uv    |
 | Database | PostgreSQL 19 + PostGIS 3.7                                      |
-| Frontend | Preact 11, TypeScript 6, MapLibre GL JS 6, Vite 8                |
+| Frontend | Preact 11, TypeScript 6, OpenLayers 10, Vite 8                   |
 | Serving  | nginx 1.31 (static files + reverse proxy), Docker Compose        |
 | Docs     | Sphinx (Python), TypeDoc, Redoc (OpenAPI), Docusaurus (site)     |
 | Quality  | ruff, ty, pytest + testcontainers; ESLint, Prettier, Vitest      |

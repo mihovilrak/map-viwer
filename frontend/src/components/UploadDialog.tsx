@@ -11,8 +11,15 @@
 
 import type { JSX, TargetedDragEvent } from "preact";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { errorMessage, getJob, uploadLayer, type Job } from "../api";
+import {
+  errorMessage,
+  getJob,
+  uploadLayer,
+  type Job,
+  type LayerMetadata,
+} from "../api";
 import { toast } from "../toast";
+import { Icon } from "./Icons";
 import "./UploadDialog.css";
 
 /** Must match the backend `MAX_UPLOAD_SIZE_BYTES` (default 512 MB). */
@@ -49,8 +56,8 @@ export interface UploadDialogProps {
   isOpen: boolean;
   /** Called when the dialog should close. */
   onClose: () => void;
-  /** Called after ingestion completes successfully. */
-  onSuccess: () => void;
+  /** Called after ingestion completes successfully, with the new layer. */
+  onSuccess: (layer?: LayerMetadata | null) => void;
 }
 
 type Status = "idle" | "uploading" | "processing" | "completed" | "error";
@@ -212,7 +219,7 @@ function UploadDialogBody({
                 `Layer "${job.layer?.name ?? job.layer_name}" is ready`,
                 { id: "upload" },
               );
-              onSuccess();
+              onSuccess(job.layer);
               timerRef.current = window.setTimeout(onClose, 1500);
             } else if (job.status === "failed") {
               fail(`Ingestion failed: ${job.error ?? "unknown error"}`);
@@ -279,10 +286,16 @@ function UploadDialogBody({
   const busy = status === "uploading" || status === "processing";
   const nameError = layerNameError(layerName);
 
+  const kindLabel =
+    file && validateFileType(file.name) === "raster" ? "Raster" : "Vector";
+
   return (
-    <div class="upload-dialog-overlay" onClick={busy ? undefined : onClose}>
+    <div
+      class="modal-backdrop upload-dialog-overlay"
+      onClick={busy ? undefined : onClose}
+    >
       <div
-        class="upload-dialog"
+        class={`modal upload-dialog${dragActive ? " drag-active" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="upload-dialog-title"
@@ -292,21 +305,24 @@ function UploadDialogBody({
         onDragOver={handleDrag}
         onDrop={handleDrop}
       >
-        <div class="upload-dialog-header">
-          <h2 id="upload-dialog-title">Upload Data</h2>
+        <header class="modal-header">
+          <h2 id="upload-dialog-title">
+            <Icon name="addLayer" size={16} /> Add Layer
+          </h2>
           <button
             type="button"
-            class="upload-dialog-close"
+            class="icon-button"
             onClick={onClose}
             aria-label="Close"
+            disabled={busy}
           >
-            ×
+            <Icon name="close" />
           </button>
-        </div>
+        </header>
 
-        <div class="upload-dialog-content">
+        <div class="upload-body">
           {!file ? (
-            <div class={`upload-dropzone ${dragActive ? "drag-active" : ""}`}>
+            <div class="upload-dropzone">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -321,31 +337,50 @@ function UploadDialogBody({
                 accept={[...VECTOR_EXTENSIONS, ...RASTER_EXTENSIONS].join(",")}
               />
               <label for="file-input" class="upload-dropzone-label">
-                <div class="upload-dropzone-icon">📁</div>
-                <div>
-                  <strong>Drag & drop a file here</strong>
-                  <br />
-                  or click to browse
-                </div>
-                <div class="upload-dropzone-hint">
-                  Vector: GeoJSON, GeoPackage, FlatGeobuf, KML, zipped
-                  Shapefile, ... Raster: GeoTIFF, IMG, JPEG2000. Max{" "}
-                  {MAX_FILE_SIZE / 1024 / 1024} MB.
-                </div>
+                <span class="upload-dropzone-icon">
+                  <Icon name="upload" size={28} />
+                </span>
+                <strong>Drag &amp; drop a file here</strong>
+                <span>
+                  or <span class="upload-link">browse</span> your computer
+                </span>
               </label>
+              <dl class="upload-formats">
+                <dt>Vector</dt>
+                <dd>
+                  GeoJSON, GeoPackage, FlatGeobuf, KML, GML, GPX, zipped
+                  Shapefile
+                </dd>
+                <dt>Raster</dt>
+                <dd>GeoTIFF / COG, Erdas IMG, JPEG 2000</dd>
+                <dt>Limit</dt>
+                <dd>
+                  {MAX_FILE_SIZE / 1024 / 1024} MB, reprojected to EPSG:3857
+                </dd>
+              </dl>
             </div>
           ) : (
-            <div class="upload-file-info">
-              <div class="upload-file-name">
-                <strong>{file.name}</strong>
-                <button type="button" onClick={reset} disabled={busy}>
+            <div class="upload-file">
+              <div class="upload-file-card">
+                <Icon name="file" size={28} class="upload-file-icon" />
+                <div class="upload-file-meta">
+                  <strong class="upload-file-name" title={file.name}>
+                    {file.name}
+                  </strong>
+                  <span class="upload-file-size">
+                    {kindLabel} · {(file.size / 1024 / 1024).toFixed(2)} MB
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  class="button"
+                  onClick={reset}
+                  disabled={busy}
+                >
                   Remove
                 </button>
               </div>
-              <div class="upload-file-size">
-                {(file.size / 1024 / 1024).toFixed(2)} MB
-              </div>
-              <div class="upload-layer-name">
+              <div class="field">
                 <label for="layer-name-input">Layer name (optional)</label>
                 <input
                   id="layer-name-input"
@@ -373,41 +408,50 @@ function UploadDialogBody({
                       style={{ width: `${progress}%` }}
                     />
                   </div>
-                  <div class="upload-progress-text">
-                    Uploading... {progress}%
-                  </div>
+                  <div class="upload-progress-text">Uploading… {progress}%</div>
                 </div>
               )}
               {status === "processing" && (
                 <div class="upload-status" role="status">
-                  <div class="upload-status-spinner">⏳</div>
-                  Processing ingestion...
+                  <span class="spinner" aria-hidden="true" />
+                  Processing ingestion (reprojecting and indexing)…
                 </div>
               )}
               {status === "completed" && (
                 <div class="upload-status success" role="status">
-                  ✓ Ingestion completed successfully
+                  <Icon name="check" size={16} /> Ingestion completed
                 </div>
               )}
               {status === "error" && error && (
                 <div class="upload-status error" role="alert">
-                  ✗ {error}
-                </div>
-              )}
-              {(status === "idle" || status === "error") && (
-                <div class="upload-actions">
-                  <button
-                    type="button"
-                    onClick={handleUpload}
-                    disabled={nameError !== null}
-                  >
-                    {status === "error" ? "Retry" : "Upload & Ingest"}
-                  </button>
+                  <Icon name="alert" size={16} /> {error}
                 </div>
               )}
             </div>
           )}
         </div>
+
+        <footer class="modal-footer">
+          <button
+            type="button"
+            class="button"
+            onClick={onClose}
+            disabled={busy}
+          >
+            {status === "completed" ? "Done" : "Cancel"}
+          </button>
+          {file && (status === "idle" || status === "error") && (
+            <button
+              type="button"
+              class="button button-primary"
+              onClick={handleUpload}
+              disabled={nameError !== null}
+            >
+              <Icon name="upload" size={16} />
+              {status === "error" ? "Retry" : "Upload & Ingest"}
+            </button>
+          )}
+        </footer>
       </div>
     </div>
   );

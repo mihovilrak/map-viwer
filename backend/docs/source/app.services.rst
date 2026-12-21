@@ -16,5 +16,6 @@ Submodules
    app.services.ingest_vector
    app.services.ingestion
    app.services.ingestion_job
+   app.services.raster_render
    app.services.upload_storage
    app.services.vector_tiles

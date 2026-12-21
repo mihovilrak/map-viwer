@@ -64,9 +64,10 @@ add_header Referrer-Policy "strict-origin-when-cross-origin" always;
 add_header Content-Security-Policy $csp always;
 ```
 
-The default `$csp` allows only same-origin scripts, `blob:` workers for
-MapLibre, and OpenStreetMap basemap tiles. If you change the basemap, update
-`img-src` and `connect-src`.
+The default `$csp` allows only same-origin scripts, no workers, and images
+from the basemap hosts (`tile.openstreetmap.org`, `*.tile.opentopomap.org`,
+`server.arcgisonline.com`). If you add a basemap in
+`frontend/src/map/basemaps.ts`, add its host to `img-src` and `connect-src`.
 
 ### Compression
 

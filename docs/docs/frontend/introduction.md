@@ -1,16 +1,43 @@
 # Frontend Documentation
 
-The frontend is a small [Preact](https://preactjs.com/) + TypeScript + Vite
-application that renders layers with [MapLibre GL JS](https://maplibre.org/).
-Preact keeps the app bundle at about 31 kB gzipped; MapLibre ships as its own
-chunk (~263 kB gzipped) so it stays cached across app releases.
+The frontend is a [Preact](https://preactjs.com/) + TypeScript + Vite
+application with a desktop-GIS layout built on
+[OpenLayers](https://openlayers.org/). OpenLayers ships as its own chunk
+(about 112 kB gzipped) so it stays cached across app releases; the app code
+is about 44 kB gzipped.
+
+## Features
+
+- **Layers panel** in the style of QGIS: visibility checkboxes, drag-and-drop
+  draw order, a symbol swatch per layer, expandable raster legends (palette
+  classes or a colour ramp), a right-click menu (zoom to, properties, move to
+  top/bottom, remove) and a basemap group.
+- **Basemaps:** OpenStreetMap, Esri Light/Dark Gray canvas, OpenTopoMap, Esri
+  World Imagery, or none. All work without an API key.
+- **Layer properties:** fill, stroke, stroke width, point size, opacity,
+  raster colour ramp, labels from an attribute, layer information.
+- **Map tools:** pan, zoom in/out by box, full extent, previous/next extent,
+  identify (vector attributes and raster pixel values with class names),
+  measure length and area.
+- **Status bar:** pointer coordinates (decimal or DMS), editable scale, zoom
+  level and CRS; scale line and overview map on the map.
+- The view is constrained to the Web Mercator world extent. Layer order,
+  styles, basemap and view are saved in `localStorage`.
 
 ## Structure
 
 | Path | Purpose |
 | --- | --- |
 | `src/main.tsx` | Entry point: renders `<App />` and `<Toaster />` |
-| `src/App.tsx` | Map, layer list, zoom-to-layer, delete |
+| `src/App.tsx` | Layout, layer state, identify, upload and delete |
+| `src/map/MapController.ts` | OpenLayers map: tile layers, tools, view history |
+| `src/map/basemaps.ts` | Basemap definitions |
+| `src/map/vectorStyle.ts`, `symbology.ts` | Layer styles and saved state |
+| `src/map/measure.ts` | Length, area, scale and coordinate formatting |
+| `src/components/LayerTree.tsx` | Layers panel, legends, context menu, basemaps |
+| `src/components/LayerProperties.tsx` | Layer properties dialog |
+| `src/components/MapToolbar.tsx`, `StatusBar.tsx`, `IdentifyPanel.tsx` | Map tools, status bar, identify results |
+| `src/components/Swatch.tsx` | Symbol swatches and raster legend rows |
 | `src/components/UploadDialog.tsx` | Validated upload with progress and job polling |
 | `src/api.ts` | Typed axios client and tile URL helpers |
 | `src/toast.tsx` | Minimal toast notifications (no third-party dependency) |
@@ -46,9 +73,12 @@ export type LayerMetadata = {
 - **`cog`** – raster converted to a Cloud Optimized GeoTIFF; tiles come from
   `/tiles/raster/{id}/{z}/{x}/{y}.png` (rio-tiler).
 
-Use `vectorTileUrl(id)` / `rasterTileUrl(id)` from `src/api.ts` instead of
-building URLs by hand. MapLibre expects `bbox_lonlat` for `fitBounds` and
-source `bounds`.
+Use `vectorTileUrl(id)` / `rasterTileUrl(id, colormap)` from `src/api.ts`
+instead of building URLs by hand. The map zooms to `bbox` (EPSG:3857, the map
+projection); `bbox_lonlat` is used for quick point-in-extent checks.
+
+Raster legends come from `getLegend(id, colormap)` and identify on a raster
+calls `getPixelValues(id, lon, lat)`.
 
 ### Example
 
@@ -82,4 +112,5 @@ npm run lint
 npm run format:check
 npm run test:coverage   # Vitest + Testing Library, 60% coverage floor
 npm run build           # minified, hashed bundles in dist/
+npm run e2e             # Playwright against a running stack
 ```

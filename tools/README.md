@@ -44,6 +44,15 @@ MAP_VIEWER_API_URL=http://localhost:8000 uv run tools/mcp_server.py
 claude mcp add map-viewer -e MAP_VIEWER_API_URL=http://localhost:8000 -- uv run tools/mcp_server.py
 ```
 
+## make_sample_data.py
+
+Regenerates the demo datasets in `backend/sample-data/` (vector layers in
+three CRSs plus synthetic rasters, all over Croatia so they overlap).
+
+```bash
+uv run tools/make_sample_data.py
+```
+
 ## make_cog.sh
 
 Converts a raster to a Cloud Optimized GeoTIFF in EPSG:3857 with the same GDAL

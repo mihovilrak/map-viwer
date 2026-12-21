@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-20 (v0.2.0, unreleased).
+Last updated: 2026-12-21 (v0.2.0, unreleased).
 
 ## Decisions
 
@@ -12,7 +12,7 @@ Last updated: 2026-12-20 (v0.2.0, unreleased).
 - Ingestion runs as a FastAPI background task; job state is kept in JSON files
   on the backend data volume, so the backend runs as a single replica.
 - Alembic owns the database schema; migrations run when the backend starts.
-- Frontend: Preact + TypeScript + Vite + MapLibre GL (Preact instead of React
+- Frontend: Preact + TypeScript + Vite + OpenLayers (Preact instead of React
   to keep the bundle small).
 - Tooling: uv, ruff, ty, pytest, Sphinx (backend); npm, ESLint, Prettier,
   Vitest, Playwright, TypeDoc (frontend); Docusaurus (docs site).
@@ -32,10 +32,14 @@ Last updated: 2026-12-20 (v0.2.0, unreleased).
 - [x] Housekeeping: finished job files expire (`JOB_RETENTION_HOURS`), orphaned
       uploads are removed on startup.
 - [x] Frontend nginx container runs as a non-root user.
+- [x] OpenLayers map UI: QGIS-style layer tree with swatches and legends,
+      layer styling, basemaps, bounded extent, measure and identify tools.
+- [x] Raster legend and pixel-value endpoints; colour ramps for rasters.
+- [x] Regenerated sample data (`tools/make_sample_data.py`).
 
 ## Possible next steps
 
 - Authentication (there is none; see the HTTP API docs).
 - A real job queue if more than one backend replica is needed.
 - Purge the nginx tile cache for a layer when it is deleted.
-- Layer styling and attribute inspection (feature popups).
+- Save layer styles on the server (they are kept in the browser today).

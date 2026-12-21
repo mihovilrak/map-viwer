@@ -40,18 +40,18 @@ def test_ogr_pg_target_without_password() -> None:
 
 @requires_gdal
 def test_first_vector_layer_geojson() -> None:
-    assert first_vector_layer(str(TESTDATA_DIR / "sample.geojson")) == "sample_points"
+    assert first_vector_layer(str(TESTDATA_DIR / "sample.geojson")) == "airports"
 
 
 @requires_gdal
 def test_first_vector_layer_gpkg() -> None:
-    assert first_vector_layer(str(TESTDATA_DIR / "sample.gpkg")) == "us_cities"
+    assert first_vector_layer(str(TESTDATA_DIR / "sample.gpkg")) == "airports"
 
 
 @requires_gdal
 def test_first_vector_layer_vsizip() -> None:
-    source = f"/vsizip/{TESTDATA_DIR / 'sample_shapefile.zip'}/sample_points.shp"
-    assert first_vector_layer(source) == "sample_points"
+    source = f"/vsizip/{TESTDATA_DIR / 'sample_shapefile.zip'}/airports.shp"
+    assert first_vector_layer(source) == "airports"
 
 
 @requires_gdal

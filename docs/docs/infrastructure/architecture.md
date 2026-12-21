@@ -6,7 +6,7 @@ itself; there is no separate tile server.
 
 ```mermaid
 graph LR
-    Browser[Browser<br/>Preact + MapLibre]
+    Browser[Browser<br/>Preact + OpenLayers]
     subgraph frontend[frontend container]
         Nginx[nginx<br/>SPA, proxy, tile cache]
     end
@@ -69,7 +69,7 @@ after that `GET /api/layers/jobs/{job_id}` returns 404.
 
 ```mermaid
 sequenceDiagram
-    participant Map as MapLibre
+    participant Map as OpenLayers
     participant Nginx
     participant API as FastAPI
     participant DB as PostGIS
@@ -95,9 +95,13 @@ sequenceDiagram
 
 ### Frontend (`frontend/`)
 
-Preact 11, TypeScript, MapLibre GL 6, built by Vite 8. Lists layers, adds each
-as a vector (`source-layer: "layer"`) or raster source, uploads files with
-progress and job polling, zooms to a layer's bbox and deletes layers.
+Preact 11, TypeScript, OpenLayers 10, built by Vite 8. A desktop-GIS layout:
+a QGIS-style layers panel with swatches and raster legends, basemap switcher,
+map tools (zoom box, extent history, identify, measure), a status bar with
+coordinates and scale, a layer properties dialog for symbology and labels,
+and an upload dialog with progress and job polling. Vector layers are MVT
+tile layers (source layer `layer`) styled in the browser; rasters are PNG
+tiles rendered by the backend.
 
 ### Backend (`backend/`)
 

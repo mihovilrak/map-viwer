@@ -12,6 +12,10 @@ Each tests reprojection to EPSG:3857 at ingest time:
 | `lines_utm33n.geojson`  | LineStrings | EPSG:32633 (UTM zone 33N)       |
 | `polygons_3857.geojson` | Polygons    | EPSG:3857 (already the target)  |
 
+All samples cover Croatia (cities, motorways, national parks, airports, a
+synthetic elevation model and a land-cover raster), so they overlap on the
+map. Regenerate them with `uv run tools/make_sample_data.py`.
+
 ## Format samples
 
 [`testdata/`](testdata/README.md) has one file per supported input format

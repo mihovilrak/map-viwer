@@ -1,0 +1,139 @@
+/**
+ * Turn a {@link LayerStyle} into an OpenLayers style function.
+ *
+ * @module
+ */
+
+import type { FeatureLike } from "ol/Feature";
+import CircleStyle from "ol/style/Circle";
+import Fill from "ol/style/Fill";
+import Stroke from "ol/style/Stroke";
+import Style from "ol/style/Style";
+import Text from "ol/style/Text";
+
+import { type LayerStyle, withAlpha } from "./symbology";
+
+/** Geometry family of a feature, from its OpenLayers geometry type. */
+export type FeatureFamily = "point" | "line" | "polygon";
+
+/**
+ * Map an OpenLayers geometry type to a family.
+ *
+ * @param type - e.g. `MultiPolygon`, `LineString`.
+ */
+export function featureFamily(type: string): FeatureFamily {
+  if (type.endsWith("Point")) {
+    return "point";
+  }
+  if (type.endsWith("LineString")) {
+    return "line";
+  }
+  return "polygon";
+}
+
+/**
+ * Format an attribute value for a label.
+ *
+ * @param value - Attribute value.
+ */
+export function labelText(value: unknown): string {
+  if (value === null || value === undefined) {
+    return "";
+  }
+  if (typeof value === "number") {
+    return Number.isInteger(value)
+      ? String(value)
+      : value.toLocaleString("en", { maximumFractionDigits: 2 });
+  }
+  return String(value);
+}
+
+/**
+ * Build the base (unlabelled) style of a geometry family.
+ *
+ * @param style - Layer style.
+ * @param family - Geometry family.
+ */
+export function baseStyle(style: LayerStyle, family: FeatureFamily): Style {
+  const stroke = new Stroke({
+    color: style.stroke,
+    width: style.strokeWidth,
+    lineCap: "round",
+    lineJoin: "round",
+  });
+  if (family === "point") {
+    return new Style({
+      image: new CircleStyle({
+        radius: style.pointSize,
+        fill: new Fill({ color: style.fill }),
+        stroke,
+        declutterMode: "none",
+      }),
+    });
+  }
+  if (family === "line") {
+    return new Style({ stroke });
+  }
+  return new Style({
+    fill: new Fill({ color: withAlpha(style.fill, style.fillOpacity) }),
+    stroke,
+  });
+}
+
+/**
+ * Build the label style of a feature.
+ *
+ * @param text - Label text.
+ * @param family - Geometry family; lines get labels along the line.
+ * @param offsetY - Vertical offset (points: above the marker).
+ */
+export function labelStyle(
+  text: string,
+  family: FeatureFamily,
+  offsetY = 0,
+): Style {
+  return new Style({
+    text: new Text({
+      text,
+      font: "600 12px system-ui, -apple-system, 'Segoe UI', sans-serif",
+      fill: new Fill({ color: "#1f2328" }),
+      stroke: new Stroke({ color: "rgba(255, 255, 255, 0.95)", width: 3 }),
+      placement: family === "line" ? "line" : "point",
+      overflow: family === "polygon",
+      offsetY,
+    }),
+  });
+}
+
+/**
+ * Create a style function for a vector layer.
+ *
+ * Base styles are built once per geometry family; label styles are built per
+ * feature because their text differs.
+ *
+ * @param style - Layer style.
+ */
+export function createStyleFunction(
+  style: LayerStyle,
+): (feature: FeatureLike) => Style | Style[] {
+  const cache = new Map<FeatureFamily, Style>();
+  return (feature) => {
+    const geometry = feature.getGeometry();
+    const family = featureFamily(geometry ? geometry.getType() : "Polygon");
+    let base = cache.get(family);
+    if (!base) {
+      base = baseStyle(style, family);
+      cache.set(family, base);
+    }
+    if (!style.labelField) {
+      return base;
+    }
+    const text = labelText(feature.get(style.labelField));
+    if (!text) {
+      return base;
+    }
+    const offsetY =
+      family === "point" ? -(style.pointSize + style.strokeWidth + 8) : 0;
+    return [base, labelStyle(text, family, offsetY)];
+  };
+}

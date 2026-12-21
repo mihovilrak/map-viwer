@@ -48,13 +48,13 @@ def test_vector_upload_tile_delete(
     # Persisted in the layers table and visible through the API.
     assert [item["id"] for item in pg_client.get("/api/layers").json()] == [layer["id"]]
 
-    # "Paris" sample point is at (2E, 48N).
-    tile = TMS.tile(2.0, 48.0, 8)
+    # The "Zagreb" sample point.
+    tile = TMS.tile(15.98, 45.81, 8)
     resp = pg_client.get(f"/tiles/vector/{layer['id']}/{tile.z}/{tile.x}/{tile.y}.pbf")
     assert resp.status_code == 200
     assert resp.headers["content-type"] == "application/vnd.mapbox-vector-tile"
     assert b"layer" in resp.content  # MVT layer name
-    assert b"name" in resp.content  # feature attributes are encoded
+    assert b"Zagreb" in resp.content  # feature attributes are encoded
 
     # A tile far away from every point is empty.
     far = TMS.tile(150.0, -60.0, 8)

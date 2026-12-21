@@ -90,7 +90,8 @@ def test_render_mvt_attributes_and_buffer(
     try:
         world = vector_tiles.render_mvt(pg_pool, layer.table_name, 0, 0, 0)
         assert world
-        assert b"New York" in world or b"Paris" in world
+        assert b"Zagreb" in world
+        assert b"population" in world  # attributes are encoded
         # z=2 tile (3, 3) is the south-east Pacific: no points.
         assert vector_tiles.render_mvt(pg_pool, layer.table_name, 2, 3, 3) == b""
     finally:

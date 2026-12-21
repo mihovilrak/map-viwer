@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from psycopg import errors as pg_errors
 from rasterio.io import MemoryFile
 from rasterio.transform import from_bounds
+from rio_tiler.colormap import cmap
 
 from app.api import tiles
 from app.db.database import InMemoryLayerRepository
@@ -183,6 +184,158 @@ def test_raster_tile_rescales_non_uint8(
     assert img.shape[0] == 2  # gray + alpha
     assert img[0, 128, 128] == pytest.approx(127, abs=2)
     assert img[1, 128, 128] == 255
+
+
+def test_raster_tile_applies_color_ramp(
+    client: TestClient, add_raster: Callable[[Path], None], tmp_path: Path
+) -> None:
+    data = np.full((1, 64, 64), 1500, dtype="uint16")
+    add_raster(_write_raster(tmp_path / "dem.tif", data, nodata=0, stats=(1000, 2000)))
+    img = _png(client.get("/tiles/raster/r/0/0/0.png?colormap=viridis"))
+    assert img.shape[0] == 4  # RGBA
+    expected = cmap.get("viridis")[127]
+    assert tuple(img[:3, 128, 128]) == pytest.approx(expected[:3], abs=8)
+    assert img[3, 128, 128] == 255
+
+
+def test_raster_tile_rejects_unknown_color_ramp(
+    client: TestClient, add_raster: Callable[[Path], None], tmp_path: Path
+) -> None:
+    data = np.full((1, 16, 16), 10, dtype="uint8")
+    add_raster(_write_raster(tmp_path / "small.tif", data, nodata=0))
+    assert client.get("/tiles/raster/r/0/0/0.png?colormap=nope").status_code == 422
+
+
+def test_legend_continuous_uses_stats_and_ramp(
+    client: TestClient, add_raster: Callable[[Path], None], tmp_path: Path
+) -> None:
+    data = np.full((1, 16, 16), 1500, dtype="uint16")
+    add_raster(_write_raster(tmp_path / "dem.tif", data, stats=(1000, 2000)))
+
+    gray = client.get("/api/layers/r/legend").json()
+    assert gray["kind"] == "continuous"
+    assert (gray["min"], gray["max"]) == (1000, 2000)
+    assert [e["color"] for e in gray["entries"]][::4] == ["#000000", "#ffffff"]
+
+    viridis = client.get("/api/layers/r/legend?colormap=viridis").json()
+    r, g, b, _ = cast("tuple[int, int, int, int]", cmap.get("viridis")[255])
+    assert viridis["entries"][-1] == {
+        "value": 2000,
+        "color": f"#{r:02x}{g:02x}{b:02x}",
+        "label": "2000",
+    }
+
+
+def test_legend_palette_lists_present_classes(
+    client: TestClient, add_raster: Callable[[Path], None], tmp_path: Path
+) -> None:
+    path = tmp_path / "classes.tif"
+    data = np.zeros((1, 32, 32), dtype="uint8")
+    data[0, :16] = 1
+    data[0, 16:] = 3
+    _write_raster(path, data, nodata=0)
+    with rasterio.open(path, "r+") as dst:
+        dst.write_colormap(
+            1, {1: (255, 0, 0, 255), 2: (0, 255, 0, 255), 3: (0, 0, 255, 255)}
+        )
+        dst.update_tags(1, class_1="Water")
+    add_raster(path)
+
+    legend = client.get("/api/layers/r/legend").json()
+    assert legend["kind"] == "palette"
+    assert legend["entries"] == [
+        {"value": 1, "color": "#ff0000", "label": "Water"},
+        {"value": 3, "color": "#0000ff", "label": "3"},
+    ]
+
+
+def test_legend_rgb(
+    client: TestClient, add_raster: Callable[[Path], None], tmp_path: Path
+) -> None:
+    data = np.full((3, 16, 16), 100, dtype="uint8")
+    add_raster(_write_raster(tmp_path / "rgb.tif", data))
+    legend = client.get("/api/layers/r/legend").json()
+    assert legend["kind"] == "rgb"
+    assert [e["label"] for e in legend["entries"]] == ["Band 1", "Band 2", "Band 3"]
+
+
+def test_legend_errors(
+    client: TestClient,
+    repo: InMemoryLayerRepository,
+    make_layer: Callable[..., LayerMetadata],
+    add_raster: Callable[[Path], None],
+    tmp_path: Path,
+) -> None:
+    assert client.get("/api/layers/missing/legend").status_code == 404
+    repo.add(make_layer(id="v"))
+    resp = client.get("/api/layers/v/legend")
+    assert resp.status_code == 400
+    assert "raster" in resp.json()["detail"]
+    add_raster(tmp_path / "gone.tif")
+    assert client.get("/api/layers/r/legend").status_code == 404
+    assert client.get("/api/layers/r/legend?colormap=nope").status_code == 422
+
+
+def test_pixel_value_palette_label_and_nodata(
+    client: TestClient, add_raster: Callable[[Path], None], tmp_path: Path
+) -> None:
+    path = tmp_path / "classes.tif"
+    data = np.zeros((1, 32, 32), dtype="uint8")
+    data[0, :16] = 1  # northern half; southern half stays nodata
+    _write_raster(path, data, nodata=0)
+    with rasterio.open(path, "r+") as dst:
+        dst.write_colormap(1, {1: (255, 0, 0, 255)})
+        dst.update_tags(1, class_1="Water")
+    add_raster(path)
+
+    north = client.get("/api/layers/r/value?lon=5&lat=5").json()
+    assert north == {"values": [{"band": 1, "value": 1, "label": "Water"}]}
+    south = client.get("/api/layers/r/value?lon=5&lat=-5").json()
+    assert south == {"values": [{"band": 1, "value": None, "label": None}]}
+
+
+def test_pixel_value_rgb_and_outside(
+    client: TestClient, add_raster: Callable[[Path], None], tmp_path: Path
+) -> None:
+    data = np.stack([np.full((8, 8), v, dtype="float32") for v in (1.5, 2, 3)])
+    path = tmp_path / "rgb.tif"
+    with rasterio.open(
+        path,
+        "w",
+        driver="GTiff",
+        width=8,
+        height=8,
+        count=3,
+        dtype="float32",
+        crs="EPSG:3857",
+        transform=from_bounds(0, 0, 1000, 1000, 8, 8),
+    ) as dst:
+        dst.write(data)
+    add_raster(path)
+
+    inside = client.get("/api/layers/r/value?lon=0.004&lat=0.004").json()
+    assert [(v["band"], v["value"]) for v in inside["values"]] == [
+        (1, 1.5),
+        (2, 2),
+        (3, 3),
+    ]
+    assert client.get("/api/layers/r/value?lon=20&lat=20").json() == {"values": []}
+
+
+def test_pixel_value_errors(
+    client: TestClient,
+    repo: InMemoryLayerRepository,
+    make_layer: Callable[..., LayerMetadata],
+    add_raster: Callable[[Path], None],
+    tmp_path: Path,
+) -> None:
+    assert client.get("/api/layers/missing/value?lon=0&lat=0").status_code == 404
+    repo.add(make_layer(id="v"))
+    assert client.get("/api/layers/v/value?lon=0&lat=0").status_code == 400
+    add_raster(tmp_path / "gone.tif")
+    assert client.get("/api/layers/r/value?lon=0&lat=0").status_code == 404
+    assert client.get("/api/layers/r/value?lon=200&lat=0").status_code == 422
+    assert client.get("/api/layers/r/value?lon=0").status_code == 422
 
 
 def test_raster_tile_outside_bounds_is_transparent(

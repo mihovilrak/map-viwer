@@ -86,7 +86,7 @@ FROM (
 WHERE mvt.geom IS NOT NULL;
 ```
 
-Every tile contains one MVT layer named `layer` (the MapLibre `source-layer`).
+Every tile contains one MVT layer named `layer` (the `source-layer` clients select).
 Empty tiles return HTTP 204.
 
 See the [PostGIS reference](./postgis-reference.md) for more queries and the

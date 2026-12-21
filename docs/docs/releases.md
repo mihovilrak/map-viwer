@@ -10,11 +10,23 @@ rendered by PostGIS directly.
 - PostgreSQL 19 + PostGIS 3.7, Python 3.15, Node.js 26, nginx 1.31.
 - Backend tooling: uv and `pyproject.toml`, ruff, ty, pytest, Sphinx.
 - Frontend: Preact 11 (instead of React; about a third of the bundle size),
-  Vite 8, MapLibre GL 6, TypeScript 6, ESLint 10, Vitest 5.
+  Vite 8, OpenLayers 10, TypeScript 6, ESLint 10, Vitest 5.
 - Docs site: Docusaurus 3.10.
 
 ### Features and fixes
 
+- GIS-style map UI on OpenLayers: a QGIS-like layer tree (visibility
+  checkboxes, drag to reorder, context menu, zoom to layer) with
+  symbology swatches and raster legends; a layer properties panel (fill,
+  stroke, point size, opacity, raster colour ramps); basemap switcher (OpenStreetMap,
+  OpenTopoMap, Esri light/dark gray and imagery, none); a map extent bounded
+  to the world; tools for zoom, full extent, distance and area measurement,
+  and identify (vector attributes and raster pixel values); a status bar with
+  cursor coordinates, scale and zoom.
+- New endpoints: `GET /api/layers/{id}/legend`, `GET /api/layers/{id}/value`
+  and an optional `colormap` on raster tiles.
+- New sample data (`tools/make_sample_data.py`) that ingests and displays
+  correctly.
 - Uploads are ingested in the background (`202` plus job polling) with an
   upload progress bar; jobs left unfinished by a restart are marked failed.
 - Housekeeping: finished job files are deleted after `JOB_RETENTION_HOURS`
