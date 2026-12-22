@@ -4,11 +4,15 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
-from collections.abc import Generator, Sequence
-from typing import Annotated, Any
+import os
+import re
+import urllib.parse
+from collections.abc import Generator, Iterator, Sequence
+from typing import IO, Annotated, Any
 
 import fastapi
 import pydantic
+from fastapi.responses import StreamingResponse
 
 from app.api import deps
 from app.db.database import LayerRepository
@@ -34,8 +38,8 @@ class FieldOut(pydantic.BaseModel):
     kind: ValueType = pydantic.Field(description="Type in expressions")
 
 
-class RowsIn(pydantic.BaseModel):
-    """Which rows to return."""
+class RowFilterIn(pydantic.BaseModel):
+    """Which rows to export, and in which order."""
 
     filter: str | None = None
     sort: str | None = None
@@ -43,6 +47,11 @@ class RowsIn(pydantic.BaseModel):
     selected: list[Fid] = []
     only_selected: bool = False
     selected_first: bool = False
+
+
+class RowsIn(RowFilterIn):
+    """Which rows to return."""
+
     offset: int = pydantic.Field(default=0, ge=0, lt=2**63)
     limit: int = pydantic.Field(default=100, ge=1)
 
@@ -97,6 +106,30 @@ class FieldNamesIn(pydantic.BaseModel):
     """Fields to delete."""
 
     names: list[str] = pydantic.Field(min_length=1)
+
+
+class RenameIn(pydantic.BaseModel):
+    """A field to rename."""
+
+    name: str
+    new_name: str
+
+
+class CellIn(pydantic.BaseModel):
+    """A single value to write."""
+
+    fid: Fid
+    field: str
+    value: str | None = pydantic.Field(
+        description="New value as text (dates as YYYY-MM-DD); null clears it"
+    )
+
+
+class CellOut(pydantic.BaseModel):
+    """The stored value."""
+
+    layer: LayerOut
+    value: Any
 
 
 class CalculateIn(pydantic.BaseModel):
@@ -261,6 +294,77 @@ def delete_fields(
     with _http_errors():
         version = attributes.delete_fields(pool, layer.id, table, body.names)
     return _changed(layer, version)
+
+
+@router.post("/fields/rename", responses=_CHANGE_RESPONSES)
+def rename_field(
+    layer_id: str, body: RenameIn, repo: deps.RepoDep, pool: deps.PoolDep
+) -> LayerOut:
+    """Rename a field."""
+    layer, table = _vector_layer(repo, layer_id)
+    with _http_errors():
+        version = attributes.rename_field(
+            pool, layer.id, table, body.name, body.new_name
+        )
+    return _changed(layer, version)
+
+
+@router.post("/cell", responses=_CHANGE_RESPONSES)
+def set_value(
+    layer_id: str, body: CellIn, repo: deps.RepoDep, pool: deps.PoolDep
+) -> CellOut:
+    """Write a single value of one feature."""
+    layer, table = _vector_layer(repo, layer_id)
+    with _http_errors():
+        version, value = attributes.set_value(
+            pool, layer.id, table, fid=body.fid, field=body.field, value=body.value
+        )
+    return CellOut(layer=_changed(layer, version), value=value)
+
+
+def _chunks(file: IO[bytes]) -> Iterator[bytes]:
+    with file:
+        while chunk := file.read(64 * 1024):
+            yield chunk
+
+
+def _attachment(name: str) -> str:
+    """Return a Content-Disposition header for a CSV file named after a layer."""
+    stem = re.sub(r'[\x00-\x1f\x7f<>:"/\\|?*]', "_", name).strip(" .") or "layer"
+    plain = re.sub(r"[^A-Za-z0-9 ._-]", "_", stem)
+    quoted = urllib.parse.quote(f"{stem}.csv", safe="", errors="replace")
+    return f"attachment; filename=\"{plain}.csv\"; filename*=UTF-8''{quoted}"
+
+
+@router.post(
+    "/export",
+    response_class=StreamingResponse,
+    responses={**_RESPONSES, 200: {"content": {"text/csv": {}}}},
+)
+def export_csv(
+    layer_id: str,
+    body: RowFilterIn,
+    repo: deps.RepoDep,
+    pool: deps.PoolDep,
+    settings: deps.SettingsDep,
+) -> StreamingResponse:
+    """Download the attribute table as CSV, without geometry."""
+    layer, table = _vector_layer(repo, layer_id)
+    _check_selection(settings, body.selected)
+    with _http_errors():
+        file = attributes.export_csv(
+            pool, table, attributes.RowQuery(**body.model_dump())
+        )
+    size = file.seek(0, os.SEEK_END)
+    file.seek(0)
+    return StreamingResponse(
+        _chunks(file),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": _attachment(layer.name),
+            "Content-Length": str(size),
+        },
+    )
 
 
 @router.post("/calculate", responses=_CHANGE_RESPONSES)

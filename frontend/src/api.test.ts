@@ -8,6 +8,7 @@ import {
   deleteFields,
   deleteLayer,
   errorMessage,
+  exportCsv,
   getJob,
   getLegend,
   getPixelValues,
@@ -15,7 +16,9 @@ import {
   getSelectionBBox,
   listLayers,
   rasterTileUrl,
+  renameField,
   selectFeatures,
+  setCell,
   uploadLayer,
   vectorTileUrl,
 } from "./api";
@@ -183,5 +186,41 @@ describe("attribute table requests", () => {
     const request = { field: "x", expression: "1" };
     await calculateField("a b", request);
     expect(axiosSpies.post).toHaveBeenLastCalledWith(url("calculate"), request);
+    await renameField("a b", "x", "y");
+    expect(axiosSpies.post).toHaveBeenLastCalledWith(url("fields/rename"), {
+      name: "x",
+      new_name: "y",
+    });
+    await setCell("a b", 3, "x", null);
+    expect(axiosSpies.post).toHaveBeenLastCalledWith(url("cell"), {
+      fid: 3,
+      field: "x",
+      value: null,
+    });
+  });
+
+  it("exports CSV and unpacks errors sent as a blob", async () => {
+    const file = new Blob(["fid"]);
+    axiosSpies.post.mockResolvedValueOnce({ data: file });
+    await expect(exportCsv("a b", { filter: "x > 1" })).resolves.toBe(file);
+    expect(axiosSpies.post).toHaveBeenLastCalledWith(
+      url("export"),
+      { filter: "x > 1" },
+      { responseType: "blob" },
+    );
+    for (const [body, message] of [
+      ['{"detail":"Unknown field"}', "Unknown field"],
+      ["<html>", "Request failed"],
+    ]) {
+      const error = Object.assign(axiosError(""), {
+        message: "Request failed",
+        response: { status: 400, data: new Blob([body]) },
+      });
+      axiosSpies.post.mockRejectedValueOnce(error);
+      const caught: unknown = await exportCsv("a b", {}).catch(
+        (err: unknown) => err,
+      );
+      expect(errorMessage(caught)).toBe(message);
+    }
   });
 });

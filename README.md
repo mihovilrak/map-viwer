@@ -10,8 +10,8 @@ Upload vector or raster geodata and view it on a web map.
   rio-tiler.
 - All data is reprojected to EPSG:3857 when it is ingested.
 - Vector layers have a QGIS-style attribute table: sort, select and filter with
-  expressions, add and delete fields, and a field calculator that saves to
-  PostGIS.
+  expressions, edit cells, add, rename and delete fields, a field calculator
+  that saves to PostGIS, and CSV export.
 
 | Part     | Stack                                                            |
 | -------- | ---------------------------------------------------------------- |

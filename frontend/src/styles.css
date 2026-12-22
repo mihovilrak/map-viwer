@@ -1144,6 +1144,60 @@ textarea {
   font-style: italic;
 }
 
+.attribute-grid td.editable {
+  cursor: text;
+}
+
+.attribute-grid td.editable:hover {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.attribute-grid td.editing {
+  padding: 0;
+}
+
+.cell-editor {
+  display: flex;
+  height: 23px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.cell-editor textarea,
+.cell-editor select {
+  flex: 1;
+  min-width: 0;
+  height: 23px;
+  margin: 0;
+  padding: 3px 7px;
+  overflow: hidden;
+  background: none;
+  border: 0;
+  outline: none;
+  font: inherit;
+  line-height: 17px;
+  resize: none;
+  user-select: text;
+  white-space: pre;
+}
+
+.cell-editor select {
+  padding: 0 4px;
+}
+
+.cell-editor [aria-busy="true"] {
+  opacity: 0.6;
+}
+
+.cell-editor button {
+  padding: 0 6px;
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font-size: 10px;
+  cursor: pointer;
+}
+
 .attribute-grid tbody tr:hover {
   background: var(--row-hover);
 }

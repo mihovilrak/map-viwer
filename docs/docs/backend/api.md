@@ -70,8 +70,11 @@ Only for vector layers; rasters return **400**. Conditions and formulas use the
 | POST   | `/select`         | `{fids}` matching `expression` and `filter`. With `invert` (the current selection), it is returned with every match flipped. |
 | POST   | `/selection/bbox` | `{bbox}` of `fids` in EPSG:3857, or `null`. |
 | POST   | `/fields`         | Add an empty field: `{name, type}`. |
+| POST   | `/fields/rename`  | Rename a field: `{name, new_name}`. **409** if the new name is taken. |
 | POST   | `/fields/delete`  | Delete fields: `{names}`. |
 | POST   | `/calculate`      | Store `expression` in `field` for `fids` (all features if omitted). `new_type` creates the field first. `preview: true` only evaluates the first feature. Returns `{layer, updated, preview_fid, preview_value}`. |
+| POST   | `/cell`           | Change one value: `{fid, field, value}`. `value` is text that is converted to the field's type, or `null`. Returns `{layer, value}` with the value as stored. |
+| POST   | `/export`         | Download rows as CSV (UTF-8 with a byte order mark): `fid` and all fields, without geometry. Same body as `/rows`, without `offset` and `limit`. |
 
 Field types are `text`, `integer`, `decimal`, `boolean`, `date` and `datetime`.
 Changes are permanent, happen completely or not at all, and return the updated

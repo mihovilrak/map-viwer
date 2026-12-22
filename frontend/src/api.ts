@@ -354,6 +354,60 @@ export const deleteFields = (
   names: string[],
 ): Promise<LayerMetadata> => postToLayer(id, "fields/delete", { names });
 
+/** Rename a field of a vector layer. */
+export const renameField = (
+  id: string,
+  name: string,
+  newName: string,
+): Promise<LayerMetadata> =>
+  postToLayer(id, "fields/rename", { name, new_name: newName });
+
+/** Result of {@link setCell}. */
+export type CellResult = {
+  layer: LayerMetadata;
+  /** The value as it was stored. */
+  value: unknown;
+};
+
+/**
+ * Write a single value of a vector layer.
+ *
+ * @param value - Value as text, converted to the field's type; `null` clears it.
+ */
+export const setCell = (
+  id: string,
+  fid: number,
+  field: string,
+  value: string | null,
+): Promise<CellResult> => postToLayer(id, "cell", { fid, field, value });
+
+/**
+ * Export rows of the attribute table as CSV.
+ *
+ * @param query - Filter and order; `offset` and `limit` are ignored.
+ */
+export async function exportCsv(id: string, query: RowsQuery): Promise<Blob> {
+  try {
+    const resp = await axios.post<Blob>(
+      `${apiBase}/api/layers/${encodeURIComponent(id)}/export`,
+      query,
+      { responseType: "blob" },
+    );
+    return resp.data;
+  } catch (err: unknown) {
+    // Errors arrive as a blob too; unpack them for `errorMessage`.
+    if (axios.isAxiosError(err) && err.response?.data instanceof Blob) {
+      const text = await err.response.data.text();
+      try {
+        err.response.data = JSON.parse(text);
+      } catch {
+        // Not JSON, e.g. an error page of the proxy.
+      }
+    }
+    throw err;
+  }
+}
+
 /** Run or preview the field calculator. */
 export const calculateField = (
   id: string,

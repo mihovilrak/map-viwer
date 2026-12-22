@@ -454,6 +454,38 @@ describe("App", () => {
     expect(screen.queryByRole("grid")).toBeNull();
   });
 
+  it("keeps labels of a renamed field", async () => {
+    serveLayers([pointLayer]);
+    servePosts({
+      "fields/rename": () => ({ ...pointLayer, data_version: 2 }),
+    });
+    render(<App />);
+    await screen.findByRole("treeitem", { name: "cities" });
+    act(() =>
+      lastController.callbacks.onFields?.("p1", ["name", "population"]),
+    );
+    fireEvent.dblClick(rowOf("cities"));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("tab", { name: "Labels" }));
+    fireEvent.change(within(dialog).getByRole("combobox"), {
+      target: { value: "name" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "OK" }));
+    fireEvent.click(rowOf("cities"));
+    fireEvent.click(
+      screen.getByRole("button", { name: /open attribute table/i }),
+    );
+    await screen.findByText("city 1");
+    fireEvent.click(screen.getByRole("button", { name: "Rename field…" }));
+    fireEvent.input(screen.getByLabelText("New name"), {
+      target: { value: "title" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Rename" }));
+    await waitFor(() =>
+      expect(syncedStyle("p1")).toMatchObject({ labelField: "title" }),
+    );
+  });
+
   it("drops labels and identify results of a deleted field", async () => {
     serveLayers([pointLayer]);
     servePosts({

@@ -42,7 +42,7 @@ Created by `ogr2ogr` during ingest:
 | `geom`     | Geometry in EPSG:3857, promoted to `Multi*`, GiST index  |
 | *others*   | Source attributes; all become MVT feature properties     |
 
-The attribute table can add and delete attribute columns and update their values
+The attribute table can add, rename and delete attribute columns and update their values
 (`app/services/attributes.py`). `fid` and `geom` cannot be changed.
 
 Deleting a layer drops its table.

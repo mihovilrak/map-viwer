@@ -7,6 +7,7 @@ from collections.abc import Callable
 import pytest
 from fastapi.testclient import TestClient
 
+from app.api.attributes import _attachment
 from app.core import config
 from app.db.database import InMemoryLayerRepository
 from app.db.models import LayerMetadata
@@ -20,6 +21,9 @@ REQUESTS = [
     ("/selection/bbox", {"fids": [1]}),
     ("/fields", {"name": "a", "type": "text"}),
     ("/fields/delete", {"names": ["a"]}),
+    ("/fields/rename", {"name": "a", "new_name": "b"}),
+    ("/cell", {"fid": 1, "field": "a", "value": None}),
+    ("/export", {}),
     ("/calculate", {"field": "a", "expression": "1"}),
 ]
 
@@ -86,3 +90,21 @@ def test_limits(
         assert client.post(f"{BASE}/rows", json=body).status_code == 422
     resp = client.post(f"{BASE}/fields", json={"name": "a", "type": "geometry"})
     assert resp.status_code == 422
+    # A forgotten value must not clear the cell.
+    resp = client.post(f"{BASE}/cell", json={"fid": 1, "field": "a"})
+    assert resp.status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("name", "header"),
+    [
+        ("towns", "filename=\"towns.csv\"; filename*=UTF-8''towns.csv"),
+        (
+            'a/b"\r\nX: š',
+            "filename=\"a_b___X_ _.csv\"; filename*=UTF-8''a_b___X_%20%C5%A1.csv",
+        ),
+        ("...", "filename=\"layer.csv\"; filename*=UTF-8''layer.csv"),
+    ],
+)
+def test_attachment_name(name: str, header: str) -> None:
+    assert _attachment(name) == f"attachment; {header}"

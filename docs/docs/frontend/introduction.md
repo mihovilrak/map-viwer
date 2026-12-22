@@ -19,8 +19,10 @@ is about 44 kB gzipped.
 - **Attribute table** for vector layers (`F6`, the layer menu or the layer
   toolbar): sorting; selecting by click or
   [expression](../backend/expressions.md); invert, move selection to top, show
-  only selected, zoom to selection; a row filter; adding and deleting fields;
-  and a field calculator. Selected features are yellow on the map. The filter
+  only selected, zoom to selection; a row filter; adding, renaming and
+  deleting fields; a field calculator; and CSV export of the rows in the table
+  or the selected ones. With **Edit cells** on, click a cell (or press `F2`) to
+  change it: `Enter`, `Tab` or leaving the cell saves, `Esc` cancels. Selected features are yellow on the map. The filter
   affects the table only. Field changes are saved in the database for everyone
   and cannot be undone.
 - **Map tools:** pan, zoom in/out by box, full extent, previous/next extent,
@@ -44,7 +46,8 @@ is about 44 kB gzipped.
 | `src/components/LayerTree.tsx` | Layers panel, legends, context menu, basemaps |
 | `src/components/LayerProperties.tsx` | Layer properties dialog |
 | `src/components/AttributeTable.tsx` | Attribute table: rows loaded while scrolling, selection |
-| `src/components/ExpressionEditor.tsx`, `FieldDialogs.tsx` | Select, filter, add/delete field and calculator dialogs |
+| `src/components/ExpressionEditor.tsx`, `FieldDialogs.tsx` | Select, filter, add/rename/delete field and calculator dialogs |
+| `src/components/CellEditor.tsx`, `ExportDialog.tsx` | Editor for a single cell, CSV export dialog |
 | `src/components/Modal.tsx`, `ToolButton.tsx` | Shared dialog frame and toolbar button |
 | `src/components/MapToolbar.tsx`, `StatusBar.tsx`, `IdentifyPanel.tsx` | Map tools, status bar, identify results |
 | `src/components/Swatch.tsx` | Symbol swatches and raster legend rows |

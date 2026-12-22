@@ -264,6 +264,29 @@ const PATHS = {
       <path d="m20.5 9.5-5 5" />
     </>
   ),
+  renameColumn: (
+    <>
+      <path d="M4 3h7v18H4z" />
+      <path d="M4 9h7" />
+      <path d="M4 15h7" />
+      <path d="M15 7h6" />
+      <path d="M18 7v10" />
+      <path d="M15 17h6" />
+    </>
+  ),
+  edit: (
+    <>
+      <path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z" />
+      <path d="m14 7 3 3" />
+    </>
+  ),
+  download: (
+    <>
+      <path d="M12 3v12" />
+      <path d="m7 10 5 5 5-5" />
+      <path d="M4 20h16" />
+    </>
+  ),
   calculator: (
     <>
       <rect x="4" y="2" width="16" height="20" rx="2" />

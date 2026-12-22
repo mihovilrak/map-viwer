@@ -87,6 +87,29 @@ const FUNCTIONS: Snippet[] = [
 export const quoteField = (name: string): string =>
   `"${name.replaceAll('"', '""')}"`;
 
+/** Words that are never field names unless quoted. */
+const KEYWORDS =
+  /^(and|or|not|in|like|ilike|is|null|between|case|when|then|else|end|true|false)$/i;
+
+/**
+ * Use a field's new name in an expression. Texts, functions and keywords
+ * that look like the old name are left alone.
+ */
+export const renameInExpression = (
+  expression: string,
+  from: string,
+  to: string,
+): string =>
+  expression.replace(
+    // Like the tokens of the server: text, field, variable or number, word.
+    /'(?:[^']|'')*'|"(?:[^"]|"")*"|\$[a-z]+|(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?|[\p{L}_][\p{L}\p{N}_]*(\s*\()?/giu,
+    (token: string, call: string | undefined) =>
+      token === quoteField(from) ||
+      (token === from && !call && !KEYWORDS.test(token))
+        ? quoteField(to)
+        : token,
+  );
+
 /** Props of {@link ExpressionEditor}. */
 export type ExpressionEditorProps = {
   value: string;

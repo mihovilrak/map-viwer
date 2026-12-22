@@ -1,6 +1,6 @@
 /**
- * Dialogs that change a vector layer's fields: add, delete and the field
- * calculator. Changes are permanent.
+ * Dialogs that change a vector layer's fields: add, rename, delete and
+ * the field calculator. Changes are permanent.
  *
  * @module
  */
@@ -15,6 +15,7 @@ import {
   type FieldType,
   type LayerField,
   type LayerMetadata,
+  renameField,
 } from "../api";
 import { toast } from "../toast";
 import { ExpressionEditor } from "./ExpressionEditor";
@@ -32,6 +33,9 @@ const TYPES: { value: FieldType; label: string }[] = [
 
 const PREVIEW_DELAY = 400;
 
+/** Old and new name of a renamed field. */
+export type Rename = { from: string; to: string };
+
 /** Props shared by the field dialogs. */
 export type FieldDialogProps = {
   layer: LayerMetadata;
@@ -41,8 +45,13 @@ export type FieldDialogProps = {
    *
    * @param layer - Updated metadata.
    * @param deleted - Names of deleted fields.
+   * @param renamed - The field that was renamed, if any.
    */
-  onChanged: (layer: LayerMetadata, deleted: string[]) => void;
+  onChanged: (
+    layer: LayerMetadata,
+    deleted: string[],
+    renamed?: Rename,
+  ) => void;
   onClose: () => void;
 };
 
@@ -123,6 +132,77 @@ export function AddFieldDialog(props: FieldDialogProps) {
       <p class="hint">
         The field starts empty (NULL). Fill it with the field calculator.
       </p>
+    </Modal>
+  );
+}
+
+/** Rename a field. */
+export function RenameFieldDialog(props: FieldDialogProps) {
+  const { layer, fields, onChanged, onClose } = props;
+  const id = useId();
+  const [from, setFrom] = useState(fields[0]?.name ?? "");
+  const [name, setName] = useState(from);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const to = name.trim();
+
+  const submit = async () => {
+    setBusy(true);
+    try {
+      const updated = await renameField(layer.id, from, to);
+      onChanged(updated, [], { from, to });
+      toast.success(`Renamed "${from}" to "${to}"`);
+      onClose();
+    } catch (err: unknown) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      title="Rename Field"
+      icon="renameColumn"
+      submitLabel="Rename"
+      busy={busy}
+      disabled={!to || to === from}
+      onSubmit={() => void submit()}
+      onClose={onClose}
+    >
+      <div class="form-grid">
+        <label for={`${id}-field`}>Field</label>
+        <select
+          id={`${id}-field`}
+          value={from}
+          onChange={(e) => {
+            setFrom(e.currentTarget.value);
+            setName(e.currentTarget.value);
+            setError(null);
+          }}
+        >
+          {fields.map((f) => (
+            <option key={f.name} value={f.name}>
+              {f.name}
+            </option>
+          ))}
+        </select>
+        <label for={`${id}-name`}>New name</label>
+        <input
+          id={`${id}-name`}
+          type="text"
+          autocomplete="off"
+          value={name}
+          onInput={(e) => {
+            setName(e.currentTarget.value);
+            setError(null);
+          }}
+        />
+      </div>
+      {error && (
+        <p class="form-error" role="alert">
+          {error}
+        </p>
+      )}
     </Modal>
   );
 }

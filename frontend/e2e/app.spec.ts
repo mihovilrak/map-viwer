@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
@@ -150,12 +151,43 @@ test.describe("Map Viewer", () => {
     await expect(row("Zagreb")).toContainText("767");
     await expect(row("Split")).toContainText("NULL");
 
+    // Rename it, correct one cell and export the result.
+    await tool("Rename field…").click();
+    await dialog.getByLabel("Field", { exact: true }).selectOption("thousands");
+    await dialog.getByLabel("New name").fill("in thousands");
+    await dialog.getByRole("button", { name: "Rename", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(
+      grid.getByRole("button", { name: /^in thousands/ }),
+    ).toBeVisible();
+    await tool("Edit cells").click();
+    await row("Split").locator("td").last().click();
+    const cell = grid.getByRole("textbox", { name: /^in thousands of/ });
+    await cell.fill("many");
+    await cell.press("Enter");
+    await expect(page.getByText(/"in thousands" was not saved/)).toBeVisible();
+    await cell.fill("161");
+    await cell.press("Enter");
+    await expect(cell).toBeHidden();
+    await expect(row("Split")).toContainText("161");
+    await tool("Edit cells").click();
+    await tool("Export to CSV…").click();
+    const downloading = page.waitForEvent("download");
+    await dialog.getByRole("button", { name: "Export", exact: true }).click();
+    const file = await downloading;
+    expect(file.suggestedFilename()).toBe(`${name}.csv`);
+    const csv = readFileSync(await file.path(), "utf8");
+    expect(csv.split(/\r?\n/)[0]).toMatch(/^\uFEFF?fid,.*,in thousands$/);
+    expect(csv).toMatch(/Split.*,161\r?\n/);
+
     await tool("Delete fields…").click();
-    await dialog.getByRole("checkbox", { name: /thousands/ }).check();
+    await dialog.getByRole("checkbox", { name: /in thousands/ }).check();
     page.once("dialog", (d) => void d.accept());
     await dialog.getByRole("button", { name: "Delete", exact: true }).click();
     await expect(dialog).toBeHidden();
-    await expect(grid.getByRole("button", { name: /^thousands/ })).toBeHidden();
+    await expect(
+      grid.getByRole("button", { name: /^in thousands/ }),
+    ).toBeHidden();
 
     page.once("dialog", (d) => void d.accept());
     await item.locator(".tree-name").click({ button: "right" });

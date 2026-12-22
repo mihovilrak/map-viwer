@@ -33,6 +33,7 @@ import {
   type RasterLegend,
 } from "./api";
 import { AttributeTable } from "./components/AttributeTable";
+import type { Rename } from "./components/FieldDialogs";
 import { Icon } from "./components/Icons";
 import { IdentifyPanel } from "./components/IdentifyPanel";
 import { LayerProperties } from "./components/LayerProperties";
@@ -474,7 +475,11 @@ function App() {
     });
 
   /** Take over a layer whose fields or values were changed. */
-  const onDataChanged = (layer: LayerMetadata, deleted: string[]) => {
+  const onDataChanged = (
+    layer: LayerMetadata,
+    deleted: string[],
+    renamed?: Rename,
+  ) => {
     const { id } = layer;
     setLayers((cur) => cur.map((l) => (l.id === id ? layer : l)));
     // Read again from the new tiles.
@@ -485,8 +490,14 @@ function App() {
     });
     setStyles((cur) => {
       const style = cur[id];
-      return style?.labelField && deleted.includes(style.labelField)
-        ? { ...cur, [id]: { ...style, labelField: null } }
+      if (!style?.labelField) {
+        return cur;
+      }
+      if (deleted.includes(style.labelField)) {
+        return { ...cur, [id]: { ...style, labelField: null } };
+      }
+      return renamed?.from === style.labelField
+        ? { ...cur, [id]: { ...style, labelField: renamed.to } }
         : cur;
     });
     // Identify results show the old values.

@@ -24,8 +24,9 @@ rendered by PostGIS directly.
   and identify (vector attributes and raster pixel values); a status bar with
   cursor coordinates, scale and zoom.
 - Attribute table for vector layers: sorting, select by expression, invert,
-  move selection to top, show only selected, filter, adding and deleting fields,
-  and a field calculator that writes to PostGIS. See the
+  move selection to top, show only selected, filter, editing single cells,
+  adding, renaming and deleting fields, a field calculator that writes to
+  PostGIS, and CSV export. See the
   [expression reference](./backend/expressions.md).
 - New endpoints: `GET /api/layers/{id}/legend`, `GET /api/layers/{id}/value`
   and an optional `colormap` on raster tiles.

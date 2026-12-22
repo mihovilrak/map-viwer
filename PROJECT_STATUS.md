@@ -35,8 +35,9 @@ Last updated: 2026-12-21 (v0.2.0, unreleased).
 - [x] OpenLayers map UI: QGIS-style layer tree with swatches and legends,
       layer styling, basemaps, bounded extent, measure and identify tools.
 - [x] Raster legend and pixel-value endpoints; colour ramps for rasters.
-- [x] Attribute table for vector layers: sort, select, filter, add and delete
-      fields, field calculator with a small expression language.
+- [x] Attribute table for vector layers: sort, select, filter, edit cells,
+      add, rename and delete fields, field calculator with a small expression
+      language, CSV export.
 - [x] Regenerated sample data (`tools/make_sample_data.py`).
 
 ## Possible next steps
@@ -45,5 +46,4 @@ Last updated: 2026-12-21 (v0.2.0, unreleased).
   HTTP API docs).
 - A real job queue if more than one backend replica is needed.
 - Purge the nginx tile cache for a layer when it is deleted.
-- Attribute table: edit single cells, rename fields, export the selection.
 - Save layer styles on the server (they are kept in the browser today).

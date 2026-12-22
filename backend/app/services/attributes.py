@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import re
+import tempfile
 from collections.abc import Generator, Mapping, Sequence
-from typing import Any, Literal, LiteralString
+from typing import IO, Any, Literal, LiteralString
 
 from psycopg import Connection, sql
 from psycopg import errors as pg_errors
@@ -24,6 +26,9 @@ ID_FIELD = "fid"
 GEOMETRY_FIELD = "geom"
 MAX_NAME_BYTES = 63
 _LOCK_TIMEOUT = "3s"
+_ISO_DATE = re.compile(r"\d{4}-\d{1,2}-\d{1,2}(?:[T ]\d.*)?", re.ASCII)
+_SPOOL_BYTES = 8 * 1024 * 1024
+_UTF8_BOM = b"\xef\xbb\xbf"
 
 FieldType = Literal["text", "integer", "decimal", "boolean", "date", "datetime"]
 """Types offered for new fields."""
@@ -134,6 +139,7 @@ def _errors() -> Generator[None]:
         raise AttributeTableError("The operation took too long") from None
     except (
         pg_errors.DataError,
+        pg_errors.IntegrityError,
         pg_errors.TooManyColumns,
         pg_errors.DependentObjectsStillExist,
         pg_errors.UndefinedFunction,
@@ -194,6 +200,34 @@ def _conditions(
     return sql.SQL("({})").format(sql.SQL(" AND ").join(parts)), params
 
 
+def _where_order(
+    kinds: Mapping[str, ValueType], query: RowQuery
+) -> tuple[sql.Composable, sql.Composable, dict[str, Any]]:
+    """Build the WHERE and ORDER BY parts of a row query."""
+    where, params = _conditions(kinds, query.filter)
+    params["selected"] = list(query.selected)
+    is_selected = sql.SQL("{}.fid = ANY(%(selected)s::bigint[])").format(
+        identifier(ROW_ALIAS)
+    )
+    if query.only_selected:
+        where = sql.SQL("{} AND {}").format(is_selected, where)
+
+    order: list[sql.Composable] = []
+    if query.selected_first and query.selected:
+        order.append(sql.SQL("({}) DESC").format(is_selected))
+    if query.sort is not None:
+        if query.sort not in kinds:
+            raise AttributeTableError(f'Unknown field "{query.sort}"')
+        column: sql.Composable = identifier(ROW_ALIAS, query.sort)
+        if kinds[query.sort] == "other":
+            # Some types (json, for example) have no order of their own.
+            column = sql.SQL("{}::text").format(column)
+        direction = "DESC" if query.descending else "ASC"
+        order.append(sql.SQL("{} {} NULLS LAST").format(column, sql.SQL(direction)))
+    order.append(sql.SQL("{}.fid").format(identifier(ROW_ALIAS)))
+    return where, sql.SQL(", ").join(order), params
+
+
 def list_fields(pool: ConnectionPool, table: str) -> list[Field]:
     """Return the attribute fields of a layer, without id and geometry.
 
@@ -228,28 +262,7 @@ def query_rows(pool: ConnectionPool, table: str, query: RowQuery) -> RowPage:
     """
     with _errors(), pool.connection() as conn:
         fields = _fields(conn, table)
-        kinds = _kinds(fields)
-        where, params = _conditions(kinds, query.filter)
-        params["selected"] = list(query.selected)
-        is_selected = sql.SQL("{}.fid = ANY(%(selected)s::bigint[])").format(
-            identifier(ROW_ALIAS)
-        )
-        if query.only_selected:
-            where = sql.SQL("{} AND {}").format(is_selected, where)
-
-        order: list[sql.Composable] = []
-        if query.selected_first and query.selected:
-            order.append(sql.SQL("({}) DESC").format(is_selected))
-        if query.sort is not None:
-            if query.sort not in kinds:
-                raise AttributeTableError(f'Unknown field "{query.sort}"')
-            column: sql.Composable = identifier(ROW_ALIAS, query.sort)
-            if kinds[query.sort] == "other":
-                # Some types (json, for example) have no order of their own.
-                column = sql.SQL("{}::text").format(column)
-            direction = "DESC" if query.descending else "ASC"
-            order.append(sql.SQL("{} {} NULLS LAST").format(column, sql.SQL(direction)))
-        order.append(sql.SQL("{}.fid").format(identifier(ROW_ALIAS)))
+        where, order, params = _where_order(_kinds(fields), query)
 
         # to_jsonb per column: the same values as in the tiles, without
         # converting geometries.
@@ -270,11 +283,59 @@ def query_rows(pool: ConnectionPool, table: str, query: RowQuery) -> RowPage:
             sql.SQL(
                 "SELECT {} FROM {} WHERE {} ORDER BY {}"
                 " LIMIT %(limit)s OFFSET %(offset)s"
-            ).format(columns, _table(table), where, sql.SQL(", ").join(order)),
+            ).format(columns, _table(table), where, order),
             {**params, "limit": query.limit, "offset": query.offset},
         ).fetchall()
     total, matched = counts or (0, 0)
     return RowPage(total, matched, fields, [(r[0], list(r[1:])) for r in rows])
+
+
+def export_csv(pool: ConnectionPool, table: str, query: RowQuery) -> IO[bytes]:
+    """Write rows of the attribute table to a temporary CSV file.
+
+    The file is UTF-8 with a byte order mark, which spreadsheets need to read
+    accented letters correctly. It has the feature id and all attributes, but
+    no geometry.
+
+    Args:
+        pool: Database connection pool.
+        table: Table name in the ``layer_data`` schema.
+        query: Filter and order; the page (offset and limit) is ignored.
+
+    Returns:
+        The file, positioned at its start. The caller closes it.
+
+    Raises:
+        AttributeTableError: If the sort field or data is not valid.
+        ExpressionError: If the filter is not valid.
+    """
+    file = tempfile.SpooledTemporaryFile(max_size=_SPOOL_BYTES)  # noqa: SIM115
+    try:
+        with _errors(), pool.connection() as conn, conn.cursor() as cur:
+            fields = _fields(conn, table)
+            where, order, params = _where_order(_kinds(fields), query)
+            columns = [sql.SQL("{}.fid").format(identifier(ROW_ALIAS))]
+            for field in fields:
+                column = identifier(ROW_ALIAS, field.name)
+                if field.kind == "boolean":
+                    # "true" instead of PostgreSQL's "t".
+                    column = sql.SQL("{}::text AS {}").format(
+                        column, identifier(field.name)
+                    )
+                columns.append(sql.SQL("{}").format(column))
+            statement = sql.SQL(
+                "COPY (SELECT {} FROM {} WHERE {} ORDER BY {})"
+                " TO STDOUT (FORMAT csv, HEADER true, ENCODING 'UTF8')"
+            ).format(sql.SQL(", ").join(columns), _table(table), where, order)
+            file.write(_UTF8_BOM)
+            with cur.copy(statement, params) as copy:
+                for block in copy:
+                    file.write(block)
+        file.seek(0)
+    except BaseException:
+        file.close()
+        raise
+    return file
 
 
 def select_fids(
@@ -457,6 +518,106 @@ def delete_fields(
             sql.SQL("ALTER TABLE {} {}").format(identifier(SCHEMA, table), drops), {}
         )
     return version
+
+
+def rename_field(
+    pool: ConnectionPool, layer_id: str, table: str, name: str, new_name: str
+) -> int:
+    """Rename a field; its values stay as they are.
+
+    Args:
+        pool: Database connection pool.
+        layer_id: Layer that owns the table.
+        table: Table name in the ``layer_data`` schema.
+        name: Current name.
+        new_name: New name.
+
+    Returns:
+        The new data version.
+
+    Raises:
+        AttributeTableError: If the field does not exist or is reserved, or if
+            the new name is not valid or already used.
+    """
+    with _change(pool) as conn:
+        version = _bump_version(conn, layer_id)
+        fields = _fields(conn, table)
+        if name in (ID_FIELD, GEOMETRY_FIELD):
+            raise AttributeTableError(f'The field "{name}" cannot be renamed')
+        if all(f.name != name for f in fields):
+            raise AttributeTableError(f'Unknown field "{name}"')
+        _check_name(new_name, fields)
+        conn.execute(
+            sql.SQL("ALTER TABLE {} RENAME COLUMN {} TO {}").format(
+                identifier(SCHEMA, table), identifier(name), identifier(new_name)
+            ),
+            {},
+        )
+    return version
+
+
+def set_value(
+    pool: ConnectionPool,
+    layer_id: str,
+    table: str,
+    *,
+    fid: int,
+    field: str,
+    value: str | None,
+) -> tuple[int, Any]:
+    """Write a single value.
+
+    Args:
+        pool: Database connection pool.
+        layer_id: Layer that owns the table.
+        table: Table name in the ``layer_data`` schema.
+        fid: Feature to change.
+        field: Field to write.
+        value: New value as text, converted to the type of the field;
+            ``None`` clears the value.
+
+    Returns:
+        The new data version and the stored value.
+
+    Raises:
+        AttributeTableError: If the field cannot be edited or the value does
+            not fit its type; nothing is changed then.
+        LayerDataNotFoundError: If the feature does not exist.
+    """
+    with _change(pool) as conn:
+        version = _bump_version(conn, layer_id)
+        if field in (ID_FIELD, GEOMETRY_FIELD):
+            raise AttributeTableError(f'The field "{field}" cannot be edited')
+        kind = next((f.kind for f in _fields(conn, table) if f.name == field), None)
+        if kind is None:
+            raise AttributeTableError(f'Unknown field "{field}"')
+        if kind == "other":
+            raise AttributeTableError(
+                f'The field "{field}" has a type that cannot be edited'
+            )
+        if value is not None and kind in ("date", "datetime"):
+            value = value.strip()
+            # PostgreSQL would also accept 3.4.2026, and read it as March 4.
+            if not _ISO_DATE.fullmatch(value):
+                raise AttributeTableError(
+                    "Enter the date as YYYY-MM-DD"
+                    + (" HH:MM:SS" if kind == "datetime" else "")
+                )
+        row = conn.execute(
+            sql.SQL(
+                "UPDATE {} SET {} = %(value)s WHERE {}.fid = %(fid)s"
+                " RETURNING to_jsonb({})"
+            ).format(
+                _table(table),
+                identifier(field),
+                identifier(ROW_ALIAS),
+                identifier(ROW_ALIAS, field),
+            ),
+            {"value": value, "fid": fid},
+        ).fetchone()
+        if row is None:
+            raise LayerDataNotFoundError(f"Feature {fid} not found")
+    return version, row[0]
 
 
 def _target_kind(

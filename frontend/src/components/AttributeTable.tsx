@@ -1,6 +1,6 @@
 /**
  * Attribute table dock: a QGIS-like table of one vector layer's features
- * with sorting, filtering, selection and field tools. Rows are loaded in
+ * with sorting, filtering, selection, field tools, cell editing and export. Rows are loaded in
  * pages while scrolling.
  *
  * @module
@@ -25,13 +25,23 @@ import {
   type LayerMetadata,
   type RowsQuery,
   selectFeatures,
+  setCell,
 } from "../api";
 import { toast } from "../toast";
-import { FilterDialog, SelectDialog } from "./ExpressionEditor";
+import { CellEditor, type CellExit, isEditable } from "./CellEditor";
+import { ExportDialog } from "./ExportDialog";
+import {
+  FilterDialog,
+  renameInExpression,
+  SelectDialog,
+} from "./ExpressionEditor";
 import {
   AddFieldDialog,
   CalculatorDialog,
   DeleteFieldsDialog,
+  type FieldDialogProps,
+  type Rename,
+  RenameFieldDialog,
 } from "./FieldDialogs";
 import { Icon } from "./Icons";
 import { show } from "./IdentifyPanel";
@@ -52,7 +62,11 @@ const MIN_HEIGHT = 140;
 /** Space kept for the map when the dock is enlarged. */
 const MAP_SPACE = 220;
 
-type Dialog = "select" | "filter" | "add" | "delete" | "calculate";
+type Dialog =
+  "select" | "filter" | "add" | "rename" | "delete" | "calculate" | "export";
+
+/** The cell being edited: a row position, its feature and a field name. */
+type Cell = { index: number; fid: number; field: string };
 
 type Sort = { field: string; descending: boolean };
 
@@ -76,8 +90,8 @@ export type AttributeTableProps = {
   onSelection: (selection: ReadonlySet<number>) => void;
   /** Zoom the map to an EPSG:3857 extent. */
   onZoom: (extent: BBox) => void;
-  /** Fields or values were changed; `deleted` names deleted fields. */
-  onChanged: (layer: LayerMetadata, deleted: string[]) => void;
+  /** Fields or values were changed. */
+  onChanged: FieldDialogProps["onChanged"];
   onClose: () => void;
 };
 
@@ -86,12 +100,35 @@ const count = (n: number): string => n.toLocaleString("en");
 const rowAt = (view: View, index: number): AttributeRow | undefined =>
   view.pages.get(Math.floor(index / PAGE_SIZE))?.[index % PAGE_SIZE];
 
+/** A view with one value replaced, if its row is loaded. */
+function withValue(view: View, fid: number, name: string, value: unknown) {
+  const column = view.fields.findIndex((f) => f.name === name);
+  const pages = new Map(view.pages);
+  for (const [page, rows] of pages) {
+    if (column >= 0 && rows.some((r) => r.fid === fid)) {
+      pages.set(
+        page,
+        rows.map((r) =>
+          r.fid === fid
+            ? {
+                fid,
+                values: r.values.map((v, i) => (i === column ? value : v)),
+              }
+            : r,
+        ),
+      );
+    }
+  }
+  return { ...view, pages };
+}
+
 /** Dock with the attributes of all features of a vector layer. */
 export function AttributeTable(props: AttributeTableProps) {
   const { layer, selection, height, onHeight, onSelection } = props;
   const { onZoom, onChanged, onClose } = props;
   const id = useId();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLTableElement>(null);
 
   const [sort, setSort] = useState<Sort | null>(null);
   const [filter, setFilter] = useState<string | null>(null);
@@ -101,6 +138,8 @@ export function AttributeTable(props: AttributeTableProps) {
   const [lastExpression, setLastExpression] = useState("");
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [cell, setOpenCell] = useState<Cell | null>(null);
 
   const [view, setView] = useState<View | null>(null);
   const [failure, setFailure] = useState<{
@@ -157,6 +196,10 @@ export function AttributeTable(props: AttributeTableProps) {
     if (failure?.query === query) {
       return undefined;
     }
+    // Rows must not move under an open editor; load when it closes.
+    if (cell && view?.query !== query) {
+      return undefined;
+    }
     if (inFlightRef.current.query !== query) {
       inFlightRef.current = { query, pages: new Set() };
     }
@@ -205,7 +248,7 @@ export function AttributeTable(props: AttributeTableProps) {
       view ? LOAD_DELAY : 0,
     );
     return () => clearTimeout(timer);
-  }, [layer.id, query, view, failure, firstPage, lastPage]);
+  }, [layer.id, query, view, failure, firstPage, lastPage, cell]);
 
   /** Show the first rows, after a change of the row order. */
   const toTop = () => {
@@ -216,7 +259,7 @@ export function AttributeTable(props: AttributeTableProps) {
 
   const fields = view?.fields ?? [];
   const error = failure?.query === query ? failure.message : null;
-  const loading = !error && view?.query !== query;
+  const loading = !error && !cell && view?.query !== query;
 
   // -------------------------------------------------------------- selection
 
@@ -313,6 +356,69 @@ export function AttributeTable(props: AttributeTableProps) {
     onSelection(next);
   };
 
+  // ---------------------------------------------------------------- editing
+
+  // Saved values can arrive after a new render of the app.
+  const onChangedRef = useRef(onChanged);
+  useLayoutEffect(() => {
+    onChangedRef.current = onChanged;
+  });
+  // Values are saved one after the other, so the newest version comes last.
+  const savesRef = useRef<Promise<unknown>>(Promise.resolve());
+
+  const saveCell = (
+    { fid, field }: Cell,
+    value: string | null,
+  ): Promise<boolean> => {
+    const save = async () => {
+      try {
+        const result = await setCell(layer.id, fid, field, value);
+        // Show it now; the table is loaded again for the row order.
+        setView((cur) => cur && withValue(cur, fid, field, result.value));
+        onChangedRef.current(result.layer, []);
+        return true;
+      } catch (err: unknown) {
+        toast.error(`"${field}" was not saved: ${errorMessage(err)}`);
+        return false;
+      }
+    };
+    const saved = savesRef.current.then(save);
+    savesRef.current = saved;
+    return saved;
+  };
+
+  const editCell = (index: number, field: string | undefined): boolean => {
+    const row = view && rowAt(view, index);
+    if (!row || field === undefined) {
+      return false;
+    }
+    setCursor(index);
+    setOpenCell({ index, fid: row.fid, field });
+    return true;
+  };
+
+  const closeCell = (closed: Cell, exit: CellExit) => {
+    // Another cell may be open already.
+    setOpenCell((cur) => (cur === closed ? null : cur));
+    if (exit === "blur") {
+      return;
+    }
+    if (exit !== "stay") {
+      const names = fields.filter(isEditable).map((f) => f.name);
+      const at = names.indexOf(closed.field) + (exit === "next" ? 1 : -1);
+      if (
+        at < 0
+          ? editCell(closed.index - 1, names.at(-1))
+          : at < names.length
+            ? editCell(closed.index, names[at])
+            : editCell(closed.index + 1, names[0])
+      ) {
+        return;
+      }
+    }
+    gridRef.current?.focus({ preventScroll: true });
+  };
+
   const onGridKey = (e: KeyboardEvent) => {
     const page = Math.max(1, Math.floor(height / ROW_HEIGHT) - 4);
     const at = cursor ?? -1;
@@ -340,6 +446,13 @@ export function AttributeTable(props: AttributeTableProps) {
           box.scrollTop = y - visible;
         }
       }
+    } else if (
+      editing &&
+      cursor !== null &&
+      (e.key === "F2" || e.key === "Enter")
+    ) {
+      e.preventDefault();
+      editCell(cursor, fields.find(isEditable)?.name);
     } else if ((e.key === " " || e.key === "Enter") && cursor !== null) {
       e.preventDefault();
       pick(cursor, e.key === " " || e.ctrlKey || e.metaKey, e.shiftKey);
@@ -360,11 +473,25 @@ export function AttributeTable(props: AttributeTableProps) {
     toTop();
   };
 
-  const changed = (updated: LayerMetadata, deleted: string[]) => {
+  const changed = (
+    updated: LayerMetadata,
+    deleted: string[],
+    renamed?: Rename,
+  ) => {
     if (sort && deleted.includes(sort.field)) {
       setSort(null);
     }
-    onChanged(updated, deleted);
+    if (!renamed) {
+      onChanged(updated, deleted);
+      return;
+    }
+    const { from, to } = renamed;
+    if (sort?.field === from) {
+      setSort({ ...sort, field: to });
+    }
+    setFilter((cur) => cur && renameInExpression(cur, from, to));
+    setLastExpression((cur) => renameInExpression(cur, from, to));
+    onChanged(updated, deleted, renamed);
   };
 
   // ----------------------------------------------------------------- resize
@@ -435,13 +562,44 @@ export function AttributeTable(props: AttributeTableProps) {
           const value = row?.values[i];
           const text = row ? show(value) : "";
           const isNull = value === null || value === undefined;
+          const canEdit = editing && !!row && isEditable(f);
+          if (
+            row &&
+            cell?.index === index &&
+            cell.fid === row.fid &&
+            cell.field === f.name
+          ) {
+            return (
+              <td key={f.name} class="editing">
+                <CellEditor
+                  key={`${cell.fid}`}
+                  field={f}
+                  value={value}
+                  label={`${f.name} of feature ${row.fid}`}
+                  onSave={(next) => saveCell(cell, next)}
+                  onClose={(exit) => closeCell(cell, exit)}
+                />
+              </td>
+            );
+          }
           return (
             <td
               key={f.name}
               title={text}
               class={
-                isNull ? "null" : f.kind === "number" ? "number" : undefined
+                [
+                  isNull ? "null" : f.kind === "number" ? "number" : "",
+                  canEdit ? "editable" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ") || undefined
               }
+              onClick={(e) => {
+                if (canEdit && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+                  e.stopPropagation();
+                  editCell(index, f.name);
+                }
+              }}
             >
               {text}
             </td>
@@ -572,10 +730,23 @@ export function AttributeTable(props: AttributeTableProps) {
         />
         <span class="toolbar-separator" />
         <ToolButton
+          icon="edit"
+          label="Edit cells"
+          disabled={!fields.some(isEditable)}
+          pressed={editing}
+          onClick={() => setEditing(!editing)}
+        />
+        <ToolButton
           icon="addColumn"
           label="Add field…"
           disabled={!view}
           onClick={() => setDialog("add")}
+        />
+        <ToolButton
+          icon="renameColumn"
+          label="Rename field…"
+          disabled={fields.length === 0}
+          onClick={() => setDialog("rename")}
         />
         <ToolButton
           icon="deleteColumn"
@@ -588,6 +759,13 @@ export function AttributeTable(props: AttributeTableProps) {
           label="Field calculator…"
           disabled={!view}
           onClick={() => setDialog("calculate")}
+        />
+        <span class="toolbar-separator" />
+        <ToolButton
+          icon="download"
+          label="Export to CSV…"
+          disabled={!view}
+          onClick={() => setDialog("export")}
         />
         <span class="toolbar-spacer" />
         <ToolButton
@@ -632,6 +810,7 @@ export function AttributeTable(props: AttributeTableProps) {
       >
         {view && (
           <table
+            ref={gridRef}
             class="attribute-grid"
             role="grid"
             aria-label={`Attributes of ${layer.name}`}
@@ -714,6 +893,18 @@ export function AttributeTable(props: AttributeTableProps) {
       )}
       {dialog === "add" && (
         <AddFieldDialog {...dialogProps} onChanged={changed} />
+      )}
+      {dialog === "rename" && (
+        <RenameFieldDialog {...dialogProps} onChanged={changed} />
+      )}
+      {dialog === "export" && view && (
+        <ExportDialog
+          layer={layer}
+          query={query}
+          matched={view.matched}
+          selection={selection}
+          onClose={() => setDialog(null)}
+        />
       )}
       {dialog === "delete" && (
         <DeleteFieldsDialog {...dialogProps} onChanged={changed} />

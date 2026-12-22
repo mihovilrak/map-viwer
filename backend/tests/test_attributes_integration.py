@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import csv
+import io
 from typing import Any
 
 import morecantile
@@ -164,6 +166,45 @@ class TestQueries:
 
 
 @pytest.mark.usefixtures("layer")
+class TestExport:
+    """CSV files."""
+
+    @staticmethod
+    def _csv(client: TestClient, **body: Any) -> list[list[str]]:
+        resp = client.post(f"{BASE}/export", json=body)
+        assert resp.status_code == 200, resp.text
+        assert resp.headers["content-type"] == "text/csv; charset=utf-8"
+        assert int(resp.headers["content-length"]) == len(resp.content)
+        assert resp.content.startswith(b"\xef\xbb\xbf")
+        return list(csv.reader(io.StringIO(resp.content.decode("utf-8-sig"))))
+
+    def test_all_rows(self, pg_client: TestClient) -> None:
+        _post(pg_client, "/cell", fid=3, field="name", value='Š, "x"\ny')
+        _post(pg_client, "/fields", name="ok", type="boolean")
+        _post(pg_client, "/cell", fid=1, field="ok", value="false")
+        header, *rows = self._csv(pg_client)
+        assert header == ["fid", "name", "pop", "founded", "tags", '50% "x" y', "ok"]
+        assert rows[0] == ["1", "Zagreb", "767131", "1094-01-01", "[1]", "0.5", "false"]
+        assert rows[2][1] == 'Š, "x"\ny'
+        assert rows[3] == ["4", "", "", "", "[1]", "0.5", ""]
+
+    def test_follows_the_query(self, pg_client: TestClient) -> None:
+        rows = self._csv(
+            pg_client, filter="name LIKE '%i%'", sort="name", descending=True
+        )
+        assert [r[1] for r in rows[1:]] == ["Split", "Rijeka"]
+        rows = self._csv(pg_client, selected=[4, 1], only_selected=True)
+        assert [r[0] for r in rows[1:]] == ["1", "4"]
+        rows = self._csv(pg_client, selected=[3], selected_first=True)
+        assert [r[0] for r in rows[1:]] == ["3", "1", "2", "4"]
+        assert len(self._csv(pg_client, filter="FALSE")) == 1
+
+    def test_errors(self, pg_client: TestClient) -> None:
+        _post(pg_client, "/export", 400, filter="nope = 1")
+        _post(pg_client, "/export", 400, sort="nope")
+
+
+@pytest.mark.usefixtures("layer")
 class TestChanges:
     """Adding, deleting and calculating fields."""
 
@@ -224,6 +265,75 @@ class TestChanges:
         assert _post(pg_client, "/calculate", **body)["updated"] == 4
         values = [r["values"][-1] for r in _rows(pg_client)["rows"]]
         assert values == [768, 162, 1, 1]
+
+    def test_rename(self, pg_client: TestClient) -> None:
+        new = 'people % "x" š'
+        out = _post(pg_client, "/fields/rename", name="pop", new_name=new)
+        assert out["data_version"] == 2
+        page = _rows(pg_client, sort=new)
+        assert [f["name"] for f in page["fields"]][1] == new
+        assert page["rows"][0]["values"][1] == 160577
+        # Only the case differs: a different name for PostgreSQL.
+        _post(pg_client, "/fields/rename", name="name", new_name="Name")
+
+        for old, name, status in (
+            ("nope", "a", 400),
+            ("fid", "a", 400),
+            ("geom", "a", 400),
+            ("Name", "geom", 400),
+            ("Name", " a", 400),
+            ("Name", "founded", 409),
+            ("Name", "xmin", 409),
+        ):
+            _post(pg_client, "/fields/rename", status, name=old, new_name=name)
+        assert pg_client.get(BASE).json()["data_version"] == 3
+
+    def test_edit_cell(self, pg_client: TestClient) -> None:
+        percent = '50% "x" y'
+        for version, (field, value, stored) in enumerate(
+            (
+                ("name", "Zagreb's %s", "Zagreb's %s"),
+                ("name", "", ""),
+                ("name", None, None),
+                ("pop", "42", 42),
+                (percent, "1.25", 1.25),
+                ("founded", "2026-04-03", "2026-04-03"),
+            ),
+            start=2,
+        ):
+            out = _post(pg_client, "/cell", fid=1, field=field, value=value)
+            assert out["value"] == stored
+            assert out["layer"]["data_version"] == version
+        rows = _rows(pg_client)["rows"]
+        assert rows[0]["values"] == [None, 42, "2026-04-03", [1], 1.25]
+        assert rows[1]["values"][:2] == ["Split", 160577]
+
+    def test_edit_cell_datetime_and_boolean(self, pg_client: TestClient) -> None:
+        _post(pg_client, "/fields", name="seen", type="datetime")
+        _post(pg_client, "/fields", name="ok", type="boolean")
+        # As shown in the table, and as people type it.
+        for value in ("2026-04-03T10:20:30", "2026-04-03 10:20:30"):
+            out = _post(pg_client, "/cell", fid=2, field="seen", value=value)
+            assert out["value"] == "2026-04-03T10:20:30"
+        out = _post(pg_client, "/cell", fid=2, field="ok", value="true")
+        assert out["value"] is True
+
+    def test_invalid_cells_change_nothing(self, pg_client: TestClient) -> None:
+        for field, value in (
+            ("fid", "9"),
+            ("geom", None),
+            ("nope", "1"),
+            ("tags", "[]"),
+            ("pop", "many"),
+            ("pop", "99999999999"),
+            ("name", "x" * 21),
+            ("founded", "3.4.2026"),
+            ("founded", "2026-13-01"),
+        ):
+            _post(pg_client, "/cell", 400, fid=1, field=field, value=value)
+        out = _post(pg_client, "/cell", 404, fid=99, field="pop", value="1")
+        assert out["detail"] == "Feature 99 not found"
+        assert pg_client.get(BASE).json()["data_version"] == 1
 
     def test_new_value_is_in_the_tile(self, pg_client: TestClient) -> None:
         _post(

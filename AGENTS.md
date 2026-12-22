@@ -50,7 +50,7 @@ docker compose -f infra/docker-compose.test.yml down -v
   marks interrupted jobs failed.
 - `app/api/`: thin routers. `ingest.py` (`POST /api/layers/upload` -> 202 +
   job, `GET /api/layers/jobs/{id}`), `layers.py` (list/get/bbox/delete),
-  `attributes.py` (attribute table: fields, rows, select, calculate),
+  `attributes.py` (attribute table: fields, rows, select, calculate, cell, export),
   `tiles.py` (`/tiles/vector/...pbf`, `/tiles/raster/...png`). Dependencies
   in `deps.py`.
 - `app/services/`: the logic. `ingestion.py` (pipeline, kind detection, zip
@@ -70,7 +70,7 @@ docker compose -f infra/docker-compose.test.yml down -v
 - `frontend/src/`: `App.tsx` (layout, layer state, identify), `map/`
   (`MapController` wrapping OpenLayers, basemaps, vector styles, symbology,
   measure), `components/` (`LayerTree`, `LayerProperties`, `MapToolbar`,
-  `StatusBar`, `IdentifyPanel`, `AttributeTable`, `ExpressionEditor`, `FieldDialogs`, `Swatch`, `UploadDialog`), `api.ts` (typed
+  `StatusBar`, `IdentifyPanel`, `AttributeTable`, `CellEditor`, `ExportDialog`, `ExpressionEditor`, `FieldDialogs`, `Swatch`, `UploadDialog`), `api.ts` (typed
   client, tile URL helpers), `toast.tsx` (own toast module).
 - `frontend/nginx.conf`: production server: SPA, proxy to `backend:8000`,
   tile cache, rate limits, security headers/CSP.
