@@ -50,11 +50,35 @@ A layer looks like this (internal table names and file paths are not exposed):
   "srid": 3857,
   "bbox": [1713000.0, 5750000.0, 1780000.0, 5800000.0],
   "bbox_lonlat": [15.39, 45.81, 15.99, 46.1],
-  "created_at": "2026-12-20T10:00:00Z"
+  "created_at": "2026-12-20T10:00:00Z",
+  "data_version": 1
 }
 ```
 
 `provider` is `postgis` for vector layers and `cog` for rasters.
+`data_version` increases whenever fields or attribute values change.
+
+### Attribute table
+
+Only for vector layers; rasters return **400**. Conditions and formulas use the
+[expression language](./expressions.md).
+
+| Method | Path under `/api/layers/{id}` | Description |
+| ------ | ----------------------------- | ----------- |
+| GET    | `/fields`         | `[{name, type, kind}]`: PostgreSQL type and type in expressions. |
+| POST   | `/rows`           | One page of rows: `{total, matched, fields, rows: [{fid, values}]}`. Body (all optional): `filter`, `sort` (a field or `fid`), `descending`, `selected` (fids), `only_selected`, `selected_first`, `offset`, `limit` (at most `MAX_TABLE_PAGE_SIZE`). |
+| POST   | `/select`         | `{fids}` matching `expression` and `filter`. With `invert` (the current selection), it is returned with every match flipped. |
+| POST   | `/selection/bbox` | `{bbox}` of `fids` in EPSG:3857, or `null`. |
+| POST   | `/fields`         | Add an empty field: `{name, type}`. |
+| POST   | `/fields/rename`  | Rename a field: `{name, new_name}`. **409** if the new name is taken. |
+| POST   | `/fields/delete`  | Delete fields: `{names}`. |
+| POST   | `/calculate`      | Store `expression` in `field` for `fids` (all features if omitted). `new_type` creates the field first. `preview: true` only evaluates the first feature. Returns `{layer, updated, preview_fid, preview_value}`. |
+| POST   | `/cell`           | Change one value: `{fid, field, value}`. `value` is text that is converted to the field's type, or `null`. Returns `{layer, value}` with the value as stored. |
+| POST   | `/export`         | Download rows as CSV (UTF-8 with a byte order mark): `fid` and all fields, without geometry. Same body as `/rows`, without `offset` and `limit`. |
+
+Field types are `text`, `integer`, `decimal`, `boolean`, `date` and `datetime`.
+Changes are permanent, happen completely or not at all, and return the updated
+layer with a higher `data_version`.
 
 ### Tiles
 
@@ -68,7 +92,8 @@ A layer looks like this (internal table names and file paths are not exposed):
 `coolwarm`, `blues`, `greens`, `reds`, `ylorrd`; anything else returns **422**.
 
 Tiles are sent with `Cache-Control: public, max-age=86400`, and nginx caches
-them in production. Coordinates outside the zoom level's range return 400.
+them in production. Add `?v=<data_version>` to vector tile URLs so that changed
+attributes are not hidden by a cache. Coordinates outside the zoom level's range return 400.
 
 ### Health
 
@@ -80,8 +105,9 @@ Errors are JSON: `{"detail": "..."}`.
 
 | Code | When |
 | ---- | ---- |
-| 400  | Unsupported file type; tile index out of range. |
+| 400  | Unsupported file type; tile index out of range; invalid expression or field; request not available for this kind of layer. |
 | 404  | Unknown layer, job or layer data. |
+| 409  | A field with that name exists, or the layer is busy with another change. |
 | 413  | Upload larger than `MAX_UPLOAD_SIZE_BYTES` (512 MiB by default). |
 | 422  | Invalid `layer_name` or request validation error. |
 | 429  | Rate limited by nginx (production). |
@@ -97,7 +123,8 @@ Errors are JSON: `{"detail": "..."}`.
 
 ## Authentication and rate limiting
 
-There is no authentication. Do not expose the app to untrusted users without
+There is no authentication: anyone who can open the app can upload and delete
+layers and change their attributes. Do not expose the app to untrusted users without
 putting authentication in front of it (for example in the host nginx).
 
 In production, the frontend nginx limits each client IP to 10 requests/s on

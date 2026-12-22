@@ -9,7 +9,7 @@
  * ```
  */
 import { vi } from "vitest";
-import type { LayerMetadata } from "../api";
+import type { LayerField, LayerMetadata, RowsPage, RowsQuery } from "../api";
 import type { MapCallbacks } from "../map/MapController";
 
 /** Spies shared by every mocked `MapController` instance. */
@@ -26,6 +26,9 @@ export const controllerSpies = {
   back: vi.fn(),
   forward: vi.fn(),
   clearGraphics: vi.fn(),
+  clearHighlight: vi.fn(),
+  setSelection: vi.fn(),
+  zoomToFeatures: vi.fn(),
 };
 
 /** Callbacks passed to the most recent controller, to simulate map events. */
@@ -118,6 +121,7 @@ export const vectorLayer: LayerMetadata = {
   bbox: [1, 2, 3, 4],
   bbox_lonlat: [15, 45, 16, 46],
   created_at: "2026-01-01T00:00:00Z",
+  data_version: 1,
 };
 
 export const pointLayer: LayerMetadata = {
@@ -130,6 +134,7 @@ export const pointLayer: LayerMetadata = {
   bbox: [0, 0, 10, 10],
   bbox_lonlat: [14, 44, 17, 46],
   created_at: "2026-01-01T12:00:00Z",
+  data_version: 1,
 };
 
 export const rasterLayer: LayerMetadata = {
@@ -142,4 +147,54 @@ export const rasterLayer: LayerMetadata = {
   bbox: [5, 6, 7, 8],
   bbox_lonlat: [13, 42, 19, 46],
   created_at: "2026-01-02T00:00:00Z",
+  data_version: 1,
 };
+
+/** Fields of {@link pointLayer}. */
+export const tableFields: LayerField[] = [
+  { name: "name", type: "character varying", kind: "text" },
+  { name: "population", type: "integer", kind: "number" },
+];
+
+/** Build a page of rows with fids 1 to `matched`. */
+export function rowsPage(
+  query: RowsQuery = {},
+  matched = 3,
+  fields = tableFields,
+): RowsPage {
+  const offset = query.offset ?? 0;
+  const length = Math.max(0, Math.min(query.limit ?? 200, matched - offset));
+  return {
+    total: matched,
+    matched,
+    fields,
+    rows: Array.from({ length }, (_, i) => ({
+      fid: offset + i + 1,
+      values: [`city ${offset + i + 1}`, i === 1 ? null : (offset + i) * 10],
+    })),
+  };
+}
+
+/**
+ * Route `POST` requests by the last part of the path.
+ *
+ * @param handlers - Response data by path, e.g. `select` or `fields/delete`.
+ */
+export function servePosts(
+  handlers: Record<string, (body: never) => unknown> = {},
+): void {
+  axiosSpies.post.mockImplementation(async (url: string, body: never) => {
+    const path = url.replace(/^.*\/api\/layers\/[^/]+\//, "");
+    const handler = handlers[path] ?? (path === "rows" ? rowsPage : null);
+    if (!handler) {
+      throw new Error(`Unexpected POST ${path}`);
+    }
+    return { data: await handler(body) };
+  });
+}
+
+/** Bodies of the `POST` requests to a path. */
+export const postsTo = (path: string): Record<string, unknown>[] =>
+  axiosSpies.post.mock.calls
+    .filter(([url]) => String(url).endsWith(`/${path}`))
+    .map(([, body]) => body as Record<string, unknown>);

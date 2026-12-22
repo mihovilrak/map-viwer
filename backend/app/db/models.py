@@ -33,6 +33,9 @@ class LayerMetadata:
         bbox: ``(minx, miny, maxx, maxy)`` in EPSG:3857.
         local_path: Path of the COG file for rasters.
         created_at: Registration timestamp (UTC).
+        data_version: Starts at 1 and grows with every change to the layer's
+            fields or attribute values; part of the tile URL, so changed
+            layers are not served from tile caches.
 
     Example:
         >>> layer = LayerMetadata(
@@ -56,3 +59,4 @@ class LayerMetadata:
     bbox: BBox | None = None
     local_path: str | None = None
     created_at: datetime.datetime = dataclasses.field(default_factory=_utcnow)
+    data_version: int = 1

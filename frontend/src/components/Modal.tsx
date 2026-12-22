@@ -1,0 +1,120 @@
+/**
+ * Small modal form dialog shared by the attribute table's dialogs.
+ *
+ * @module
+ */
+
+import type { ComponentChildren } from "preact";
+import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks";
+
+import { Icon, type IconName } from "./Icons";
+
+/** Props of {@link Modal}. */
+export type ModalProps = {
+  title: string;
+  icon: IconName;
+  /** Label of the confirming button. */
+  submitLabel: string;
+  /** Draw the confirming button as destructive. */
+  danger?: boolean;
+  /** Disable the confirming button (incomplete form). */
+  disabled?: boolean;
+  /** A request is running. */
+  busy?: boolean;
+  /** Make room for the expression editor. */
+  wide?: boolean;
+  onSubmit: () => void;
+  onClose: () => void;
+  children: ComponentChildren;
+};
+
+/** A modal form; Escape, Cancel and a click outside close it. */
+export function Modal(props: ModalProps) {
+  const { title, icon, submitLabel, danger, disabled, busy, wide } = props;
+  const { onSubmit, onClose, children } = props;
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  useLayoutEffect(() => {
+    closeRef.current = onClose;
+  });
+
+  useEffect(() => {
+    const previous = document.activeElement;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeRef.current();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    const first = dialogRef.current?.querySelector<HTMLElement>(
+      ".modal-body :is(input, select, textarea)",
+    );
+    (first ?? dialogRef.current)?.focus();
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      if (previous instanceof HTMLElement) {
+        previous.focus();
+      }
+    };
+  }, []);
+
+  return (
+    <div
+      class="modal-backdrop"
+      onPointerDown={(e) => {
+        if (e.target === e.currentTarget) {
+          onClose();
+        }
+      }}
+    >
+      <div
+        ref={dialogRef}
+        class={wide ? "modal form-dialog wide" : "modal form-dialog"}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+      >
+        <form
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!disabled && !busy) {
+              onSubmit();
+            }
+          }}
+        >
+          <header class="modal-header">
+            <h2 id={titleId}>
+              <Icon name={icon} size={16} />
+              {title}
+            </h2>
+            <button
+              type="button"
+              class="icon-button"
+              aria-label="Close"
+              onClick={onClose}
+            >
+              <Icon name="close" size={16} />
+            </button>
+          </header>
+          <div class="modal-body">{children}</div>
+          <footer class="modal-footer">
+            <button type="button" class="button" onClick={onClose}>
+              Cancel
+            </button>
+            <button
+              type="submit"
+              class={danger ? "button button-danger" : "button button-primary"}
+              disabled={disabled || busy}
+            >
+              {submitLabel}
+            </button>
+          </footer>
+        </form>
+      </div>
+    </div>
+  );
+}

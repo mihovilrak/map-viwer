@@ -111,8 +111,14 @@ type ManagedLayer = {
   layer: VectorTileLayer | TileLayer<XYZ>;
   style: LayerStyle | null;
   fields: Set<string>;
+  /** Ids of the selected features (vector layers). */
+  selection: ReadonlySet<number>;
   key: EventsKey | null;
 };
+
+const NO_SELECTION: ReadonlySet<number> = new Set();
+/** Smallest extent (metres in EPSG:3857) to zoom to, so points work too. */
+const MIN_ZOOM_EXTENT = 200;
 
 type HistoryEntry = { center: number[]; resolution: number };
 
@@ -347,9 +353,39 @@ export class MapController {
         this.layers.set(meta.id, managed);
         this.map.addLayer(managed.layer);
       }
+      this.updateData(managed, meta);
       this.applyStyle(managed, style);
       const position = order.indexOf(meta.id);
       managed.layer.setZIndex(position === -1 ? 0 : order.length - position);
+    }
+  }
+
+  /**
+   * Highlight the selected features of a vector layer.
+   *
+   * @param layerId - Layer id.
+   * @param fids - Selected feature ids.
+   */
+  setSelection(layerId: string, fids: ReadonlySet<number>): void {
+    const managed = this.layers.get(layerId);
+    if (!managed || managed.selection === fids) {
+      return;
+    }
+    managed.selection = fids;
+    if (managed.style && managed.layer instanceof VectorTileLayer) {
+      managed.layer.setStyle(createStyleFunction(managed.style, fids));
+    }
+  }
+
+  /** Load fresh tiles when the layer's attributes have changed. */
+  private updateData(managed: ManagedLayer, meta: LayerMetadata): void {
+    const changed = managed.meta.data_version !== meta.data_version;
+    managed.meta = meta;
+    if (changed && managed.layer instanceof VectorTileLayer) {
+      managed.fields.clear();
+      managed.layer
+        .getSource()
+        ?.setUrl(vectorTileUrl(meta.id, meta.data_version));
     }
   }
 
@@ -369,14 +405,21 @@ export class MapController {
         }),
       });
       layer.set("layerId", meta.id);
-      return { meta, layer, style: null, fields: new Set(), key: null };
+      return {
+        meta,
+        layer,
+        style: null,
+        fields: new Set(),
+        selection: NO_SELECTION,
+        key: null,
+      };
     }
     const source = new VectorTileSource({
       format: new MVT({
         layers: [MVT_SOURCE_LAYER],
         layerName: MVT_LAYER_ATTRIBUTE,
       }),
-      url: vectorTileUrl(meta.id),
+      url: vectorTileUrl(meta.id, meta.data_version),
       maxZoom: 16,
       wrapX: false,
     });
@@ -392,6 +435,7 @@ export class MapController {
       layer,
       style: null,
       fields: new Set(),
+      selection: NO_SELECTION,
       key: null,
     };
     managed.key = source.on("tileloadend", (event) => {
@@ -437,7 +481,7 @@ export class MapController {
         previous.pointSize !== style.pointSize ||
         previous.labelField !== style.labelField
       ) {
-        layer.setStyle(createStyleFunction(style));
+        layer.setStyle(createStyleFunction(style, managed.selection));
       }
     } else if (!previous || previous.colormap !== style.colormap) {
       (layer.getSource() as XYZ).setUrl(
@@ -478,6 +522,17 @@ export class MapController {
     if (layer.bbox) {
       this.zoomToExtent(layer.bbox as Extent);
     }
+  }
+
+  /**
+   * Zoom to features; single points get some space around them.
+   *
+   * @param extent - Extent of the features in EPSG:3857.
+   */
+  zoomToFeatures([minX, minY, maxX, maxY]: Extent): void {
+    const padX = Math.max(0, (MIN_ZOOM_EXTENT - (maxX - minX)) / 2);
+    const padY = Math.max(0, (MIN_ZOOM_EXTENT - (maxY - minY)) / 2);
+    this.zoomToExtent([minX - padX, minY - padY, maxX + padX, maxY + padY]);
   }
 
   /** Zoom out to the whole world. */
@@ -613,6 +668,11 @@ export class MapController {
     if (tool === "measureLine" || tool === "measureArea") {
       this.startDraw(tool === "measureLine" ? "LineString" : "Polygon");
     }
+  }
+
+  /** Remove the identify highlight only. */
+  clearHighlight(): void {
+    this.highlightSource.clear();
   }
 
   /** Remove measurements and the identify highlight. */

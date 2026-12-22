@@ -16,6 +16,15 @@ is about 44 kB gzipped.
   World Imagery, or none. All work without an API key.
 - **Layer properties:** fill, stroke, stroke width, point size, opacity,
   raster colour ramp, labels from an attribute, layer information.
+- **Attribute table** for vector layers (`F6`, the layer menu or the layer
+  toolbar): sorting; selecting by click or
+  [expression](../backend/expressions.md); invert, move selection to top, show
+  only selected, zoom to selection; a row filter; adding, renaming and
+  deleting fields; a field calculator; and CSV export of the rows in the table
+  or the selected ones. With **Edit cells** on, click a cell (or press `F2`) to
+  change it: `Enter`, `Tab` or leaving the cell saves, `Esc` cancels. Selected features are yellow on the map. The filter
+  affects the table only. Field changes are saved in the database for everyone
+  and cannot be undone.
 - **Map tools:** pan, zoom in/out by box, full extent, previous/next extent,
   identify (vector attributes and raster pixel values with class names),
   measure length and area.
@@ -36,6 +45,10 @@ is about 44 kB gzipped.
 | `src/map/measure.ts` | Length, area, scale and coordinate formatting |
 | `src/components/LayerTree.tsx` | Layers panel, legends, context menu, basemaps |
 | `src/components/LayerProperties.tsx` | Layer properties dialog |
+| `src/components/AttributeTable.tsx` | Attribute table: rows loaded while scrolling, selection |
+| `src/components/ExpressionEditor.tsx`, `FieldDialogs.tsx` | Select, filter, add/rename/delete field and calculator dialogs |
+| `src/components/CellEditor.tsx`, `ExportDialog.tsx` | Editor for a single cell, CSV export dialog |
+| `src/components/Modal.tsx`, `ToolButton.tsx` | Shared dialog frame and toolbar button |
 | `src/components/MapToolbar.tsx`, `StatusBar.tsx`, `IdentifyPanel.tsx` | Map tools, status bar, identify results |
 | `src/components/Swatch.tsx` | Symbol swatches and raster legend rows |
 | `src/components/UploadDialog.tsx` | Validated upload with progress and job polling |
@@ -63,6 +76,7 @@ export type LayerMetadata = {
   bbox: BBox | null; // EPSG:3857 extent
   bbox_lonlat: BBox | null; // EPSG:4326 extent [w, s, e, n]
   created_at: string; // ISO 8601
+  data_version: number; // increases when attribute data changes
 };
 ```
 
@@ -73,7 +87,7 @@ export type LayerMetadata = {
 - **`cog`** – raster converted to a Cloud Optimized GeoTIFF; tiles come from
   `/tiles/raster/{id}/{z}/{x}/{y}.png` (rio-tiler).
 
-Use `vectorTileUrl(id)` / `rasterTileUrl(id, colormap)` from `src/api.ts`
+Use `vectorTileUrl(id, dataVersion)` / `rasterTileUrl(id, colormap)` from `src/api.ts`
 instead of building URLs by hand. The map zooms to `bbox` (EPSG:3857, the map
 projection); `bbox_lonlat` is used for quick point-in-extent checks.
 
@@ -92,7 +106,8 @@ calls `getPixelValues(id, lon, lat)`.
   "srid": 3857,
   "bbox": [1712000.0, 5732000.0, 1780000.0, 5800000.0],
   "bbox_lonlat": [15.38, 45.69, 15.99, 46.12],
-  "created_at": "2026-01-01T00:00:00Z"
+  "created_at": "2026-01-01T00:00:00Z",
+  "data_version": 1
 }
 ```
 

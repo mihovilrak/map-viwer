@@ -4,6 +4,20 @@ This file documents all database schema changes made through Alembic migrations.
 
 ## Migration History
 
+### b2d4f5a60002 - layer_data_version (2026-12-21)
+
+**Description**: Version number for a layer's attribute data.
+
+**Changes**:
+
+- Adds `layers.data_version` (`INTEGER NOT NULL DEFAULT 1`). It is incremented
+  in the same transaction as every field or value change and is part of the
+  vector tile URL, so cached tiles never show old attributes.
+
+**Rollback**: Drops the column.
+
+---
+
 ### a1c2e3f40001 - layer_data_schema (2026-12-20)
 
 **Description**: Dedicated schema for ingested vector tables and listing index.

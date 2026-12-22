@@ -972,6 +972,381 @@ textarea {
   border-left-color: var(--accent);
 }
 
+/* ------------------------------------------------------- attribute table */
+
+.map-column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.map-column .map-area {
+  min-height: 0;
+}
+
+.attribute-table {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  max-height: 80%;
+  border-top: 1px solid var(--border);
+}
+
+.attribute-table .panel-header {
+  flex: none;
+}
+
+.attribute-table .panel-header h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.attribute-table .panel-toolbar {
+  flex-wrap: wrap;
+}
+
+.table-counts {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.resize-handle {
+  position: absolute;
+  top: -4px;
+  right: 0;
+  left: 0;
+  z-index: 3;
+  height: 8px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.resize-handle:hover,
+.resize-handle:focus-visible {
+  background: var(--accent);
+  opacity: 0.5;
+}
+
+.filter-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 12px;
+  background: var(--accent-soft);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.filter-strip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link-button {
+  flex: none;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--accent-strong);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.table-message {
+  margin: 0;
+  padding: 6px 12px;
+}
+
+.form-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.attribute-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* Row height is ROW_HEIGHT in AttributeTable.tsx. */
+.attribute-grid {
+  border-spacing: 0;
+  font-size: 12px;
+  table-layout: fixed;
+  user-select: none;
+}
+
+.attribute-grid th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 24px;
+  padding: 0;
+  background: var(--panel-alt);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.attribute-grid th button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 23px;
+  padding: 0 8px;
+  background: none;
+  border: 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.attribute-grid th button span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attribute-grid td {
+  height: 24px;
+  padding: 0 8px;
+  overflow: hidden;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  line-height: 23px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attribute-grid .spacer td {
+  padding: 0;
+  border: 0;
+}
+
+.attribute-grid td.number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.attribute-grid td.null {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.attribute-grid td.editable {
+  cursor: text;
+}
+
+.attribute-grid td.editable:hover {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.attribute-grid td.editing {
+  padding: 0;
+}
+
+.cell-editor {
+  display: flex;
+  height: 23px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.cell-editor textarea,
+.cell-editor select {
+  flex: 1;
+  min-width: 0;
+  height: 23px;
+  margin: 0;
+  padding: 3px 7px;
+  overflow: hidden;
+  background: none;
+  border: 0;
+  outline: none;
+  font: inherit;
+  line-height: 17px;
+  resize: none;
+  user-select: text;
+  white-space: pre;
+}
+
+.cell-editor select {
+  padding: 0 4px;
+}
+
+.cell-editor [aria-busy="true"] {
+  opacity: 0.6;
+}
+
+.cell-editor button {
+  padding: 0 6px;
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.attribute-grid tbody tr:hover {
+  background: var(--row-hover);
+}
+
+.attribute-grid tbody tr.selected {
+  background: #fff3a3;
+}
+
+.attribute-grid:focus-visible {
+  outline: none;
+}
+
+.attribute-grid:focus-visible tr.cursor td {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+/* ------------------------------------------------------------ form dialogs */
+
+.form-dialog {
+  width: 420px;
+}
+
+.form-dialog form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.form-dialog.wide {
+  width: 680px;
+}
+
+.modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 14px 16px;
+  overflow: auto;
+}
+
+.form-grid input[type="text"] {
+  height: 28px;
+  min-width: 0;
+  padding: 0 8px;
+  background: var(--panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+}
+
+.radio-row,
+.check-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+.check-row {
+  gap: 6px;
+}
+
+.button-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+  font-weight: 600;
+}
+
+.button-danger:hover:not(:disabled) {
+  background: var(--danger);
+  filter: brightness(0.9);
+}
+
+.field-checks {
+  max-height: 260px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.field-checks label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.expression-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.expression-editor textarea {
+  padding: 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  font-family: ui-monospace, monospace;
+  resize: vertical;
+}
+
+.expression-editor textarea[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.snippets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.snippet-list h3 {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.snippet-list > div {
+  height: 150px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.snippet-list button {
+  display: block;
+  width: 100%;
+  padding: 3px 8px;
+  overflow: hidden;
+  background: none;
+  border: 0;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.snippet-list button:hover {
+  background: var(--row-hover);
+}
+
+.expression-preview {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 @media (width <= 760px) {
   .layers-panel {
     width: 230px;

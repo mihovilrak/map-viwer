@@ -29,6 +29,7 @@ _COLUMNS = (
     "bbox_maxy",
     "local_path",
     "created_at",
+    "data_version",
 )
 _SELECT_SQL = f"SELECT {', '.join(_COLUMNS)} FROM layers"  # noqa: S608 - constant
 _UPSERT_SQL = f"""
@@ -142,6 +143,7 @@ def _to_row(layer: LayerMetadata) -> dict[str, Any]:
         "bbox_maxy": maxy,
         "local_path": layer.local_path,
         "created_at": layer.created_at,
+        "data_version": layer.data_version,
     }
 
 
@@ -166,6 +168,7 @@ def _from_row(row: dict[str, Any]) -> LayerMetadata:
         bbox=bbox,
         local_path=row["local_path"],
         created_at=row["created_at"],
+        data_version=row["data_version"],
     )
 
 

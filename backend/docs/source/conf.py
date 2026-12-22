@@ -6,6 +6,9 @@ from pathlib import Path
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(BACKEND_DIR))
 
+# Import the whole app before autodoc runs. Once autodoc has documented a Pydantic
+# model, creating further models (such as rio-tiler's) fails.
+import app.main  # noqa: E402, F401
 from app import __version__  # noqa: E402
 
 project = "Map Viewer Backend"

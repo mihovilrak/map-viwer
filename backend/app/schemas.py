@@ -30,6 +30,10 @@ class LayerOut(pydantic.BaseModel):
         default=None, description="[west, south, east, north] in EPSG:4326"
     )
     created_at: dt.datetime
+    data_version: int = pydantic.Field(
+        default=1,
+        description="Grows when attributes change; add it to vector tile URLs as ?v=",
+    )
 
     @classmethod
     def from_metadata(cls, layer: LayerMetadata) -> LayerOut:
@@ -44,6 +48,7 @@ class LayerOut(pydantic.BaseModel):
             bbox=layer.bbox,
             bbox_lonlat=bbox_to_lonlat(layer.bbox) if layer.bbox else None,
             created_at=layer.created_at,
+            data_version=layer.data_version,
         )
 
 

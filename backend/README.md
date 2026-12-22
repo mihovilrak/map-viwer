@@ -86,6 +86,8 @@ case-insensitive. [`.env.example`](../.env.example) documents every option.
 | `DB_POOL_MIN_SIZE` / `DB_POOL_MAX_SIZE` | 1 / 10                    |
 | `DB_STATEMENT_TIMEOUT_MS`    | 60000                                |
 | `JOB_RETENTION_HOURS`        | 168 (finished job files; `0` keeps them) |
+| `MAX_TABLE_PAGE_SIZE`        | 500 (attribute table rows per request) |
+| `MAX_SELECTED_FEATURES`      | 100000 (features in one selection)   |
 
 ## Quality checks
 

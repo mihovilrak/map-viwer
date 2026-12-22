@@ -36,6 +36,8 @@ export type LayerMetadata = {
   bbox_lonlat?: BBox | null;
   /** ISO 8601 creation timestamp. */
   created_at?: string;
+  /** Goes up whenever the layer's attributes change; part of tile URLs. */
+  data_version: number;
 };
 
 /**
@@ -130,9 +132,15 @@ export const apiBase: string = (
 /** Name of the single layer inside every vector tile (`source-layer`). */
 export const MVT_SOURCE_LAYER = "layer";
 
-/** XYZ template for a vector layer's tiles. */
-export const vectorTileUrl = (id: string): string =>
-  `${apiBase}/tiles/vector/${encodeURIComponent(id)}/{z}/{x}/{y}.pbf`;
+/**
+ * XYZ template for a vector layer's tiles.
+ *
+ * Tiles are cached for a day, so the version keeps changed layers fresh.
+ *
+ * @param version - The layer's `data_version`.
+ */
+export const vectorTileUrl = (id: string, version: number): string =>
+  `${apiBase}/tiles/vector/${encodeURIComponent(id)}/{z}/{x}/{y}.pbf?v=${version}`;
 
 /**
  * XYZ template for a raster layer's tiles.
@@ -228,6 +236,183 @@ export async function getJob(jobId: string): Promise<Job> {
   );
   return resp.data;
 }
+
+/** Column types that can be added to a vector layer. */
+export type FieldType =
+  "text" | "integer" | "decimal" | "boolean" | "date" | "datetime";
+
+/** One attribute column of a vector layer. */
+export type LayerField = {
+  name: string;
+  /** PostgreSQL type, e.g. `character varying`. */
+  type: string;
+  /** How the values behave in expressions. */
+  kind: "text" | "number" | "date" | "datetime" | "boolean" | "other";
+};
+
+/** What to show in the attribute table (`POST /api/layers/{id}/rows`). */
+export type RowsQuery = {
+  /** Expression that rows must match. */
+  filter?: string | null;
+  /** Field to sort by; `fid` when empty. */
+  sort?: string | null;
+  descending?: boolean;
+  /** Selected feature ids, needed by the two options below. */
+  selected?: number[];
+  only_selected?: boolean;
+  selected_first?: boolean;
+  offset?: number;
+  limit?: number;
+};
+
+/** One table row; `values` are in the order of {@link RowsPage.fields}. */
+export type AttributeRow = { fid: number; values: unknown[] };
+
+/** One page of the attribute table. */
+export type RowsPage = {
+  /** Features in the layer. */
+  total: number;
+  /** Rows matching the query. */
+  matched: number;
+  fields: LayerField[];
+  rows: AttributeRow[];
+};
+
+/** A field calculator run (`POST /api/layers/{id}/calculate`). */
+export type CalculateRequest = {
+  field: string;
+  expression: string;
+  /** Create the field with this type; leave out to update an existing one. */
+  new_type?: FieldType | null;
+  /** Only change these features; all when left out. */
+  fids?: number[] | null;
+  /** Only evaluate the first row, write nothing. */
+  preview?: boolean;
+};
+
+/** Result of {@link calculateField}. */
+export type CalculateResult = {
+  layer: LayerMetadata;
+  /** Number of changed rows. */
+  updated: number;
+  preview_fid: number | null;
+  preview_value: unknown;
+};
+
+const postToLayer = async <T>(
+  id: string,
+  path: string,
+  body: object,
+): Promise<T> => {
+  const resp = await axios.post<T>(
+    `${apiBase}/api/layers/${encodeURIComponent(id)}/${path}`,
+    body,
+  );
+  return resp.data;
+};
+
+/** Fetch one page of a vector layer's attribute table. */
+export const getRows = (id: string, query: RowsQuery): Promise<RowsPage> =>
+  postToLayer(id, "rows", query);
+
+/**
+ * Find features by expression.
+ *
+ * @param query - `expression` and `filter` must both match. With `invert`
+ * (the current selection), matching features are flipped in it.
+ * @returns Feature ids.
+ */
+export async function selectFeatures(
+  id: string,
+  query: { expression?: string; filter?: string | null; invert?: number[] },
+): Promise<number[]> {
+  const data = await postToLayer<{ fids: number[] }>(id, "select", query);
+  return data.fids;
+}
+
+/** Extent of some features in EPSG:3857, or `null` without geometries. */
+export async function getSelectionBBox(
+  id: string,
+  fids: number[],
+): Promise<BBox | null> {
+  const data = await postToLayer<{ bbox: BBox | null }>(id, "selection/bbox", {
+    fids,
+  });
+  return data.bbox;
+}
+
+/** Add an empty field to a vector layer. */
+export const addField = (
+  id: string,
+  name: string,
+  type: FieldType,
+): Promise<LayerMetadata> => postToLayer(id, "fields", { name, type });
+
+/** Delete fields and their values from a vector layer. */
+export const deleteFields = (
+  id: string,
+  names: string[],
+): Promise<LayerMetadata> => postToLayer(id, "fields/delete", { names });
+
+/** Rename a field of a vector layer. */
+export const renameField = (
+  id: string,
+  name: string,
+  newName: string,
+): Promise<LayerMetadata> =>
+  postToLayer(id, "fields/rename", { name, new_name: newName });
+
+/** Result of {@link setCell}. */
+export type CellResult = {
+  layer: LayerMetadata;
+  /** The value as it was stored. */
+  value: unknown;
+};
+
+/**
+ * Write a single value of a vector layer.
+ *
+ * @param value - Value as text, converted to the field's type; `null` clears it.
+ */
+export const setCell = (
+  id: string,
+  fid: number,
+  field: string,
+  value: string | null,
+): Promise<CellResult> => postToLayer(id, "cell", { fid, field, value });
+
+/**
+ * Export rows of the attribute table as CSV.
+ *
+ * @param query - Filter and order; `offset` and `limit` are ignored.
+ */
+export async function exportCsv(id: string, query: RowsQuery): Promise<Blob> {
+  try {
+    const resp = await axios.post<Blob>(
+      `${apiBase}/api/layers/${encodeURIComponent(id)}/export`,
+      query,
+      { responseType: "blob" },
+    );
+    return resp.data;
+  } catch (err: unknown) {
+    // Errors arrive as a blob too; unpack them for `errorMessage`.
+    if (axios.isAxiosError(err) && err.response?.data instanceof Blob) {
+      const text = await err.response.data.text();
+      try {
+        err.response.data = JSON.parse(text);
+      } catch {
+        // Not JSON, e.g. an error page of the proxy.
+      }
+    }
+    throw err;
+  }
+}
+
+/** Run or preview the field calculator. */
+export const calculateField = (
+  id: string,
+  request: CalculateRequest,
+): Promise<CalculateResult> => postToLayer(id, "calculate", request);
 
 /**
  * Human-readable message for a failed request.

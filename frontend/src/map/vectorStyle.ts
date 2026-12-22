@@ -48,6 +48,25 @@ export function labelText(value: unknown): string {
   return String(value);
 }
 
+/** Colour of selected features (QGIS yellow). */
+export const SELECTION_COLOR = "#ffff00";
+
+/**
+ * The layer style as drawn for selected features.
+ *
+ * @param style - Layer style.
+ */
+export function selectedStyle(style: LayerStyle): LayerStyle {
+  return {
+    ...style,
+    fill: SELECTION_COLOR,
+    fillOpacity: Math.max(style.fillOpacity, 0.6),
+    stroke: "#b8a500",
+    strokeWidth: style.strokeWidth + 1,
+    pointSize: style.pointSize + 1,
+  };
+}
+
 /**
  * Build the base (unlabelled) style of a geometry family.
  *
@@ -112,18 +131,30 @@ export function labelStyle(
  * feature because their text differs.
  *
  * @param style - Layer style.
+ * @param selected - Ids of selected features, drawn in yellow on top.
  */
 export function createStyleFunction(
   style: LayerStyle,
+  selected?: ReadonlySet<number>,
 ): (feature: FeatureLike) => Style | Style[] {
-  const cache = new Map<FeatureFamily, Style>();
+  const cache = new Map<string, Style>();
+  const highlighted = selectedStyle(style);
   return (feature) => {
+    const isSelected =
+      !!selected?.size && selected.has(Number(feature.getId()));
     const geometry = feature.getGeometry();
     const family = featureFamily(geometry ? geometry.getType() : "Polygon");
-    let base = cache.get(family);
+    const key = isSelected ? `${family}-selected` : family;
+    let base = cache.get(key);
     if (!base) {
-      base = baseStyle(style, family);
-      cache.set(family, base);
+      base = baseStyle(isSelected ? highlighted : style, family);
+      if (isSelected) {
+        if (family === "line") {
+          base.getStroke()?.setColor(SELECTION_COLOR);
+        }
+        base.setZIndex(1);
+      }
+      cache.set(key, base);
     }
     if (!style.labelField) {
       return base;
