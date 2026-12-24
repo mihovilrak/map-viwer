@@ -414,6 +414,121 @@ export const calculateField = (
   request: CalculateRequest,
 ): Promise<CalculateResult> => postToLayer(id, "calculate", request);
 
+/** One coordinate pair, or triple on 3D layers, in EPSG:3857. */
+export type Position = number[];
+
+/** Geometry types that can be edited, as GeoJSON in EPSG:3857. */
+export type EditGeometry =
+  | { type: "Point"; coordinates: Position }
+  | { type: "MultiPoint" | "LineString"; coordinates: Position[] }
+  | { type: "MultiLineString" | "Polygon"; coordinates: Position[][] }
+  | { type: "MultiPolygon"; coordinates: Position[][][] };
+
+/** A stored feature. `hash` identifies the geometry that was loaded. */
+export type StoredFeature = {
+  fid: number;
+  hash: string;
+  geometry: EditGeometry;
+};
+
+/** Features by view or by id. */
+export type FeatureQuery = { bbox: BBox } | { fids: number[] };
+
+/** Answer to a feature query. Nothing is returned above the limit. */
+export type FeaturePage = { features: StoredFeature[]; truncated: boolean };
+
+/** Load full geometries, unlike the simplified ones in the tiles. */
+export const queryFeatures = (
+  id: string,
+  query: FeatureQuery,
+): Promise<FeaturePage> => postToLayer(id, "features/query", query);
+
+/** Changes to store together. New features have negative ids. */
+export type SaveRequest = {
+  added: {
+    id: number;
+    geometry: EditGeometry;
+    values: Record<string, string | null>;
+    copy_from?: number;
+  }[];
+  updated: { fid: number; geometry: EditGeometry; hash: string }[];
+  deleted: { fid: number; hash: string }[];
+  /** Replace features that were changed by someone else. */
+  overwrite?: boolean;
+  /** Store geometries that are not valid, such as crossing rings. */
+  allow_invalid?: boolean;
+};
+
+/** Stored ids and hashes of the added and updated features. */
+export type SaveResult = {
+  layer: LayerMetadata;
+  saved: { id: number; fid: number; hash: string }[];
+};
+
+/** Store a set of geometry changes in one transaction. */
+export const saveFeatures = (
+  id: string,
+  changes: SaveRequest,
+): Promise<SaveResult> => postToLayer(id, "features/save", changes);
+
+/** Why a save was refused, and the features that caused it. */
+export type SaveProblem = {
+  detail: string;
+  reason: "changed" | "invalid" | "rejected";
+  ids: number[];
+};
+
+/** The features named in a failed save, or `null` for other errors. */
+export function saveProblem(err: unknown): SaveProblem | null {
+  if (!axios.isAxiosError<Partial<SaveProblem>>(err)) return null;
+  const data = err.response?.data;
+  return data?.reason && data.ids && typeof data.detail === "string"
+    ? { detail: data.detail, reason: data.reason, ids: data.ids }
+    : null;
+}
+
+/** Geometry type of a new layer. */
+export type NewGeometryType = "Point" | "LineString" | "Polygon";
+
+/** Create an empty vector layer. */
+export async function createLayer(layer: {
+  name: string;
+  geometry_type: NewGeometryType;
+  fields: { name: string; type: FieldType }[];
+}): Promise<LayerMetadata> {
+  const resp = await axios.post<LayerMetadata>(`${apiBase}/api/layers`, layer);
+  return resp.data;
+}
+
+/** Fields of a vector layer. */
+export async function listFields(id: string): Promise<LayerField[]> {
+  const resp = await axios.get<LayerField[]>(
+    `${apiBase}/api/layers/${encodeURIComponent(id)}/fields`,
+  );
+  return resp.data;
+}
+
+/** How offset corners are drawn. */
+export type OffsetJoin = "round" | "mitre" | "bevel";
+
+/**
+ * Offset a line, or grow a polygon.
+ *
+ * @param distance - EPSG:3857 units. Positive is left of a line and outwards
+ * from a polygon.
+ */
+export async function offsetGeometry(
+  geometry: EditGeometry,
+  distance: number,
+  join: OffsetJoin,
+): Promise<EditGeometry> {
+  const resp = await axios.post<EditGeometry>(
+    `${apiBase}/api/geometry/offset`,
+    { geometry, distance, join },
+  );
+  return resp.data;
+}
+
 /**
  * Human-readable message for a failed request.
  *

@@ -13,7 +13,7 @@ from psycopg_pool import ConnectionPool
 
 from app.db.database import PostgresLayerRepository
 from app.db.models import LayerMetadata
-from app.services import attributes
+from app.services import attributes, layer_tables
 
 pytestmark = pytest.mark.integration
 
@@ -156,7 +156,7 @@ class TestQueries:
         assert "Invalid input syntax" in error["detail"]
 
     def test_too_many_selected(self, pg_pool: ConnectionPool) -> None:
-        with pytest.raises(attributes.AttributeTableError, match="At most 3"):
+        with pytest.raises(layer_tables.AttributeTableError, match="At most 3"):
             attributes.select_fids(pg_pool, TABLE, limit=3)
 
     def test_bbox(self, pg_client: TestClient) -> None:
@@ -353,7 +353,7 @@ class TestChanges:
         pg_pool: ConnectionPool,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        monkeypatch.setattr(attributes, "_LOCK_TIMEOUT", "50ms")
+        monkeypatch.setattr(layer_tables, "LOCK_TIMEOUT", "50ms")
         with pg_pool.connection() as conn:
             conn.execute("SELECT 1 FROM layers WHERE id = %s FOR UPDATE", (ID,))
             _post(pg_client, "/fields", 409, name="a", type="text")

@@ -11,7 +11,7 @@ from app.api.attributes import _attachment
 from app.core import config
 from app.db.database import InMemoryLayerRepository
 from app.db.models import LayerMetadata
-from app.services import attributes
+from app.services import attributes, layer_tables
 from app.services.expressions import ExpressionError
 
 BASE = "/api/layers/layer1"
@@ -46,9 +46,9 @@ def test_missing_and_raster_layers(
 @pytest.mark.parametrize(
     ("error", "status"),
     [
-        (attributes.LayerDataNotFoundError("gone"), 404),
-        (attributes.ConflictError("busy"), 409),
-        (attributes.AttributeTableError("bad"), 400),
+        (layer_tables.LayerDataNotFoundError("gone"), 404),
+        (layer_tables.ConflictError("busy"), 409),
+        (layer_tables.AttributeTableError("bad"), 400),
         (ExpressionError("bad", 3), 400),
     ],
 )

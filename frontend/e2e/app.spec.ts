@@ -195,4 +195,124 @@ test.describe("Map Viewer", () => {
     await expect(item).toBeHidden();
     await expect(grid).toBeHidden();
   });
+
+  test("draws, undoes, saves, splits and discards geometry", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const name = `e2e_edit_${Date.now()}`;
+    await page.goto("/");
+
+    // A new empty layer opens for editing straight away.
+    await page.getByRole("button", { name: "New Layer" }).first().click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Name", { exact: true }).fill(name);
+    await dialog.getByLabel("Geometry").selectOption("Polygon");
+    await dialog.getByRole("button", { name: "Create" }).click();
+    await expect(dialog).toBeHidden();
+    const tools = page.getByRole("toolbar", { name: "Editing tools" });
+    await expect(tools).toBeVisible();
+
+    const button = (label: string | RegExp) =>
+      tools.getByRole("button", { name: label });
+    const box = await page.locator(".map").boundingBox();
+    if (!box) throw new Error("The map is not visible");
+    const click = async (x: number, y: number) => {
+      await page.mouse.click(box.x + x, box.y + y);
+      // Two clicks in quick succession would be a double click.
+      await page.waitForTimeout(300);
+    };
+    const draw = async (points: [number, number][], title: string) => {
+      for (const [x, y] of points) await click(x, y);
+      await page.keyboard.press("Enter");
+      await dialog.getByLabel("name", { exact: true }).fill(title);
+      await dialog.getByRole("button", { name: "Add", exact: true }).click();
+      await expect(dialog).toBeHidden();
+    };
+    const save = async () => {
+      await page.keyboard.press("Control+s");
+      // The buttons are also disabled while saving; the mark goes afterwards.
+      await expect(page.getByTitle("Unsaved changes")).toBeHidden();
+      await expect(button(/^Save changes/)).toBeDisabled();
+      await expect(button(/^Undo/)).toBeDisabled();
+    };
+    /** Outer rings of the saved features. */
+    const saved = async (): Promise<number[][][]> => {
+      const layers = (await (await page.request.get("/api/layers")).json()) as {
+        id: string;
+        name: string;
+      }[];
+      const id = layers.find((layer) => layer.name === name)?.id;
+      const response = await page.request.post(
+        `/api/layers/${id}/features/query`,
+        { data: { bbox: [-2e7, -2e7, 2e7, 2e7] } },
+      );
+      const { features } = (await response.json()) as {
+        features: { geometry: { coordinates: number[][][][] } }[];
+      };
+      return features.map((feature) => feature.geometry.coordinates[0][0]);
+    };
+
+    await button("Add feature").click();
+    await draw(
+      [
+        [250, 150],
+        [400, 150],
+        [400, 300],
+        [250, 300],
+      ],
+      "west",
+    );
+    // Clicks near the first polygon's corners snap to them.
+    await draw(
+      [
+        [403, 152],
+        [550, 150],
+        [550, 300],
+        [397, 302],
+      ],
+      "east",
+    );
+
+    await page.keyboard.press("Control+z");
+    await expect(button(/^Redo: Add feature/)).toBeEnabled();
+    await page.keyboard.press("Control+y");
+    await expect(button(/^Redo/)).toBeDisabled();
+    expect(await saved()).toHaveLength(0);
+    await save();
+
+    const [west, east] = await saved();
+    const corners = new Set(west.map(String));
+    expect(
+      new Set(east.map(String).filter((corner) => corners.has(corner))).size,
+    ).toBe(2);
+
+    // Cut the first polygon in two.
+    await button("Split features").click();
+    await click(320, 120);
+    await click(320, 330);
+    await page.keyboard.press("Enter");
+    await expect(button(/^Undo: Split/)).toBeEnabled();
+    await save();
+    expect(await saved()).toHaveLength(3);
+
+    // Delete a feature, then change our mind.
+    await button("Select features").click();
+    await click(480, 230);
+    await page.keyboard.press("Delete");
+    await expect(button(/^Undo: Delete/)).toBeEnabled();
+    await button("Stop Editing").click();
+    await dialog.getByRole("button", { name: "Discard", exact: true }).click();
+    await expect(tools).toBeHidden();
+
+    await page.reload();
+    const item = page.getByRole("treeitem", { name, exact: true });
+    await expect(item).toBeVisible();
+    expect(await saved()).toHaveLength(3);
+
+    page.once("dialog", (d) => void d.accept());
+    await item.locator(".tree-name").click({ button: "right" });
+    await page.getByRole("menuitem", { name: /remove layer/i }).click();
+    await expect(item).toBeHidden();
+  });
 });

@@ -4,6 +4,10 @@ This file documents all database schema changes made through Alembic migrations.
 
 ## Migration History
 
+Geometry editing and new empty layers (2026-12-24) needed no migration: they use
+the existing `layers.bbox_*` columns (empty for a layer without features) and
+`layers.data_version`.
+
 ### b2d4f5a60002 - layer_data_version (2026-12-21)
 
 **Description**: Version number for a layer's attribute data.

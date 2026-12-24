@@ -16,7 +16,7 @@ import fastapi
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
-from app.api import attributes, ingest, layers, tiles
+from app.api import attributes, geometries, ingest, layers, tiles
 from app.core import config
 from app.db.database import create_pool
 from app.services.ingestion_job import IngestionJobService
@@ -80,6 +80,8 @@ def create_app() -> fastapi.FastAPI:
     app.include_router(ingest.router)
     app.include_router(layers.router)
     app.include_router(attributes.router)
+    app.include_router(geometries.router)
+    app.include_router(geometries.tools_router)
     app.include_router(tiles.router)
 
     app.add_middleware(

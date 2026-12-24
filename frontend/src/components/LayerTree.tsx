@@ -45,6 +45,10 @@ export type LayerTreeProps = {
   onProperties: (id: string) => void;
   /** Open the attribute table (vector layers). */
   onOpenTable: (id: string) => void;
+  /** Layer whose geometry is being edited. */
+  editingId: string | null;
+  /** Start or stop editing the geometry of a vector layer. */
+  onToggleEditing: (id: string) => void;
   onRemove: (id: string) => void;
   onBasemap: (id: string) => void;
   onAdd: () => void;
@@ -80,6 +84,8 @@ export function LayerTree(props: LayerTreeProps) {
     onZoomTo,
     onProperties,
     onOpenTable,
+    editingId,
+    onToggleEditing,
     onRemove,
     onBasemap,
     onAdd,
@@ -201,6 +207,9 @@ export function LayerTree(props: LayerTreeProps) {
   };
 
   const menuLayer = menu ? layers.find((l) => l.id === menu.id) : undefined;
+  const canEdit = layers.some(
+    (l) => l.id === selectedId && l.provider !== "cog",
+  );
   const menuIndex = menuLayer ? layers.indexOf(menuLayer) : -1;
   const runMenu = (action: () => void) => () => {
     setMenu(null);
@@ -255,9 +264,16 @@ export function LayerTree(props: LayerTreeProps) {
         />
         <span class="toolbar-spacer" />
         <ToolButton
+          icon="edit"
+          label="Toggle editing"
+          disabled={!canEdit}
+          pressed={!!editingId && editingId === selectedId}
+          onClick={() => selectedId && onToggleEditing(selectedId)}
+        />
+        <ToolButton
           icon="trash"
           label="Remove layer…"
-          disabled={!selectedId}
+          disabled={!selectedId || selectedId === editingId}
           onClick={() => selectedId && onRemove(selectedId)}
         />
       </div>
@@ -375,6 +391,11 @@ export function LayerTree(props: LayerTreeProps) {
                     />
                     <Swatch kind={kind} style={style} legend={legend} />
                     <span class="tree-name">{layer.name}</span>
+                    {layer.id === editingId && (
+                      <span class="tree-editing" title="Being edited">
+                        <Icon name="edit" size={14} />
+                      </span>
+                    )}
                   </div>
                   {expandable && isOpen && (
                     <div class="tree-legend">
@@ -459,6 +480,13 @@ export function LayerTree(props: LayerTreeProps) {
               onClick={runMenu(() => onOpenTable(menu.id))}
             />
           )}
+          {menuLayer.provider !== "cog" && (
+            <MenuItem
+              icon="edit"
+              label={menu.id === editingId ? "Stop Editing" : "Edit Geometry"}
+              onClick={runMenu(() => onToggleEditing(menu.id))}
+            />
+          )}
           <MenuItem
             icon="properties"
             label="Properties…"
@@ -482,6 +510,7 @@ export function LayerTree(props: LayerTreeProps) {
             icon="trash"
             label="Remove Layer…"
             danger
+            disabled={menu.id === editingId}
             onClick={runMenu(() => onRemove(menu.id))}
           />
         </div>

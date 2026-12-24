@@ -32,6 +32,7 @@ import IframeEmbed from '@site/src/components/IframeEmbed';
 | Method | Path                     | Description |
 | ------ | ------------------------ | ----------- |
 | GET    | `/api/layers`            | All layers, oldest first. |
+| POST   | `/api/layers`            | Create an empty vector layer: `{name, geometry_type, fields: [{name, type}]}`. `geometry_type` is `Point`, `LineString` or `Polygon`. Returns **201** and the layer, whose `bbox` is `null` until it has features. |
 | GET    | `/api/layers/{id}`       | One layer. |
 | GET    | `/api/layers/{id}/bbox`  | `{bbox, bbox_lonlat}`. |
 | GET    | `/api/layers/{id}/legend?colormap=` | Raster legend matching the tiles: `{kind, entries, min, max}`. `kind` is `rgb`, `palette` (one entry per class, labels from `class_<value>` band tags) or `continuous` (a ramp from `min` to `max`). Vector layers return **400**. |
@@ -56,7 +57,7 @@ A layer looks like this (internal table names and file paths are not exposed):
 ```
 
 `provider` is `postgis` for vector layers and `cog` for rasters.
-`data_version` increases whenever fields or attribute values change.
+`data_version` increases whenever fields, attribute values or geometries change.
 
 ### Attribute table
 
@@ -80,6 +81,49 @@ Field types are `text`, `integer`, `decimal`, `boolean`, `date` and `datetime`.
 Changes are permanent, happen completely or not at all, and return the updated
 layer with a higher `data_version`.
 
+### Geometry editing
+
+Only for vector layers. Geometries are GeoJSON in **EPSG:3857**, complete and
+not simplified (unlike tiles). Layers with M values or of the type
+`GeometryCollection` return **400**.
+
+| Method | Path | Description |
+| ------ | ---- | ----------- |
+| POST   | `/api/layers/{id}/features/query` | Geometries by `{bbox}` or `{fids}` (exactly one): `{features: [{fid, hash, geometry}], truncated}`. With more than `MAX_EDIT_FEATURES` matches, `truncated` is `true` and `features` is empty. |
+| POST   | `/api/layers/{id}/features/save`  | Save the changes of an edit session in one transaction. Returns `{layer, saved: [{id, fid, hash}]}`. |
+| POST   | `/api/geometry/offset`            | Offset a line, or grow or shrink a polygon: `{geometry, distance, join}`. `distance` is in EPSG:3857 units, positive to the left of a line and outwards from a polygon. `join` is `round`, `mitre` or `bevel`. Saves nothing. |
+
+Body of `/features/save` (every list is optional):
+
+```json
+{
+  "added": [{ "id": -1, "geometry": {}, "values": { "name": "A" }, "copy_from": 7 }],
+  "updated": [{ "fid": 7, "geometry": {}, "hash": "9e10..." }],
+  "deleted": [{ "fid": 8, "hash": "4a8a..." }],
+  "overwrite": false,
+  "allow_invalid": false
+}
+```
+
+- `id` is a negative number chosen by the client; `saved` returns it with the
+  new `fid`. `copy_from` copies the attributes of an existing feature, and
+  `values` are set on top of them.
+- `hash` is the value from `/features/query`. If the stored geometry has
+  changed since, nothing is saved, unless `overwrite` is `true`. An updated
+  feature that someone else deleted is then created again with its `fid` and
+  empty attributes.
+- Geometries are converted to the single or multi type and the dimension of
+  the layer.
+
+When particular features are the problem, the error also has a `reason` and
+their `ids`:
+
+| Code | `reason`   | Meaning |
+| ---- | ---------- | ------- |
+| 409  | `changed`  | Changed or deleted by someone else. Send `overwrite` to save anyway. |
+| 400  | `invalid`  | Invalid geometry, such as a polygon that crosses itself. Send `allow_invalid` to save anyway. |
+| 400  | `rejected` | The geometry or a value does not fit the layer. |
+
 ### Tiles
 
 | Method | Path                                    | Description |
@@ -93,7 +137,7 @@ layer with a higher `data_version`.
 
 Tiles are sent with `Cache-Control: public, max-age=86400`, and nginx caches
 them in production. Add `?v=<data_version>` to vector tile URLs so that changed
-attributes are not hidden by a cache. Coordinates outside the zoom level's range return 400.
+data is not hidden by a cache. Coordinates outside the zoom level's range return 400.
 
 ### Health
 
@@ -101,13 +145,14 @@ attributes are not hidden by a cache. Coordinates outside the zoom level's range
 
 ## Status codes and errors
 
-Errors are JSON: `{"detail": "..."}`.
+Errors are JSON: `{"detail": "..."}`. Saving geometries can add `reason` and
+`ids`, see [Geometry editing](#geometry-editing).
 
 | Code | When |
 | ---- | ---- |
 | 400  | Unsupported file type; tile index out of range; invalid expression or field; request not available for this kind of layer. |
 | 404  | Unknown layer, job or layer data. |
-| 409  | A field with that name exists, or the layer is busy with another change. |
+| 409  | A field with that name exists, a feature was changed by someone else, or the layer is busy with another change. |
 | 413  | Upload larger than `MAX_UPLOAD_SIZE_BYTES` (512 MiB by default). |
 | 422  | Invalid `layer_name` or request validation error. |
 | 429  | Rate limited by nginx (production). |
@@ -124,7 +169,7 @@ Errors are JSON: `{"detail": "..."}`.
 ## Authentication and rate limiting
 
 There is no authentication: anyone who can open the app can upload and delete
-layers and change their attributes. Do not expose the app to untrusted users without
+layers and change their attributes and geometries. Do not expose the app to untrusted users without
 putting authentication in front of it (for example in the host nginx).
 
 In production, the frontend nginx limits each client IP to 10 requests/s on

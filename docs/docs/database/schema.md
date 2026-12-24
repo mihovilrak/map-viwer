@@ -27,14 +27,14 @@ An ER diagram can be generated with `./scripts/generate-er-diagram.sh [database-
 | `bbox_minx` … `bbox_maxy` | DOUBLE PRECISION |  | Extent in EPSG:3857                                  |
 | `local_path` | TEXT             |               | COG path, rasters only                               |
 | `created_at` | TIMESTAMPTZ      | NOT NULL, DEFAULT now() | Registration time                          |
-| `data_version` | INTEGER        | NOT NULL, DEFAULT 1 | Incremented when fields or attribute values change |
+| `data_version` | INTEGER        | NOT NULL, DEFAULT 1 | Incremented when fields, attribute values or geometries change |
 
 Indexes: primary key on `id`, `ix_layers_created_at` on `created_at`. Layers are
 listed oldest first (`ORDER BY created_at, id`).
 
 ## `layer_data.vec_<id>`
 
-Created by `ogr2ogr` during ingest:
+Created by `ogr2ogr` during ingest, or by `POST /api/layers` for a new empty layer:
 
 | Column     | Description                                              |
 | ---------- | -------------------------------------------------------- |
@@ -43,7 +43,8 @@ Created by `ogr2ogr` during ingest:
 | *others*   | Source attributes; all become MVT feature properties     |
 
 The attribute table can add, rename and delete attribute columns and update their values
-(`app/services/attributes.py`). `fid` and `geom` cannot be changed.
+(`app/services/attributes.py`), but not `fid` or `geom`. Geometry editing adds, changes
+and deletes rows (`app/services/geometries.py`) and updates the layer's extent.
 
 Deleting a layer drops its table.
 

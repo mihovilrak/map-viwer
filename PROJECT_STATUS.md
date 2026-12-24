@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-21 (v0.2.0, unreleased).
+Last updated: 2026-12-24 (v0.2.0, unreleased).
 
 ## Decisions
 
@@ -16,6 +16,9 @@ Last updated: 2026-12-21 (v0.2.0, unreleased).
   to keep the bundle small).
 - Tooling: uv, ruff, ty, pytest, Sphinx (backend); npm, ESLint, Prettier,
   Vitest, Playwright, TypeDoc (frontend); Docusaurus (docs site).
+- Splitting and merging use our own planar code (`frontend/src/edit/`), not
+  turf: with nearly equal borders and holes, turf lost holes or returned
+  invalid polygons, and several of its functions assume degrees.
 
 ## Done
 
@@ -38,11 +41,15 @@ Last updated: 2026-12-21 (v0.2.0, unreleased).
 - [x] Attribute table for vector layers: sort, select, filter, edit cells,
       add, rename and delete fields, field calculator with a small expression
       language, CSV export.
+- [x] Geometry editing in edit sessions with undo and redo: drawing, vertices,
+      move, copy, rotate, scale, split, reshape, merge, rings, parts, offset,
+      simplify; snapping, topological editing, construction panel; new empty
+      layers.
 - [x] Regenerated sample data (`tools/make_sample_data.py`).
 
 ## Possible next steps
 
-- Authentication (there is none, so anyone can change attribute data; see the
+- Authentication (there is none, so anyone can change layer data; see the
   HTTP API docs).
 - A real job queue if more than one backend replica is needed.
 - Purge the nginx tile cache for a layer when it is deleted.

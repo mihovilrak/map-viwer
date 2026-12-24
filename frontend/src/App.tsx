@@ -19,6 +19,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "preact/hooks";
@@ -33,14 +34,19 @@ import {
   type RasterLegend,
 } from "./api";
 import { AttributeTable } from "./components/AttributeTable";
+import { ConstructionPanel } from "./components/ConstructionPanel";
+import { EditDialogs } from "./components/EditDialogs";
+import { EditToolbar } from "./components/EditToolbar";
 import type { Rename } from "./components/FieldDialogs";
 import { Icon } from "./components/Icons";
 import { IdentifyPanel } from "./components/IdentifyPanel";
 import { LayerProperties } from "./components/LayerProperties";
 import { LayerTree, type MoveTarget } from "./components/LayerTree";
 import { MapToolbar, TOOL_KEYS } from "./components/MapToolbar";
+import { NewLayerDialog } from "./components/NewLayerDialog";
 import { StatusBar } from "./components/StatusBar";
 import { UploadDialog } from "./components/UploadDialog";
+import { useEditing } from "./edit/useEditing";
 import {
   MapController,
   type IdentifyResult,
@@ -250,6 +256,8 @@ function App() {
   const [measurement, setMeasurement] = useState<string | null>(null);
   const [propertiesId, setPropertiesId] = useState<string | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [newLayerOpen, setNewLayerOpen] = useState(false);
+  const [snapping, setSnapping] = useState(saved.snapping);
   const [tableId, setTableId] = useState<string | null>(null);
   const [tableHeight, setTableHeight] = useState(280);
   // Selected features (fids) by layer id.
@@ -258,7 +266,7 @@ function App() {
   >({});
 
   // Latest persisted state, for saving the view from map callbacks.
-  const persistedRef = useRef({ styles, order, basemap });
+  const persistedRef = useRef({ styles, order, basemap, snapping });
   // Colour ramp each raster legend was fetched for.
   const legendKeysRef = useRef<Record<string, string>>({});
   // Layers and their state, for map callbacks.
@@ -267,6 +275,58 @@ function App() {
   const identifySeqRef = useRef(0);
   // Raster layers already seen (their legend starts expanded once).
   const seenRastersRef = useRef(new Set<string>());
+
+  /** Take over a layer whose fields or values were changed. */
+  const onDataChanged = (
+    layer: LayerMetadata,
+    deleted: string[],
+    renamed?: Rename,
+  ) => {
+    const { id } = layer;
+    setLayers((cur) => cur.map((l) => (l.id === id ? layer : l)));
+    // Read again from the new tiles.
+    setFields((cur) => {
+      const next = { ...cur };
+      delete next[id];
+      return next;
+    });
+    setStyles((cur) => {
+      const style = cur[id];
+      if (!style?.labelField) {
+        return cur;
+      }
+      if (deleted.includes(style.labelField)) {
+        return { ...cur, [id]: { ...style, labelField: null } };
+      }
+      return renamed?.from === style.labelField
+        ? { ...cur, [id]: { ...style, labelField: renamed.to } }
+        : cur;
+    });
+    // Identify results show the old values.
+    if (identify?.results.some((r) => r.layerId === id)) {
+      identifySeqRef.current++;
+      setIdentify(null);
+      controllerRef.current?.clearHighlight();
+    }
+  };
+
+  const snapLayers = useMemo(
+    () => layers.filter((l) => l.provider !== "cog" && !!styles[l.id]?.visible),
+    [layers, styles],
+  );
+  const edit = useEditing({
+    controller: controllerRef,
+    snapLayers,
+    snapping,
+    onSnapping: setSnapping,
+    tool,
+    onTool: setTool,
+    selections,
+    onSelection: (id, ids) => setSelections((cur) => ({ ...cur, [id]: ids })),
+    onSaved: (layer) => onDataChanged(layer, []),
+  });
+  const { callbacks: editCallbacks } = edit;
+  const editedId = edit.state?.layerId ?? null;
 
   // ------------------------------------------------------------------ map
 
@@ -300,6 +360,7 @@ function App() {
         },
         onMeasure: setMeasurement,
         onFields: (id, names) => setFields((cur) => ({ ...cur, [id]: names })),
+        edit: editCallbacks,
       },
       saved.view,
     );
@@ -308,7 +369,7 @@ function App() {
       map.dispose();
       controllerRef.current = null;
     };
-  }, [saved]);
+  }, [saved, editCallbacks]);
 
   useEffect(() => {
     controllerRef.current?.setBasemap(basemap);
@@ -336,16 +397,17 @@ function App() {
   }, [layers, order, styles]);
 
   useEffect(() => {
-    persistedRef.current = { styles, order, basemap };
+    persistedRef.current = { styles, order, basemap, snapping };
     if (loaded) {
       saveState({
         styles,
         order,
         basemap,
+        snapping,
         view: controllerRef.current?.getView() ?? saved.view,
       });
     }
-  }, [styles, order, basemap, loaded, saved]);
+  }, [styles, order, basemap, snapping, loaded, saved]);
 
   // Legends of raster layers; refetched when the colour ramp changes.
   useEffect(() => {
@@ -425,6 +487,7 @@ function App() {
     const layer = layerById(id);
     if (
       !layer ||
+      id === editedId ||
       !window.confirm(
         `Remove layer "${layer.name}"?\n\nThis deletes it from the server and cannot be undone.`,
       )
@@ -468,45 +531,30 @@ function App() {
     });
   };
 
+  /** Draw in a new, empty layer. */
+  const onCreated = (layer: LayerMetadata) => {
+    void refresh().then(() => {
+      setSelected(layer.id);
+      edit.start(layer, "add");
+    });
+  };
+
+  const toggleEditing = (id: string) => {
+    const layer = layerById(id);
+    if (id === editedId) {
+      edit.stop();
+    } else if (layer) {
+      setSelected(id);
+      updateStyle(id, { visible: true });
+      edit.start(layer);
+    }
+  };
+
   const updateStyle = (id: string, patch: Partial<LayerStyle>) =>
     setStyles((cur) => {
       const style = cur[id];
       return style ? { ...cur, [id]: { ...style, ...patch } } : cur;
     });
-
-  /** Take over a layer whose fields or values were changed. */
-  const onDataChanged = (
-    layer: LayerMetadata,
-    deleted: string[],
-    renamed?: Rename,
-  ) => {
-    const { id } = layer;
-    setLayers((cur) => cur.map((l) => (l.id === id ? layer : l)));
-    // Read again from the new tiles.
-    setFields((cur) => {
-      const next = { ...cur };
-      delete next[id];
-      return next;
-    });
-    setStyles((cur) => {
-      const style = cur[id];
-      if (!style?.labelField) {
-        return cur;
-      }
-      if (deleted.includes(style.labelField)) {
-        return { ...cur, [id]: { ...style, labelField: null } };
-      }
-      return renamed?.from === style.labelField
-        ? { ...cur, [id]: { ...style, labelField: renamed.to } }
-        : cur;
-    });
-    // Identify results show the old values.
-    if (identify?.results.some((r) => r.layerId === id)) {
-      identifySeqRef.current++;
-      setIdentify(null);
-      controllerRef.current?.clearHighlight();
-    }
-  };
 
   const clear = () => {
     controllerRef.current?.clearGraphics();
@@ -526,18 +574,20 @@ function App() {
 
   // -------------------------------------------------------------- keyboard
 
-  const modalOpen = uploadOpen || propertiesId !== null;
+  const modalOpen = uploadOpen || newLayerOpen || propertiesId !== null;
   const selectedVector =
     layers.find((l) => l.id === selected && l.provider !== "cog")?.id ?? null;
+  const { handleKey: editKey } = edit;
   useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (
-        modalOpen ||
-        document.querySelector('[aria-modal="true"]') ||
-        e.ctrlKey ||
-        e.metaKey ||
-        e.altKey
-      ) {
+      if (modalOpen || document.querySelector('[aria-modal="true"]')) {
+        return;
+      }
+      if (editKey(e, isTyping(e.target))) {
+        e.preventDefault();
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) {
         return;
       }
       if (e.key === "F6") {
@@ -563,10 +613,18 @@ function App() {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [modalOpen, selectedVector, tableId]);
+  }, [modalOpen, selectedVector, tableId, editKey]);
 
   const propertiesLayer = propertiesId ? layerById(propertiesId) : undefined;
   const tableLayer = tableId ? layerById(tableId) : undefined;
+  const tableSelected =
+    (tableLayer && selections[tableLayer.id]) ?? NO_FEATURES;
+  // Features that were not saved yet have no row in the table.
+  const tableSelection = useMemo(
+    () => new Set([...tableSelected].filter((fid) => fid > 0)),
+    [tableSelected],
+  );
+  const editedLayer = editedId ? layerById(editedId) : undefined;
   const propertiesStyle = propertiesId ? styles[propertiesId] : undefined;
 
   return (
@@ -587,6 +645,13 @@ function App() {
           onClear={clear}
         />
         <span class="header-spacer" />
+        <button
+          type="button"
+          class="button"
+          onClick={() => setNewLayerOpen(true)}
+        >
+          <Icon name="newLayer" size={16} /> New Layer
+        </button>
         <button
           type="button"
           class="button button-primary"
@@ -640,14 +705,27 @@ function App() {
           onZoomTo={zoomTo}
           onProperties={setPropertiesId}
           onOpenTable={setTableId}
+          editingId={editedId}
+          onToggleEditing={toggleEditing}
           onRemove={(id) => void remove(id)}
           onBasemap={setBasemap}
           onAdd={() => setUploadOpen(true)}
         />
 
         <div class="map-column">
+          {editedLayer && (
+            <EditToolbar
+              layer={editedLayer}
+              edit={edit}
+              tool={tool}
+              onTool={setTool}
+              snapping={snapping}
+              onSnapping={setSnapping}
+            />
+          )}
           <main class="map-area">
             <div ref={mapElRef} class={`map tool-${tool}`} aria-label="Map" />
+            {editedLayer && <ConstructionPanel edit={edit} tool={tool} />}
             {error && (
               <div class="map-banner" role="alert">
                 <span>Could not load layers: {error}</span>
@@ -665,7 +743,8 @@ function App() {
             <AttributeTable
               key={tableLayer.id}
               layer={tableLayer}
-              selection={selections[tableLayer.id] ?? NO_FEATURES}
+              selection={tableSelection}
+              fieldsLocked={tableLayer.id === editedId}
               height={tableHeight}
               onHeight={setTableHeight}
               onSelection={(next) =>
@@ -706,6 +785,23 @@ function App() {
           fields={fields[propertiesLayer.id] ?? []}
           onApply={(style) => updateStyle(propertiesLayer.id, style)}
           onClose={() => setPropertiesId(null)}
+        />
+      )}
+
+      {editedLayer && (
+        <EditDialogs
+          edit={edit}
+          layer={editedLayer}
+          vectorLayers={snapLayers}
+          snapping={snapping}
+          onSnapping={setSnapping}
+        />
+      )}
+
+      {newLayerOpen && (
+        <NewLayerDialog
+          onCreated={onCreated}
+          onClose={() => setNewLayerOpen(false)}
         />
       )}
 

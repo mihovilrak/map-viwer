@@ -305,6 +305,197 @@ const PATHS = {
       <path d="M20 4v7h-7" />
     </>
   ),
+  undo: (
+    <>
+      <path d="M9 14 4 9l5-5" />
+      <path d="M4 9h10a6 6 0 0 1 0 12h-3" />
+    </>
+  ),
+  redo: (
+    <>
+      <path d="m15 14 5-5-5-5" />
+      <path d="M20 9H10a6 6 0 0 0 0 12h3" />
+    </>
+  ),
+  save: (
+    <>
+      <path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
+      <path d="M7 3v5h8V3M7 21v-7h10v7" />
+    </>
+  ),
+  discard: (
+    <>
+      <path d="M4 5v5h5" />
+      <path d="M5 10a8 8 0 1 1-1 5" />
+      <path d="m10 11 5 5M15 11l-5 5" />
+    </>
+  ),
+  stopEditing: (
+    <>
+      <path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17z" />
+      <path d="M3 3l18 18" />
+    </>
+  ),
+  newLayer: (
+    <>
+      <path d="m11 4-8 4.5 8 4.5 8-4.5z" />
+      <path d="m3 14 8 4.5 2-1.1" />
+      <path d="M18 14v7M14.5 17.5h7" />
+    </>
+  ),
+  editSelect: (
+    <>
+      <path d="m5 3 6 17 2.5-7L20.5 10.5z" />
+    </>
+  ),
+  editAdd: (
+    <>
+      <path d="m3 15 5-10 8 2 1 5" />
+      <path d="M3 15l7 4" />
+      <path d="M17 15v6M14 18h6" />
+    </>
+  ),
+  editVertex: (
+    <>
+      <path d="M6.5 16 11 7.5M14 7l4.5 7" />
+      <rect x="3" y="16" width="4" height="4" />
+      <rect x="10.5" y="3.5" width="4" height="4" />
+      <circle cx="19.5" cy="16.5" r="2.5" />
+    </>
+  ),
+  editMove: (
+    <>
+      <path d="M12 3v18M3 12h18" />
+      <path d="m9 6 3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" />
+    </>
+  ),
+  editCopy: (
+    <>
+      <rect x="8" y="8" width="13" height="13" rx="2" />
+      <path d="M4 16a1 1 0 0 1-1-1V5a2 2 0 0 1 2-2h10a1 1 0 0 1 1 1" />
+    </>
+  ),
+  editRotate: (
+    <>
+      <path d="M20 11a8 8 0 1 0-2.3 6" />
+      <path d="M20.5 5v6h-6" />
+    </>
+  ),
+  editScale: (
+    <>
+      <rect x="3" y="12" width="9" height="9" />
+      <path d="M3 8V3h18v18h-5" />
+      <path d="m13 11 4-4M13.5 7H17v3.5" />
+    </>
+  ),
+  editSplit: (
+    <>
+      <path d="M4 5h6v14H4zM14 5h6v14h-6z" />
+      <path d="M12 2v20" stroke-dasharray="3 2" />
+    </>
+  ),
+  editReshape: (
+    <>
+      <path d="M4 8v12h16V8" />
+      <path d="M4 8c4-7 6 5 9 1s4-5 7-1" />
+    </>
+  ),
+  editMerge: (
+    <>
+      <path d="M3 5h9v5h9v9h-9v-5H3z" />
+      <path d="M12 10H7M12 14h5" stroke-dasharray="2 2" />
+    </>
+  ),
+  editAddRing: (
+    <>
+      <path d="M3 4h18v16H3z" />
+      <path d="M12 8.5v7M8.5 12h7" />
+    </>
+  ),
+  editFillRing: (
+    <>
+      <path d="M3 4h18v16H3z" />
+      <path d="M8 9h8v6H8z" fill="currentColor" />
+    </>
+  ),
+  editDeleteRing: (
+    <>
+      <path d="M3 4h18v16H3z" />
+      <path d="m9 9 6 6M15 9l-6 6" />
+    </>
+  ),
+  editAddPart: (
+    <>
+      <path d="M3 4h8v8H3z" />
+      <path d="M17 12v8M13 16h8" />
+    </>
+  ),
+  editDeletePart: (
+    <>
+      <path d="M3 4h8v8H3z" />
+      <path d="m14 13 6 6M20 13l-6 6" />
+    </>
+  ),
+  editOffset: (
+    <>
+      <path d="M3 17c4-9 9-10 14-10" />
+      <path d="M8 21c3-7 7-9 13-9" stroke-dasharray="3 2" />
+    </>
+  ),
+  editSimplify: (
+    <>
+      <path d="m3 8 3-3 3 4 3-4 3 4 3-4 3 3" />
+      <path d="m3 19 9-4 9 4" />
+    </>
+  ),
+  magnet: (
+    <>
+      <path d="M5 3v9a7 7 0 0 0 14 0V3h-5v9a2 2 0 0 1-4 0V3z" />
+      <path d="M5 7h5M14 7h5" />
+    </>
+  ),
+  topology: (
+    <>
+      <path d="M12 3v18M3 8l9 4 9-4M3 19l9-7 9 7" />
+      <circle cx="12" cy="12" r="2.5" fill="currentColor" />
+    </>
+  ),
+  settings: (
+    <>
+      <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+      <circle cx="15" cy="7" r="2" />
+      <circle cx="9" cy="17" r="2" />
+    </>
+  ),
+  construct: (
+    <>
+      <path d="M4 20V4l16 16z" />
+      <path d="M8 16v-3l3 3z" />
+    </>
+  ),
+  lock: (
+    <>
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </>
+  ),
+  unlock: (
+    <>
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 7.5-2" />
+    </>
+  ),
+  parallel: (
+    <>
+      <path d="M5 20 13 4M11 20l8-16" />
+    </>
+  ),
+  perpendicular: (
+    <>
+      <path d="M4 20h16M12 20V4" />
+      <path d="M12 16h4v4" />
+    </>
+  ),
 } satisfies Record<string, JSX.Element>;
 
 /** Props of {@link Icon}. */

@@ -45,6 +45,8 @@ class Settings(pydantic_settings.BaseSettings):
             forever.
         max_table_page_size: Maximum attribute table rows per request.
         max_selected_features: Maximum features in one attribute selection.
+        max_edit_features: Maximum features the geometry editor loads or saves
+            at once.
     """
 
     model_config = pydantic_settings.SettingsConfigDict(
@@ -70,6 +72,7 @@ class Settings(pydantic_settings.BaseSettings):
     job_retention_hours: float = pydantic.Field(default=168, ge=0)
     max_table_page_size: int = pydantic.Field(default=500, gt=0)
     max_selected_features: int = pydantic.Field(default=100_000, gt=0)
+    max_edit_features: int = pydantic.Field(default=5000, gt=0)
 
     @pydantic.field_validator("allow_origins", mode="before")
     @classmethod

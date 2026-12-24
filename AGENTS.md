@@ -51,6 +51,8 @@ docker compose -f infra/docker-compose.test.yml down -v
 - `app/api/`: thin routers. `ingest.py` (`POST /api/layers/upload` -> 202 +
   job, `GET /api/layers/jobs/{id}`), `layers.py` (list/get/bbox/delete),
   `attributes.py` (attribute table: fields, rows, select, calculate, cell, export),
+  `geometries.py` (features query/save, offset), `layer_data.py` (helpers
+  shared by those two),
   `tiles.py` (`/tiles/vector/...pbf`, `/tiles/raster/...png`). Dependencies
   in `deps.py`.
 - `app/services/`: the logic. `ingestion.py` (pipeline, kind detection, zip
@@ -59,6 +61,8 @@ docker compose -f infra/docker-compose.test.yml down -v
   `ingestion_job.py` (JSON job files), `upload_storage.py`,
   `attributes.py` (attribute table queries and changes), `expressions.py`
   (the typed expression language, compiled to `psycopg.sql`),
+  `geometries.py` (load and save geometries, new empty layers),
+  `layer_tables.py` (transactions and helpers shared with `attributes.py`),
   `vector_tiles.py` (`ST_AsMVT`, source layer `layer`), `raster_render.py`
   (rio-tiler PNG tiles, colour ramps, legend, pixel values).
 - `app/db/`: `LayerMetadata` dataclass and `LayerRepository` protocol with
@@ -72,6 +76,14 @@ docker compose -f infra/docker-compose.test.yml down -v
   measure), `components/` (`LayerTree`, `LayerProperties`, `MapToolbar`,
   `StatusBar`, `IdentifyPanel`, `AttributeTable`, `CellEditor`, `ExportDialog`, `ExpressionEditor`, `FieldDialogs`, `Swatch`, `UploadDialog`), `api.ts` (typed
   client, tile URL helpers), `toast.tsx` (own toast module).
+- `frontend/src/edit/`: geometry editing. `session.ts` (`EditSession`: changes,
+  undo/redo, save payload; every tool commits through `apply`),
+  `EditController.ts` (pointer events, owned by `MapController`),
+  `useEditing.ts` (hook for the UI), `arrangement.ts` (noding and faces, the
+  base of `overlayOps.ts` split/merge and `validity.ts`), `geometryOps.ts`,
+  `shapeOps.ts`, `topology.ts`, `snapping.ts`, `construction.ts`. UI:
+  `EditToolbar`, `EditToolOptions`, `ConstructionPanel`, `SnappingDialog`,
+  `EditDialogs`, `NewLayerDialog` in `components/`.
 - `frontend/nginx.conf`: production server: SPA, proxy to `backend:8000`,
   tile cache, rate limits, security headers/CSP.
 - `infra/`: compose files (dev, prod, test, docs) and a host TLS nginx example.
@@ -87,8 +99,11 @@ docker compose -f infra/docker-compose.test.yml down -v
   code (per-layer data tables in `layer_data` are the exception).
 - **SQL:** parameters for values, `psycopg.sql.Identifier` for names. Table
   names come from `vec_<uuid hex>` only.
-- **Attribute changes** increment `layers.data_version` in the same transaction;
+- **Attribute and geometry changes** increment `layers.data_version` in the same transaction;
   it is part of the vector tile URL (`?v=`), which keeps caches correct.
+- **Edited geometries** come from `/features/query`, never from tiles, which are
+  clipped and simplified. Changes to `src/edit/` geometry code need cases in
+  `edgeCases.test.ts` (holes, touching corners, nearly equal borders).
 - **Subprocesses:** argument lists (no shell), timeout from settings, the DB
   password via `PGPASSWORD`, never on the command line.
 - **API contract:** layers are listed oldest first; delete returns 204; empty

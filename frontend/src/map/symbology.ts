@@ -7,6 +7,11 @@
  * @module
  */
 
+import {
+  DEFAULT_SNAPPING,
+  parseSnapping,
+  type SnapSettings,
+} from "../edit/snapping";
 import type { ColorRamp, LayerMetadata } from "../api";
 
 /** What a layer draws, used to pick the swatch and the style editor. */
@@ -128,15 +133,19 @@ export type SavedState = {
   order: string[];
   basemap: string;
   view: SavedView | null;
+  /** Snapping settings of the geometry editor. */
+  snapping: SnapSettings;
 };
 
 const STORAGE_KEY = "mapviewer:v1";
 
-const EMPTY_STATE: SavedState = {
+/** What a first visit starts with. */
+export const EMPTY_STATE: SavedState = {
   styles: {},
   order: [],
   basemap: "osm",
   view: null,
+  snapping: DEFAULT_SNAPPING,
 };
 
 /** Read the saved state; returns defaults when missing or unreadable. */
@@ -161,6 +170,7 @@ export function loadState(): SavedState {
         typeof parsed.view.zoom === "number"
           ? parsed.view
           : null,
+      snapping: parseSnapping(parsed.snapping),
     };
   } catch {
     return { ...EMPTY_STATE };

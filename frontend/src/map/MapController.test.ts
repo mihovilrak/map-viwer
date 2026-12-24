@@ -6,14 +6,23 @@
  * identify are covered by the Playwright tests.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import DoubleClickZoom from "ol/interaction/DoubleClickZoom";
 import LineString from "ol/geom/LineString";
 import Polygon from "ol/geom/Polygon";
 import TileLayer from "ol/layer/Tile";
 import VectorTileLayer from "ol/layer/VectorTile";
 import type XYZ from "ol/source/XYZ";
 import type { LayerMetadata } from "../api";
+import * as api from "../api";
 import { MapController, measureText, WORLD_EXTENT } from "./MapController";
 import { defaultStyle } from "./symbology";
+
+vi.mock("../api", async (original) => ({
+  ...(await original<typeof api>()),
+  queryFeatures: vi.fn(() =>
+    Promise.resolve({ features: [], truncated: false }),
+  ),
+}));
 
 class NoopResizeObserver {
   observe(): void {}
@@ -97,6 +106,58 @@ describe("MapController", () => {
     controller.setSelection("v1", selection);
     expect(managed.getStyle()).toBe(after);
     controller.setSelection("missing", selection);
+  });
+
+  it("starts and stops editing a layer", () => {
+    const onState = vi.fn();
+    controller = new MapController(target, { edit: { onState } });
+    controller.startEditing(vector);
+    expect(controller.editor.layerId).toBeNull();
+
+    controller.sync([vector], ["v1"], { v1: defaultStyle(vector, 0) });
+    controller.startEditing(vector);
+    expect(controller.editor.layerId).toBe("v1");
+    expect(onState.mock.lastCall?.[0]).toMatchObject({ layerId: "v1" });
+
+    controller.sync([], [], {});
+    expect(controller.editor.layerId).toBeNull();
+    expect(onState).toHaveBeenLastCalledWith(null);
+  });
+
+  it("starts editing a new layer as soon as it is on the map", () => {
+    controller = new MapController(target);
+    controller.startEditing(vector);
+    controller.sync([], [], {});
+    expect(controller.editor.layerId).toBeNull();
+    controller.sync([vector], ["v1"], { v1: defaultStyle(vector, 0) });
+    expect(controller.editor.layerId).toBe("v1");
+
+    // It starts once: the layer is not edited again after stopping.
+    controller.editor.stop();
+    controller.sync([vector], ["v1"], { v1: defaultStyle(vector, 0) });
+    expect(controller.editor.layerId).toBeNull();
+  });
+
+  it("turns double-click zoom off for editing tools", () => {
+    controller = new MapController(target);
+    const zoom = controller.map
+      .getInteractions()
+      .getArray()
+      .find((i) => i instanceof DoubleClickZoom);
+    controller.setTool("add");
+    expect(zoom?.getActive()).toBe(false);
+    expect(target.style.cursor).toBe("crosshair");
+    controller.setTool("pan");
+    expect(zoom?.getActive()).toBe(true);
+  });
+
+  it("widens the tile extent when features moved outside it", () => {
+    controller = new MapController(target);
+    const styles = { v1: defaultStyle(vector, 0) };
+    controller.sync([vector], ["v1"], styles);
+    const bbox: LayerMetadata["bbox"] = [0, 0, 9_000_000, 9_000_000];
+    controller.sync([{ ...vector, bbox, data_version: 2 }], ["v1"], styles);
+    expect(dataLayers(controller)[0]?.getExtent()).toEqual(bbox);
   });
 
   it("zooms to a single point with some space around it", () => {

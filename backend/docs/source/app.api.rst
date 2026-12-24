@@ -14,6 +14,8 @@ Submodules
 
    app.api.attributes
    app.api.deps
+   app.api.geometries
    app.api.ingest
+   app.api.layer_data
    app.api.layers
    app.api.tiles

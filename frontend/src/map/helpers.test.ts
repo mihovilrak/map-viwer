@@ -1,3 +1,4 @@
+import { DEFAULT_SNAPPING } from "../edit/snapping";
 import Feature from "ol/Feature";
 import LineString from "ol/geom/LineString";
 import Point from "ol/geom/Point";
@@ -21,6 +22,7 @@ import {
   darken,
   defaultStyle,
   geometryKind,
+  EMPTY_STATE,
   loadState,
   saveState,
   withAlpha,
@@ -137,12 +139,14 @@ describe("symbology", () => {
       order: [],
       basemap: "osm",
       view: null,
+      snapping: DEFAULT_SNAPPING,
     });
     const state = {
       styles: { a: defaultStyle(layer({}), 0) },
       order: ["a"],
       basemap: "dark",
       view: { center: [1, 2] as [number, number], zoom: 5 },
+      snapping: { ...DEFAULT_SNAPPING, enabled: false },
     };
     saveState(state);
     expect(loadState()).toEqual(state);
@@ -156,6 +160,7 @@ describe("symbology", () => {
       order: [],
       basemap: "osm",
       view: null,
+      snapping: DEFAULT_SNAPPING,
     });
 
     localStorage.setItem("mapviewer:v1", "{not json");
@@ -168,9 +173,7 @@ describe("symbology", () => {
       .mockImplementation(() => {
         throw new Error("quota");
       });
-    expect(() =>
-      saveState({ styles: {}, order: [], basemap: "osm", view: null }),
-    ).not.toThrow();
+    expect(() => saveState(EMPTY_STATE)).not.toThrow();
     spy.mockRestore();
   });
 });
@@ -288,5 +291,14 @@ describe("selection style", () => {
     expect(selected.getZIndex()).toBe(1);
     expect(other.getStroke()?.getColor()).toBe(style.stroke);
     expect(other.getZIndex()).toBeUndefined();
+  });
+
+  it("draws nothing for hidden features", () => {
+    const fn = createStyleFunction(style, new Set([7]), new Set([7]));
+    const feature = new Feature({ geometry: new LineString([[0, 0]]) });
+    feature.setId(7);
+    expect(fn(feature)).toBeUndefined();
+    feature.setId(8);
+    expect(fn(feature)).toBeDefined();
   });
 });

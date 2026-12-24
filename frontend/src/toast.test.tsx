@@ -25,6 +25,14 @@ describe("toast", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("boom");
   });
 
+  it("does not show a hint as a success", () => {
+    toast.info("select something first");
+    render(<Toaster />);
+    const hint = screen.getByRole("status");
+    expect(hint).toHaveTextContent("ℹ select something first");
+    expect(hint).toHaveClass("toast-info");
+  });
+
   it("replaces a toast with the same id", () => {
     render(<Toaster />);
     act(() => {

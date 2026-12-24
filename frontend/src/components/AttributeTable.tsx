@@ -84,6 +84,8 @@ export type AttributeTableProps = {
   layer: LayerMetadata;
   /** Selected feature ids. */
   selection: ReadonlySet<number>;
+  /** The geometry is being edited, so the fields must stay as they are. */
+  fieldsLocked?: boolean;
   /** Height of the dock in pixels. */
   height: number;
   onHeight: (height: number) => void;
@@ -125,7 +127,7 @@ function withValue(view: View, fid: number, name: string, value: unknown) {
 /** Dock with the attributes of all features of a vector layer. */
 export function AttributeTable(props: AttributeTableProps) {
   const { layer, selection, height, onHeight, onSelection } = props;
-  const { onZoom, onChanged, onClose } = props;
+  const { onZoom, onChanged, onClose, fieldsLocked = false } = props;
   const id = useId();
   const scrollRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLTableElement>(null);
@@ -739,19 +741,19 @@ export function AttributeTable(props: AttributeTableProps) {
         <ToolButton
           icon="addColumn"
           label="Add field…"
-          disabled={!view}
+          disabled={!view || fieldsLocked}
           onClick={() => setDialog("add")}
         />
         <ToolButton
           icon="renameColumn"
           label="Rename field…"
-          disabled={fields.length === 0}
+          disabled={fields.length === 0 || fieldsLocked}
           onClick={() => setDialog("rename")}
         />
         <ToolButton
           icon="deleteColumn"
           label="Delete fields…"
-          disabled={fields.length === 0}
+          disabled={fields.length === 0 || fieldsLocked}
           onClick={() => setDialog("delete")}
         />
         <ToolButton

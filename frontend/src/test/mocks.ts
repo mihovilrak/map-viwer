@@ -10,6 +10,7 @@
  */
 import { vi } from "vitest";
 import type { LayerField, LayerMetadata, RowsPage, RowsQuery } from "../api";
+import type { FeatureState } from "../edit/session";
 import type { MapCallbacks } from "../map/MapController";
 
 /** Spies shared by every mocked `MapController` instance. */
@@ -29,6 +30,38 @@ export const controllerSpies = {
   clearHighlight: vi.fn(),
   setSelection: vi.fn(),
   zoomToFeatures: vi.fn(),
+  startEditing: vi.fn(),
+};
+
+/** Spies of the geometry editor, `MapController.editor`. */
+export const editorSpies = {
+  stop: vi.fn(),
+  save: vi.fn(),
+  discard: vi.fn(),
+  undo: vi.fn(),
+  redo: vi.fn(),
+  cancel: vi.fn(() => false),
+  enter: vi.fn(),
+  placeLocked: vi.fn(() => false),
+  setSnapping: vi.fn(),
+  setLocks: vi.fn(),
+  pickDirection: vi.fn(),
+  addDrawn: vi.fn(),
+  dropDrawn: vi.fn(),
+  deleteSelected: vi.fn(),
+  mergeSelected: vi.fn(),
+  rotateSelected: vi.fn(),
+  scaleSelected: vi.fn(),
+  previewSimplify: vi.fn(),
+  simplifySelected: vi.fn(),
+  offsetSelected: vi.fn(),
+};
+
+/** The mocked editor; tests set the layer and its features. */
+export const editor = {
+  ...editorSpies,
+  layerId: null as string | null,
+  features: new Map<number, FeatureState>(),
 };
 
 /** Callbacks passed to the most recent controller, to simulate map events. */
@@ -42,7 +75,7 @@ export class MockController {
   constructor(_target: HTMLElement, callbacks: MapCallbacks = {}) {
     lastController.callbacks = callbacks;
     lastController.count += 1;
-    Object.assign(this, controllerSpies);
+    Object.assign(this, controllerSpies, { editor });
   }
 }
 
@@ -76,9 +109,15 @@ export function axiosError(detail: unknown, status = 400): Error {
 
 /** Reset every spy and the saved app state. */
 export function resetMocks(): void {
-  for (const spy of Object.values(controllerSpies)) {
+  for (const spy of [
+    ...Object.values(controllerSpies),
+    ...Object.values(editorSpies),
+  ]) {
     spy.mockClear();
   }
+  editorSpies.save.mockReset();
+  editor.layerId = null;
+  editor.features = new Map();
   lastController.callbacks = {};
   lastController.count = 0;
   axiosSpies.get.mockReset();

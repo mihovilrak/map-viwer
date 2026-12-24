@@ -12,6 +12,10 @@ Upload vector or raster geodata and view it on a web map.
 - Vector layers have a QGIS-style attribute table: sort, select and filter with
   expressions, edit cells, add, rename and delete fields, a field calculator
   that saves to PostGIS, and CSV export.
+- Geometries can be edited on the map in an edit session with undo and redo:
+  draw, move, rotate, scale, split, reshape, merge, holes, parts, offset and
+  simplify, with snapping, topological editing and a construction panel for
+  exact distances, angles and coordinates. New empty layers can be created.
 
 | Part     | Stack                                                            |
 | -------- | ---------------------------------------------------------------- |
