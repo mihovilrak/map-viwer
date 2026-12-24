@@ -132,14 +132,19 @@ export function labelStyle(
  *
  * @param style - Layer style.
  * @param selected - Ids of selected features, drawn in yellow on top.
+ * @param hidden - Ids of features that are not drawn.
  */
 export function createStyleFunction(
   style: LayerStyle,
   selected?: ReadonlySet<number>,
-): (feature: FeatureLike) => Style | Style[] {
+  hidden?: ReadonlySet<number>,
+): (feature: FeatureLike) => Style | Style[] | undefined {
   const cache = new Map<string, Style>();
   const highlighted = selectedStyle(style);
   return (feature) => {
+    if (hidden?.size && hidden.has(Number(feature.getId()))) {
+      return undefined;
+    }
     const isSelected =
       !!selected?.size && selected.has(Number(feature.getId()));
     const geometry = feature.getGeometry();

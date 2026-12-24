@@ -1,7 +1,7 @@
 /**
  * Minimal toast notifications (replaces `react-hot-toast`).
  *
- * `toast.success / error / loading` push a message into a small module-level
+ * `toast.success / info / error / loading` push a message into a small module-level
  * store; `<Toaster />` renders it. Passing the same `id` replaces an existing
  * toast, so an upload can go "Uploading..." -> "Processing..." -> "Ready" in
  * one slot.
@@ -12,7 +12,7 @@ import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
 /** Visual style of a toast. */
-export type ToastKind = "success" | "error" | "loading";
+export type ToastKind = "success" | "info" | "error" | "loading";
 
 /** A visible notification. */
 export interface ToastItem {
@@ -30,6 +30,7 @@ export interface ToastOptions {
 /** Auto-dismiss delays; loading toasts stay until replaced. */
 export const TOAST_DURATION_MS: Record<ToastKind, number | null> = {
   success: 3000,
+  info: 4000,
   error: 6000,
   loading: null,
 };
@@ -83,6 +84,7 @@ function show(kind: ToastKind, message: string, opts?: ToastOptions): string {
 export const toast = {
   success: (message: string, opts?: ToastOptions) =>
     show("success", message, opts),
+  info: (message: string, opts?: ToastOptions) => show("info", message, opts),
   error: (message: string, opts?: ToastOptions) => show("error", message, opts),
   loading: (message: string, opts?: ToastOptions) =>
     show("loading", message, opts),
@@ -91,6 +93,7 @@ export const toast = {
 
 const ICONS: Record<ToastKind, string> = {
   success: "✓",
+  info: "ℹ",
   error: "✗",
   loading: "⏳",
 };

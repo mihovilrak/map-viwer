@@ -8,16 +8,37 @@ from pathlib import Path
 from typing import Annotated
 
 import fastapi
+import pydantic
 
 from app.api import deps
+from app.api.layer_data import http_errors
 from app.db.database import LayerRepository
 from app.db.models import LayerMetadata
 from app.schemas import BBoxOut, LayerOut, PixelValues, RasterLegend
-from app.services import ingest_vector, raster_render
+from app.services import geometries, ingest_vector, raster_render
+from app.services.layer_tables import FieldType
 
 logger = logging.getLogger(__name__)
 
 router = fastapi.APIRouter(prefix="/api/layers", tags=["layers"])
+
+
+class LayerField(pydantic.BaseModel):
+    """An attribute field of a new layer."""
+
+    name: str
+    type: FieldType
+
+
+class NewLayer(pydantic.BaseModel):
+    """An empty vector layer to create."""
+
+    name: Annotated[
+        str,
+        pydantic.StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
+    ]
+    geometry_type: geometries.NewLayerType
+    fields: list[LayerField] = pydantic.Field(default=[], max_length=100)
 
 
 def _get_or_404(repo: LayerRepository, layer_id: str) -> LayerMetadata:
@@ -31,6 +52,24 @@ def _get_or_404(repo: LayerRepository, layer_id: str) -> LayerMetadata:
 def list_layers(repo: deps.RepoDep) -> list[LayerOut]:
     """List all layers, oldest first."""
     return [LayerOut.from_metadata(layer) for layer in repo.all()]
+
+
+@router.post(
+    "",
+    status_code=fastapi.status.HTTP_201_CREATED,
+    responses={400: {}, 409: {}},
+)
+def create_layer(body: NewLayer, repo: deps.RepoDep, pool: deps.PoolDep) -> LayerOut:
+    """Create an empty vector layer to draw features in."""
+    with http_errors():
+        layer = geometries.create_layer(
+            pool,
+            repo,
+            name=body.name,
+            geometry_type=body.geometry_type,
+            fields=[(f.name, f.type) for f in body.fields],
+        )
+    return LayerOut.from_metadata(layer)
 
 
 @router.get("/{layer_id}", responses={404: {}})

@@ -36,7 +36,8 @@ export const isEditable = (field: LayerField): boolean =>
 const toDraft = (value: unknown): string | null =>
   value === null || value === undefined ? null : String(value);
 
-const PLACEHOLDERS: Partial<Record<LayerField["kind"], string>> = {
+/** How to type values of some kinds. */
+export const PLACEHOLDERS: Partial<Record<LayerField["kind"], string>> = {
   date: "YYYY-MM-DD",
   datetime: "YYYY-MM-DD HH:MM:SS",
 };

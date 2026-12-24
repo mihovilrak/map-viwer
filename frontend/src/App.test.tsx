@@ -37,7 +37,7 @@ vi.mock(
 );
 vi.mock("axios", async () => (await import("./test/mocks")).axiosModule);
 vi.mock("./toast", () => ({
-  toast: { error: vi.fn(), success: vi.fn(), loading: vi.fn() },
+  toast: { error: vi.fn(), success: vi.fn(), info: vi.fn(), loading: vi.fn() },
 }));
 // The real dialog is covered by its own tests; here it only reports an upload.
 vi.mock("./components/UploadDialog", async () => {

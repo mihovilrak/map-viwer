@@ -23,6 +23,8 @@ export type ModalProps = {
   busy?: boolean;
   /** Make room for the expression editor. */
   wide?: boolean;
+  /** Another way to answer, next to the confirming button. */
+  extra?: { label: string; danger?: boolean; onClick: () => void };
   onSubmit: () => void;
   onClose: () => void;
   children: ComponentChildren;
@@ -31,7 +33,7 @@ export type ModalProps = {
 /** A modal form; Escape, Cancel and a click outside close it. */
 export function Modal(props: ModalProps) {
   const { title, icon, submitLabel, danger, disabled, busy, wide } = props;
-  const { onSubmit, onClose, children } = props;
+  const { extra, onSubmit, onClose, children } = props;
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
@@ -105,6 +107,16 @@ export function Modal(props: ModalProps) {
             <button type="button" class="button" onClick={onClose}>
               Cancel
             </button>
+            {extra && (
+              <button
+                type="button"
+                class={extra.danger ? "button button-danger" : "button"}
+                disabled={busy}
+                onClick={extra.onClick}
+              >
+                {extra.label}
+              </button>
+            )}
             <button
               type="submit"
               class={danger ? "button button-danger" : "button button-primary"}

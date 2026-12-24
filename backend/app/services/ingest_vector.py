@@ -11,7 +11,7 @@ import json
 import logging
 from typing import Any
 
-from psycopg import sql
+from psycopg import Connection, sql
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from psycopg_pool import ConnectionPool
 
@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 SCHEMA = "layer_data"
 
-_GEOM_TYPES = {
+GEOMETRY_TYPES = {
     "POINT": "Point",
     "MULTIPOINT": "MultiPoint",
     "LINESTRING": "LineString",
@@ -160,28 +160,29 @@ def fetch_table_metadata(
     Returns:
         ``(geom_type, bbox)``; ``bbox`` is ``None`` for an empty table.
     """
-    extent_sql = sql.SQL(
-        "SELECT ST_XMin(e), ST_YMin(e), ST_XMax(e), ST_YMax(e) "
-        "FROM (SELECT ST_Extent(geom) AS e FROM {}) s"
-    ).format(sql.Identifier(SCHEMA, table))
     with pool.connection() as conn:
         row: Any = conn.execute(
             "SELECT type FROM geometry_columns "
             "WHERE f_table_schema = %s AND f_table_name = %s",
             (SCHEMA, table),
         ).fetchone()
-        extent: Any = conn.execute(extent_sql).fetchone()
+        bbox = table_extent(conn, table)
     raw_type = row[0] if row else None
-    geom_type = _GEOM_TYPES.get(str(raw_type).upper(), raw_type)
-    bbox: BBox | None = None
-    if extent and None not in extent:
-        bbox = (
-            float(extent[0]),
-            float(extent[1]),
-            float(extent[2]),
-            float(extent[3]),
-        )
+    geom_type = GEOMETRY_TYPES.get(str(raw_type).upper(), raw_type)
     return geom_type, bbox
+
+
+def table_extent(conn: Connection, table: str) -> BBox | None:
+    """Return the EPSG:3857 extent of a layer table, ``None`` if it is empty."""
+    row: Any = conn.execute(
+        sql.SQL(
+            "SELECT ST_XMin(e), ST_YMin(e), ST_XMax(e), ST_YMax(e) "
+            "FROM (SELECT ST_Extent(geom) AS e FROM {}) s"
+        ).format(sql.Identifier(SCHEMA, table))
+    ).fetchone()
+    if row is None or None in row:
+        return None
+    return float(row[0]), float(row[1]), float(row[2]), float(row[3])
 
 
 def drop_table(pool: ConnectionPool, table: str) -> None:

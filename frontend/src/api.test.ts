@@ -5,6 +5,7 @@ import {
   addField,
   apiBase,
   calculateField,
+  createLayer,
   deleteFields,
   deleteLayer,
   errorMessage,
@@ -15,8 +16,12 @@ import {
   getRows,
   getSelectionBBox,
   listLayers,
+  offsetGeometry,
+  queryFeatures,
   rasterTileUrl,
   renameField,
+  saveFeatures,
+  saveProblem,
   selectFeatures,
   setCell,
   uploadLayer,
@@ -222,5 +227,59 @@ describe("attribute table requests", () => {
       );
       expect(errorMessage(caught)).toBe(message);
     }
+  });
+});
+
+describe("geometry requests", () => {
+  const point = { type: "Point" as const, coordinates: [1, 2] };
+
+  it("queries and saves features", async () => {
+    const page = { features: [], truncated: false };
+    axiosSpies.post.mockResolvedValue({ data: page });
+    await expect(queryFeatures("a b", { fids: [1] })).resolves.toEqual(page);
+    expect(axiosSpies.post).toHaveBeenLastCalledWith(
+      `${apiBase}/api/layers/a%20b/features/query`,
+      { fids: [1] },
+    );
+    const changes = {
+      added: [{ id: -1, geometry: point, values: {} }],
+      updated: [],
+      deleted: [],
+    };
+    axiosSpies.post.mockResolvedValue({
+      data: { layer: vectorLayer, saved: [] },
+    });
+    const result = await saveFeatures("a b", changes);
+    expect(result.layer).toEqual(vectorLayer);
+    expect(axiosSpies.post).toHaveBeenLastCalledWith(
+      `${apiBase}/api/layers/a%20b/features/save`,
+      changes,
+    );
+  });
+
+  it("creates layers and offsets geometries", async () => {
+    axiosSpies.post.mockResolvedValue({ data: vectorLayer });
+    const layer = { name: "New", geometry_type: "Point" as const, fields: [] };
+    await expect(createLayer(layer)).resolves.toEqual(vectorLayer);
+    expect(axiosSpies.post).toHaveBeenLastCalledWith(
+      `${apiBase}/api/layers`,
+      layer,
+    );
+    axiosSpies.post.mockResolvedValue({ data: point });
+    await expect(offsetGeometry(point, 5, "round")).resolves.toEqual(point);
+    expect(axiosSpies.post).toHaveBeenLastCalledWith(
+      `${apiBase}/api/geometry/offset`,
+      { geometry: point, distance: 5, join: "round" },
+    );
+  });
+
+  it("recognises problems that the user can decide about", () => {
+    const problem = { detail: "Changed", reason: "changed", ids: [4] };
+    const error = Object.assign(axiosError("Changed", 409), {
+      response: { status: 409, data: problem },
+    });
+    expect(saveProblem(error)).toEqual(problem);
+    expect(saveProblem(axiosError("Other", 400))).toBeNull();
+    expect(saveProblem(new Error("x"))).toBeNull();
   });
 });

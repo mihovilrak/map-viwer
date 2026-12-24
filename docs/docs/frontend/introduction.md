@@ -4,7 +4,7 @@ The frontend is a [Preact](https://preactjs.com/) + TypeScript + Vite
 application with a desktop-GIS layout built on
 [OpenLayers](https://openlayers.org/). OpenLayers ships as its own chunk
 (about 112 kB gzipped) so it stays cached across app releases; the app code
-is about 44 kB gzipped.
+is about 78 kB gzipped.
 
 ## Features
 
@@ -25,6 +25,7 @@ is about 44 kB gzipped.
   change it: `Enter`, `Tab` or leaving the cell saves, `Esc` cancels. Selected features are yellow on the map. The filter
   affects the table only. Field changes are saved in the database for everyone
   and cannot be undone.
+- **Geometry editing** for vector layers, see [below](#editing-geometries).
 - **Map tools:** pan, zoom in/out by box, full extent, previous/next extent,
   identify (vector attributes and raster pixel values with class names),
   measure length and area.
@@ -48,12 +49,64 @@ is about 44 kB gzipped.
 | `src/components/AttributeTable.tsx` | Attribute table: rows loaded while scrolling, selection |
 | `src/components/ExpressionEditor.tsx`, `FieldDialogs.tsx` | Select, filter, add/rename/delete field and calculator dialogs |
 | `src/components/CellEditor.tsx`, `ExportDialog.tsx` | Editor for a single cell, CSV export dialog |
+| `src/edit/session.ts` | Edit session: local changes, undo, redo, what to save |
+| `src/edit/EditController.ts`, `useEditing.ts` | Editing on the map; its connection to the user interface |
+| `src/edit/FeatureLoader.ts`, `SnapLayers.ts` | Load the stored geometries in view |
+| `src/edit/geometryOps.ts`, `shapeOps.ts`, `overlayOps.ts`, `arrangement.ts`, `validity.ts`, `topology.ts` | Geometry changes, without a map |
+| `src/edit/snapping.ts`, `construction.ts` | Snapping; exact distances, angles and coordinates |
+| `src/components/EditToolbar.tsx`, `EditToolOptions.tsx`, `ConstructionPanel.tsx` | Editing toolbar, typed values, construction panel |
+| `src/components/SnappingDialog.tsx`, `EditDialogs.tsx`, `NewLayerDialog.tsx` | Snapping settings, dialogs while editing, new empty layer |
 | `src/components/Modal.tsx`, `ToolButton.tsx` | Shared dialog frame and toolbar button |
 | `src/components/MapToolbar.tsx`, `StatusBar.tsx`, `IdentifyPanel.tsx` | Map tools, status bar, identify results |
 | `src/components/Swatch.tsx` | Symbol swatches and raster legend rows |
 | `src/components/UploadDialog.tsx` | Validated upload with progress and job polling |
 | `src/api.ts` | Typed axios client and tile URL helpers |
 | `src/toast.tsx` | Minimal toast notifications (no third-party dependency) |
+
+## Editing geometries
+
+Select a vector layer and press the pencil in the layer toolbar, or choose
+**Edit Geometry** in its menu. **New Layer** creates an empty layer and starts
+editing it. Changes stay in the browser until **Save**, which stores all of
+them or none. **Stop Editing** asks what to do with unsaved changes.
+
+| Tools | Notes |
+| --- | --- |
+| Select, add, vertex tool, move, copy, delete | A form asks for the attributes of a new feature. |
+| Rotate, scale | With the mouse, or by typing an angle or a factor. |
+| Split, reshape, merge | The largest piece keeps the feature; the others are new features with the same attributes. Merging asks whose attributes to keep. |
+| Add, fill and delete ring; add and delete part | Holes in polygons, parts of multi-geometries. |
+| Offset, simplify | Distances are metres on the ground. |
+
+**Snapping** goes to vertices, midpoints, intersections and segments of all
+visible vector layers, in that order. The settings choose the types and the
+tolerance (pixels or metres), for all layers together or for each layer. With
+**topological editing**, moving or deleting a vertex that neighbouring
+features share changes all of them.
+
+The **construction panel** places points exactly. Lock a distance (metres on
+the ground), an angle (degrees counter-clockwise from east, or relative to the
+previous segment), a longitude (X) or a latitude (Y), or draw parallel or
+perpendicular to a line that you click. `Enter` in a field locks its value,
+and places the point as soon as the locks define it.
+
+| Key | Action |
+| --- | --- |
+| `Ctrl+Z` | Undo; while drawing, remove the last point |
+| `Ctrl+Shift+Z`, `Ctrl+Y` | Redo |
+| `Ctrl+S` | Save |
+| `Enter`, `Esc` | Finish or cancel the drawing |
+| `Delete` | Delete the selected features, or the vertex under the pointer |
+| `S` | Snapping on or off |
+| `D`, `A`, `X`, `Y` | While drawing: distance, angle, X or Y in the construction panel |
+
+Good to know:
+
+- Saving clears the undo history. Attribute table changes are saved at once
+  and are not part of it.
+- If someone else changed the same feature, saving asks whether to overwrite.
+- With more than `MAX_EDIT_FEATURES` features in view, zoom in to edit or snap.
+- New vertices in 3D layers get the height 0.
 
 See the [TypeScript API reference](/docs/frontend/api-reference) for the
 generated TypeDoc pages.
@@ -76,7 +129,7 @@ export type LayerMetadata = {
   bbox: BBox | null; // EPSG:3857 extent
   bbox_lonlat: BBox | null; // EPSG:4326 extent [w, s, e, n]
   created_at: string; // ISO 8601
-  data_version: number; // increases when attribute data changes
+  data_version: number; // increases when attributes or geometries change
 };
 ```
 

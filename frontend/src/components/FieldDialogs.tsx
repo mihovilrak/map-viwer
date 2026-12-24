@@ -55,16 +55,21 @@ export type FieldDialogProps = {
   onClose: () => void;
 };
 
-type TypeSelectProps = {
+/** Props of {@link TypeSelect}. */
+export type TypeSelectProps = {
   id: string;
+  /** Accessible name, if there is no `<label>`. */
+  label?: string;
   value: FieldType;
   onChange: (type: FieldType) => void;
 };
 
-function TypeSelect({ id, value, onChange }: TypeSelectProps) {
+/** Choice of a field type. */
+export function TypeSelect({ id, label, value, onChange }: TypeSelectProps) {
   return (
     <select
       id={id}
+      aria-label={label}
       value={value}
       onChange={(e) => onChange(e.currentTarget.value as FieldType)}
     >

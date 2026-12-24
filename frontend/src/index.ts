@@ -50,3 +50,20 @@ export * from "./map/symbology";
 export * from "./map/measure";
 export * from "./api";
 export { Toaster, toast, type ToastKind, type ToastOptions } from "./toast";
+export {
+  EditController,
+  type EditCallbacks,
+  type EditState,
+  type MessageKind,
+} from "./edit/EditController";
+export { EditSession, type Edit, type FeatureState } from "./edit/session";
+export { EDIT_TOOLS, type EditTool } from "./edit/tools";
+export {
+  SNAP_TYPES,
+  type SnapRule,
+  type SnapSettings,
+  type SnapType,
+} from "./edit/snapping";
+export { type Locks, type Reading } from "./edit/construction";
+export { type Family } from "./edit/geometryOps";
+export { type LoadStatus } from "./edit/FeatureLoader";

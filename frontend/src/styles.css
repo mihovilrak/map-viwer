@@ -1366,3 +1366,173 @@ textarea {
     display: none;
   }
 }
+
+/* ------------------------------------------------------- geometry editing */
+
+.edit-bar {
+  flex: none;
+  padding: 4px 8px;
+  background: var(--panel-alt);
+  border-bottom: 1px solid var(--border);
+}
+
+.edit-bar .panel-toolbar {
+  flex-wrap: wrap;
+}
+
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.edit-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 30px;
+  font-size: 12px;
+}
+
+.edit-status .form-error {
+  margin: 0;
+}
+
+.edit-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.edit-options input[type="text"],
+.edit-options select,
+.construct-field input,
+.new-field input,
+.new-field select,
+.snap-tolerance input,
+.snap-tolerance select {
+  height: 26px;
+  min-width: 0;
+  padding: 0 6px;
+  background: var(--panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+}
+
+.edit-options input[type="text"],
+.snap-tolerance input {
+  width: 64px;
+}
+
+.edit-options input[aria-invalid="true"],
+.construct-field input[aria-invalid="true"],
+.snap-tolerance input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.construction-panel {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  display: grid;
+  gap: 6px;
+  width: 236px;
+  padding: 8px 10px;
+  font-size: 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.construction-panel h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.construct-field {
+  display: grid;
+  grid-template-columns: 62px 1fr 12px 28px;
+  align-items: center;
+  gap: 6px;
+}
+
+.construct-direction {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.snap-rules {
+  max-height: 45vh;
+  margin: 12px 0;
+  overflow: auto;
+}
+
+.snap-rules table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.snap-rules th,
+.snap-rules td {
+  padding: 5px 8px;
+  text-align: center;
+  border-bottom: 1px solid var(--border);
+}
+
+.snap-rules th:first-child {
+  font-weight: normal;
+  text-align: left;
+}
+
+.snap-tolerance {
+  white-space: nowrap;
+}
+
+.merge-list {
+  display: grid;
+  gap: 6px;
+  max-height: 45vh;
+  overflow: auto;
+}
+
+.merge-list label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.new-fields {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 8px 10px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.new-fields > .button {
+  justify-self: start;
+}
+
+.new-field {
+  display: grid;
+  grid-template-columns: 1fr 1fr 28px;
+  gap: 6px;
+}
+
+.tree-editing {
+  display: inline-flex;
+  flex: none;
+  margin-left: auto;
+  color: var(--accent);
+}

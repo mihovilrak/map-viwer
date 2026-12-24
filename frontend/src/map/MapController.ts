@@ -21,6 +21,7 @@ import { type Extent, isEmpty } from "ol/extent";
 import type Geometry from "ol/geom/Geometry";
 import LineString from "ol/geom/LineString";
 import Polygon from "ol/geom/Polygon";
+import DoubleClickZoom from "ol/interaction/DoubleClickZoom";
 import DragPan from "ol/interaction/DragPan";
 import DragZoom from "ol/interaction/DragZoom";
 import Draw from "ol/interaction/Draw";
@@ -51,6 +52,8 @@ import {
   rasterTileUrl,
   vectorTileUrl,
 } from "../api";
+import { type EditCallbacks, EditController } from "../edit/EditController";
+import { type EditTool, isEditTool } from "../edit/tools";
 import { basemapById } from "./basemaps";
 import {
   formatArea,
@@ -63,7 +66,13 @@ import { createStyleFunction } from "./vectorStyle";
 
 /** Map tools offered by the toolbar. */
 export type Tool =
-  "pan" | "zoomIn" | "zoomOut" | "identify" | "measureLine" | "measureArea";
+  | "pan"
+  | "zoomIn"
+  | "zoomOut"
+  | "identify"
+  | "measureLine"
+  | "measureArea"
+  | EditTool;
 
 /** Attributes of one feature found by the identify tool. */
 export type IdentifyResult = {
@@ -94,6 +103,8 @@ export type MapCallbacks = {
   onMeasure?: (text: string) => void;
   /** New attribute names were seen in a vector layer's tiles. */
   onFields?: (layerId: string, fields: string[]) => void;
+  /** Events of the geometry editor. */
+  edit?: EditCallbacks;
 };
 
 /** The EPSG:3857 world square; the view cannot leave it. */
@@ -113,6 +124,8 @@ type ManagedLayer = {
   fields: Set<string>;
   /** Ids of the selected features (vector layers). */
   selection: ReadonlySet<number>;
+  /** Features that the geometry editor draws instead of the tiles. */
+  hidden: ReadonlySet<number>;
   key: EventsKey | null;
 };
 
@@ -165,10 +178,18 @@ export function measureText(geometry: Geometry): string {
   return formatLength(getLength(geometry));
 }
 
+/** Extent of a layer; `undefined` when it is empty or a single point. */
+const layerExtent = ({ bbox }: LayerMetadata): Extent | undefined =>
+  bbox && !isEmpty(bbox) ? bbox : undefined;
+
 /** OpenLayers map with the app's layers, tools and history. */
 export class MapController {
   /** The OpenLayers map. */
   readonly map: OlMap;
+  /** Edits the geometries of one layer. */
+  readonly editor: EditController;
+  /** Layer to edit once it is on the map. */
+  private waitingToEdit: LayerMetadata | null = null;
 
   private readonly callbacks: MapCallbacks;
   private readonly target: HTMLElement;
@@ -177,6 +198,7 @@ export class MapController {
   private readonly measureSource = new VectorSource();
   private readonly layers = new Map<string, ManagedLayer>();
   private readonly dragPan: DragPan | undefined;
+  private readonly doubleClickZoom: DoubleClickZoom | undefined;
   private readonly zoomInBox = new DragZoom({ condition: always });
   private readonly zoomOutBox = new DragZoom({ condition: always, out: true });
   private draw: Draw | null = null;
@@ -211,6 +233,9 @@ export class MapController {
     this.dragPan = interactions
       .getArray()
       .find((i): i is DragPan => i instanceof DragPan);
+    this.doubleClickZoom = interactions
+      .getArray()
+      .find((i): i is DoubleClickZoom => i instanceof DoubleClickZoom);
     this.zoomInBox.setActive(false);
     this.zoomOutBox.setActive(false);
     interactions.extend([this.zoomInBox, this.zoomOutBox]);
@@ -283,6 +308,12 @@ export class MapController {
       }),
     );
     target.addEventListener("pointerleave", this.onPointerLeave);
+    // Last, so that it sees every event before the other interactions.
+    this.editor = new EditController(
+      this.map,
+      callbacks.edit ?? {},
+      (id, ids) => this.setHidden(id, ids),
+    );
   }
 
   private readonly onPointerLeave = (): void => {
@@ -291,6 +322,7 @@ export class MapController {
 
   /** Release the map and its listeners. */
   dispose(): void {
+    this.editor.dispose();
     unByKey(this.keys);
     this.stopDraw();
     this.target.removeEventListener("pointerleave", this.onPointerLeave);
@@ -356,7 +388,14 @@ export class MapController {
       this.updateData(managed, meta);
       this.applyStyle(managed, style);
       const position = order.indexOf(meta.id);
-      managed.layer.setZIndex(position === -1 ? 0 : order.length - position);
+      const zIndex = position === -1 ? 0 : order.length - position;
+      managed.layer.setZIndex(zIndex);
+      if (meta.id === this.editor.layerId) {
+        this.editor.setAppearance(style, zIndex + 0.5);
+      }
+    }
+    if (this.waitingToEdit && this.layers.has(this.waitingToEdit.id)) {
+      this.startEditing(this.waitingToEdit);
     }
   }
 
@@ -372,17 +411,52 @@ export class MapController {
       return;
     }
     managed.selection = fids;
-    if (managed.style && managed.layer instanceof VectorTileLayer) {
-      managed.layer.setStyle(createStyleFunction(managed.style, fids));
+    this.restyle(managed);
+    if (layerId === this.editor.layerId) {
+      this.editor.setSelection(fids);
     }
   }
 
-  /** Load fresh tiles when the layer's attributes have changed. */
+  /**
+   * Start editing the geometries of a vector layer.
+   *
+   * @param meta - Layer to edit. If it is not on the map yet, editing starts
+   *   as soon as {@link MapController.sync} adds it.
+   */
+  startEditing(meta: LayerMetadata): void {
+    const managed = this.layers.get(meta.id);
+    this.waitingToEdit = managed?.style ? null : meta;
+    if (!managed?.style) {
+      return;
+    }
+    this.editor.start(meta);
+    const zIndex = managed.layer.getZIndex() ?? 0;
+    this.editor.setAppearance(managed.style, zIndex + 0.5);
+    this.editor.setSelection(managed.selection);
+  }
+
+  private setHidden(layerId: string, ids: ReadonlySet<number>): void {
+    const managed = this.layers.get(layerId);
+    if (managed) {
+      managed.hidden = ids;
+      this.restyle(managed);
+    }
+  }
+
+  private restyle({ layer, style, selection, hidden }: ManagedLayer): void {
+    if (style && layer instanceof VectorTileLayer) {
+      layer.setStyle(createStyleFunction(style, selection, hidden));
+    }
+  }
+
+  /** Load fresh tiles when the layer's data has changed. */
   private updateData(managed: ManagedLayer, meta: LayerMetadata): void {
     const changed = managed.meta.data_version !== meta.data_version;
     managed.meta = meta;
     if (changed && managed.layer instanceof VectorTileLayer) {
       managed.fields.clear();
+      // Edited features can be outside the old extent.
+      managed.layer.setExtent(layerExtent(meta));
       managed.layer
         .getSource()
         ?.setUrl(vectorTileUrl(meta.id, meta.data_version));
@@ -390,10 +464,7 @@ export class MapController {
   }
 
   private createLayer(meta: LayerMetadata): ManagedLayer {
-    const extent =
-      meta.bbox && !isEmpty(meta.bbox as Extent)
-        ? (meta.bbox as Extent)
-        : undefined;
+    const extent = layerExtent(meta);
     if (meta.provider === "cog") {
       const layer = new TileLayer({
         extent,
@@ -411,6 +482,7 @@ export class MapController {
         style: null,
         fields: new Set(),
         selection: NO_SELECTION,
+        hidden: NO_SELECTION,
         key: null,
       };
     }
@@ -436,6 +508,7 @@ export class MapController {
       style: null,
       fields: new Set(),
       selection: NO_SELECTION,
+      hidden: NO_SELECTION,
       key: null,
     };
     managed.key = source.on("tileloadend", (event) => {
@@ -460,6 +533,9 @@ export class MapController {
     if (managed.key) {
       unByKey(managed.key);
     }
+    if (id === this.editor.layerId) {
+      this.editor.stop();
+    }
     this.map.removeLayer(managed.layer);
     this.layers.delete(id);
     this.highlightSource.clear();
@@ -481,7 +557,7 @@ export class MapController {
         previous.pointSize !== style.pointSize ||
         previous.labelField !== style.labelField
       ) {
-        layer.setStyle(createStyleFunction(style, managed.selection));
+        this.restyle(managed);
       }
     } else if (!previous || previous.colormap !== style.colormap) {
       (layer.getSource() as XYZ).setUrl(
@@ -656,15 +732,19 @@ export class MapController {
     this.zoomInBox.setActive(tool === "zoomIn");
     this.zoomOutBox.setActive(tool === "zoomOut");
     this.dragPan?.setActive(tool !== "zoomIn" && tool !== "zoomOut");
-    const cursor: Record<Tool, string> = {
+    const editTool = isEditTool(tool) ? tool : null;
+    this.editor.setTool(editTool);
+    this.doubleClickZoom?.setActive(!editTool);
+    const cursor: Partial<Record<Tool, string>> = {
       pan: "",
       zoomIn: "zoom-in",
       zoomOut: "zoom-out",
       identify: "help",
       measureLine: "crosshair",
       measureArea: "crosshair",
+      select: "default",
     };
-    this.target.style.cursor = cursor[tool];
+    this.target.style.cursor = cursor[tool] ?? "crosshair";
     if (tool === "measureLine" || tool === "measureArea") {
       this.startDraw(tool === "measureLine" ? "LineString" : "Polygon");
     }

@@ -88,6 +88,7 @@ case-insensitive. [`.env.example`](../.env.example) documents every option.
 | `JOB_RETENTION_HOURS`        | 168 (finished job files; `0` keeps them) |
 | `MAX_TABLE_PAGE_SIZE`        | 500 (attribute table rows per request) |
 | `MAX_SELECTED_FEATURES`      | 100000 (features in one selection)   |
+| `MAX_EDIT_FEATURES`          | 5000 (geometries loaded or saved at once) |
 
 ## Quality checks
 

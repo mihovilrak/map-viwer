@@ -72,6 +72,8 @@ function renderTree(overrides: Partial<LayerTreeProps> = {}) {
     onZoomTo: vi.fn(),
     onProperties: vi.fn(),
     onOpenTable: vi.fn(),
+    editingId: null,
+    onToggleEditing: vi.fn(),
     onRemove: vi.fn(),
     onBasemap: vi.fn(),
     onAdd: vi.fn(),
@@ -221,6 +223,26 @@ describe("LayerTree", () => {
     expect(props.onRemove).toHaveBeenCalledWith("dem");
     expect(props.onZoomTo).toHaveBeenCalledWith("dem");
     expect(props.onMove).toHaveBeenCalledWith("parks", "top");
+  });
+
+  it("starts and stops editing from the context menu", () => {
+    const { props } = renderTree({ editingId: "roads" });
+    fireEvent.contextMenu(row("parks"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit Geometry" }));
+    expect(props.onToggleEditing).toHaveBeenCalledWith("parks");
+
+    // The layer that is being edited cannot be removed.
+    fireEvent.contextMenu(row("roads"));
+    expect(
+      screen.getByRole("menuitem", { name: "Remove Layer…" }),
+    ).toBeDisabled();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Stop Editing" }));
+    expect(props.onToggleEditing).toHaveBeenLastCalledWith("roads");
+
+    fireEvent.contextMenu(row("dem"));
+    expect(
+      screen.queryByRole("menuitem", { name: "Edit Geometry" }),
+    ).not.toBeInTheDocument();
   });
 
   it("closes the context menu on Escape, outside clicks and resize", () => {
