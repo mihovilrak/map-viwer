@@ -580,7 +580,9 @@ class Workspace:
 
 def _common_type(types: Sequence[str]) -> str:
     """Return the column type that holds all of these geometry types."""
-    multi = {_TYPES.get(t.removeprefix("MULTI"), "Geometry") for t in types}
+    # GeometryType() adds an M to the names of geometries with measures only.
+    names = {t.removesuffix("M").removeprefix("MULTI") for t in types}
+    multi = {_TYPES.get(name, "Geometry") for name in names}
     return multi.pop() if len(multi) == 1 else "Geometry"
 
 

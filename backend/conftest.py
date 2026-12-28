@@ -277,3 +277,16 @@ def read_rows(ws: Workspace, data: Table, columns: str) -> list[tuple[Any, ...]]
         return conn.execute(
             sql.SQL(query).format(sql.SQL(cast(Any, columns)), ws.relation(data))
         ).fetchall()
+
+
+def approx(rows: list[tuple[Any, ...]]) -> list[Any]:
+    """Expect these rows, with small differences allowed in the numbers."""
+    return [
+        tuple(
+            pytest.approx(value, abs=1e-6, rel=1e-6)
+            if isinstance(value, float | int) and not isinstance(value, bool)
+            else value
+            for value in row
+        )
+        for row in rows
+    ]

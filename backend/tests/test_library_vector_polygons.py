@@ -10,18 +10,13 @@ import pytest
 from mapviewer import RunContext, ToolError, Vector, library, tools
 from mapviewer.postgis import Workspace
 
-from conftest import read_rows
+from conftest import approx, read_rows
 
 pytestmark = pytest.mark.integration
 library.load()
 
 MakeVector = Callable[..., Vector]
 Rows = list[tuple[Any, ...]]
-
-
-def approx(rows: Rows) -> list[Any]:
-    """Allow small differences in the numbers of rows."""
-    return [pytest.approx(row, abs=1e-6, rel=1e-6) for row in rows]
 
 
 SQUARE = "POLYGON((0 0, 0 100, 100 100, 100 0, 0 0))"
@@ -59,10 +54,7 @@ AREA = "ST_Area(geom)"
         ),
         (
             "fast_dissolve_of_touching_parts",
-            [
-                "MULTIPOLYGON(((0 0, 9 0, 9 5, 0 5, 0 0)),"
-                " ((4 0, 12 0, 12 5, 4 5, 4 0)))"
-            ],
+            ["MULTIPOLYGON(((0 0,9 0,9 5,0 5,0 0)),((4 0,12 0,12 5,4 5,4 0)))"],
             {},
             f"fid, {AREA}, ST_NumGeometries(geom)",
             [(1, 60, 1)],

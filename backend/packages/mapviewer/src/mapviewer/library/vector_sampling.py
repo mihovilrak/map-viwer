@@ -44,7 +44,9 @@ SEED = Param(
     maximum=1_000_000_000,
     help="Any number; the same one gives the same points again",
 )
-COUNT = Param("count", "integer", 100, minimum=1, maximum=1_000_000)
+COUNT = Param(
+    "count", "integer", 100, minimum=1, maximum=1_000_000, help="Number of points"
+)
 
 
 @tools.tool(
@@ -231,7 +233,7 @@ def random_points_in_polygons(
     if count_field is not None:
         amount = numeric_field(ws, layer, "a", count_field)
     if per == "square kilometre":
-        amount = sql.SQL("{} * STArea({}) / 1000000").format(
+        amount = sql.SQL("{} * ST_Area({}) / 1000000").format(
             amount,
             transformed(sql.Identifier("a", "geom"), layer.srid, ws.metric_srid(layer)),
         )

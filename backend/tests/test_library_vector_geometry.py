@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from typing import Any
 
@@ -9,18 +10,13 @@ import pytest
 from mapviewer import RunContext, ToolError, Vector, library, tools
 from mapviewer.postgis import Workspace
 
-from conftest import read_rows
+from conftest import approx, read_rows
 
 pytestmark = pytest.mark.integration
 library.load()
 
 MakeVector = Callable[..., Vector]
 Rows = list[tuple[Any, ...]]
-
-
-def approx(rows: Rows) -> list[Any]:
-    """Allow small differences in the numbers of rows."""
-    return [pytest.approx(row, abs=1e-6, rel=1e-6) for row in rows]
 
 
 SQUARE = "POLYGON((0 0, 100 0, 100 100, 0 100, 0 0))"
@@ -180,7 +176,8 @@ def test_enclosing_circle(
     result = tools.minimum_enclosing_circle(layer, context=context)
     [(fid, radius, area)] = read_rows(workspace, result, f"fid, radius, {AREA}")
     assert (fid, radius) == (1, pytest.approx(50))
-    assert area == pytest.approx(2500 * CIRCLE, rel=1e-3)
+    # 32 corners, with the sides touching the circle from outside.
+    assert area == pytest.approx(2500 * 32 * math.tan(math.pi / 32), rel=1e-3)
 
 
 def test_inscribed_and_empty_circles(

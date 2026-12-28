@@ -9,18 +9,13 @@ import pytest
 from mapviewer import RunContext, ToolError, Vector, library, tools
 from mapviewer.postgis import Workspace
 
-from conftest import read_rows
+from conftest import approx, read_rows
 
 pytestmark = pytest.mark.integration
 library.load()
 
 MakeVector = Callable[..., Vector]
 Rows = list[tuple[Any, ...]]
-
-
-def approx(rows: Rows) -> list[Any]:
-    """Allow small differences in the numbers of rows."""
-    return [pytest.approx(row, abs=1e-6, rel=1e-6) for row in rows]
 
 
 SQUARE = "POLYGON((0 0, 0 100, 100 100, 100 0, 0 0))"

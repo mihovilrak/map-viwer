@@ -490,8 +490,8 @@ def minimum_enclosing_circle(
 ) -> Vector:
     """Create the smallest circle around each feature.
 
-    The field ``radius`` has its radius in metres. Single points are left out. With
-    few segments the outline runs slightly inside the exact circle.
+    The field ``radius`` has its radius in metres. Single points are left out. The
+    outline runs slightly outside the exact circle, more so with few segments.
     """
     return reshape(
         context,

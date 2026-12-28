@@ -24,6 +24,7 @@ class TestWorkspace:
     ) -> None:
         assert make_vector("POINT(0 0)").geom_type == "MultiPoint"
         assert make_vector("POINT(0 0)", "LINESTRING(0 0, 1 1)").geom_type == "Geometry"
+        assert make_vector("LINESTRING M (0 0 1, 1 1 2)").geom_type == "MultiLineString"
         layer = make_vector("POINT Z (0 0 5)", "MULTIPOINT Z ((1 1 6))")
         assert read_rows(workspace, layer, "ST_ZMax(geom)") == [(5.0,), (6.0,)]
 

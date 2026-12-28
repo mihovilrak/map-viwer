@@ -645,7 +645,9 @@ def project_points(
     inputs=[LAYER],
     outputs=[RESULT],
     params=[
-        Param("copies", "integer", 5, minimum=1, maximum=10_000),
+        Param(
+            "copies", "integer", 5, minimum=1, maximum=10_000, help="For each feature"
+        ),
         Param("east", "number", 0.0, help="Metres from one copy to the next"),
         Param("north", "number", 0.0, help="Metres from one copy to the next"),
         Param("original", "boolean", True, help="Include the original as copy 0"),
