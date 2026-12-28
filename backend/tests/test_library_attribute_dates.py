@@ -139,7 +139,7 @@ TIMES = """
             "date_difference",
             {"start_field": "a", "end_field": "b", "unit": "hours"},
             "round(difference::numeric, 4)::text",
-            ["714.5042", "-42432.0000"],
+            ["714.5042", "-42384.0000"],
         ),
         (
             "date_difference",

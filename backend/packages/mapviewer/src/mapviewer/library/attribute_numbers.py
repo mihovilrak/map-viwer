@@ -95,10 +95,12 @@ def round_values(
         if multiple_of is not None
         else decimal.Decimal(1).scaleb(-decimals)
     )
-    function: LiteralString = {"nearest": "round", "up": "ceil", "down": "floor"}[
-        direction
-    ]
-    value = sql.SQL("(" + function + "(({})::numeric / {n}) * {n})").format(
+    functions: dict[str, LiteralString] = {
+        "nearest": "round",
+        "up": "ceil",
+        "down": "floor",
+    }
+    value = sql.SQL("(" + functions[direction] + "(({})::numeric / {n}) * {n})").format(
         t.number(field), n=t.values(str(step), "numeric")
     )
     column = t.column(field)

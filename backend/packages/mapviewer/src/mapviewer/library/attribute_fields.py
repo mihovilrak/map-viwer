@@ -27,6 +27,7 @@ from mapviewer.library._fields import (
     new_field,
     split_items,
     storage,
+    unquote,
 )
 from mapviewer.tools import Param, tools
 
@@ -300,11 +301,11 @@ def rename_fields(context: RunContext, rows: Table, names: str) -> Table:
     changes: dict[str, str] = {}
     for pair in field_names(names):
         ends = [m.start() for m in re.finditer("=", pair)]
-        options = [i for i in ends if pair[:i].strip() in t.names]
+        options = [i for i in ends if unquote(pair[:i].strip()) in t.names]
         if not ends:
             raise ToolError(f'"{pair}": write old name = new name')
         cut = options[-1] if options else ends[0]
-        old, new = pair[:cut].strip(), pair[cut + 1 :].strip()
+        old, new = (unquote(v.strip()) for v in (pair[:cut], pair[cut + 1 :]))
         t.column(old)
         if old in changes:
             raise ToolError(f'"{old}" is renamed twice')
@@ -388,8 +389,8 @@ def refactor_fields(context: RunContext, rows: Table, fields: str) -> Table:
 def _single_field(expression: str) -> str | None:
     """Return the name if an expression is only a field."""
     text = expression.strip()
-    if re.fullmatch(r'"(?:[^"]|"")+"', text):
-        return text[1:-1].replace('""', '"')
+    if (name := unquote(text)) != text:
+        return name
     return text if re.fullmatch(r"[^\W\d]\w*", text) else None
 
 

@@ -550,7 +550,7 @@ def fill_missing_dates(
             value = sql.SQL("NULL::{}").format(type_sql(column.type))
         added.append(value)
     columns = sql.SQL(", ").join(t.ref(n) for n in t.names)
-    order = [identifier("a", field)]
+    order: list[sql.Composable] = [identifier("a", field)]
     if group_field:
         first: sql.Composable = identifier("a", group_field)
         if t.column(group_field).kind == "other":

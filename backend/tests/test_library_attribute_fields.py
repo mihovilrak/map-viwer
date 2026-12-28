@@ -256,7 +256,7 @@ def test_layer_keeps_its_geometry(
 def test_awkward_names(workspace: Workspace, context: RunContext) -> None:
     table = make_table(workspace, """SELECT 5 AS "50% ""x"", y" """)
     result = tools.rename_fields(
-        table, names='"50% ""x"", y = a%s {}"', context=context
+        table, names='"50% ""x"", y" = a%s {}', context=context
     )
     result = tools.copy_field(result, field="a%s {}", to_field="b%", context=context)
     assert [c.name for c in workspace.columns(result)] == ["a%s {}", "b%"]

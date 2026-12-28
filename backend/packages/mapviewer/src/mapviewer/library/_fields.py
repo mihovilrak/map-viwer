@@ -5,7 +5,6 @@ The row that is changed always has the alias ``t`` in the queries.
 
 from __future__ import annotations
 
-import csv
 import datetime
 import decimal
 import math
@@ -105,12 +104,16 @@ def new_field(default: str) -> Param:
 
 def field_names(text: str) -> list[str]:
     """Split names separated by commas. Names with a comma can be quoted."""
-    try:
-        rows = list(csv.reader(text.splitlines(), skipinitialspace=True, strict=True))
-    except csv.Error:
-        raise ToolError(f"The list of fields cannot be read: {text}") from None
-    names = [name.strip() for row in rows for name in row]
+    items = re.findall(r"""(?:"(?:[^"]|"")*"|[^,\n])+""", text)
+    names = [unquote(item.strip()) for item in items]
     return list(dict.fromkeys(name for name in names if name))
+
+
+def unquote(text: str) -> str:
+    """Remove double quotes around a name."""
+    if re.fullmatch(r'"(?:[^"]|"")*"', text):
+        return text[1:-1].replace('""', '"')
+    return text
 
 
 def split_items(text: str) -> list[str]:
@@ -516,7 +519,7 @@ class Rows:
         Rows with the same value are taken in the order of their ids.
         """
         parts = [self.sortable(group_field)] if group_field else []
-        order = [sql.SQL("t.fid")]
+        order: list[sql.Composable] = [sql.SQL("t.fid")]
         if order_field:
             order.insert(0, self.order(order_field, descending))
         elif descending:
@@ -525,7 +528,7 @@ class Rows:
             partition_by(parts), sql.SQL(", ").join(order), frame or sql.SQL("")
         )
 
-    def order(self, name: str, descending: bool) -> sql.SQL | sql.Composed:
+    def order(self, name: str, descending: bool) -> sql.Composable:
         """Return a field for ``ORDER BY``; empty values come last."""
         return sql.SQL(
             "{} DESC NULLS LAST" if descending else "{} ASC NULLS LAST"

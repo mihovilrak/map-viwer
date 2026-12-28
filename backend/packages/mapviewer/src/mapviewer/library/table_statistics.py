@@ -124,8 +124,9 @@ def _pairs(t: Rows, x_field: str, y_field: str) -> dict[str, float]:
             " FROM (SELECT {} AS x, {} AS y FROM {} AS t) AS s"
         ).format(x, y, t.source)
     )
-    names = ("n", "mean_x", "mean_y", "sxx", "syy", "sxy", "rows")
-    found = dict(zip(names, (float(v or 0) for v in row), strict=True))
+    names: tuple[str, ...] = ("n", "mean_x", "mean_y", "sxx", "syy", "sxy", "rows")
+    values = [float(v or 0) for v in row]
+    found: dict[str, float] = dict(zip(names, values, strict=True))
     left = int(found["rows"] - found["n"])
     if left:
         t.context.log(f"{left} rows without both values are left out", "warning")

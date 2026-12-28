@@ -330,7 +330,7 @@ def delete_duplicate_rows(
     """
     t = Rows(context, rows)
     last = keep == "last"
-    order = [sql.SQL("t.fid DESC" if last else "t.fid")]
+    order: list[sql.Composable] = [sql.SQL("t.fid DESC" if last else "t.fid")]
     if order_field:
         order.insert(0, t.order(order_field, last))
     joins = sql.SQL(
