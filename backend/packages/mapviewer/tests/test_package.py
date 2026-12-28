@@ -255,6 +255,26 @@ class TestPipeline:
             "plus: the input layer needs vector, but count.n is report" in p.problems()
         )
 
+    def test_output_that_follows_an_input(self, tools: Registry) -> None:
+        @tools.tool(
+            "calc",
+            "Calculate",
+            inputs=[Port("rows", "table")],
+            outputs=[Port("result", "table", follows="rows")],
+        )
+        def calc(_ctx: RunContext, rows: Any) -> Any:
+            return rows
+
+        for type_, problems in (("vector", 0), ("table", 1)):
+            p = Pipeline(registry=tools)
+            source = p.add_input(Port("source", type_))
+            twice = p.add("calc", rows=p.add("calc", rows=source))
+            p.set_output("result", p.add("plus", layer=twice, amount=1))
+            assert len(p.problems()) == problems
+        assert (tools.calc.step() | tools.calc.step()).as_tool().outputs[0] == Port(
+            "result", "table"
+        )
+
     def test_one_source_per_input(self, tools: Registry) -> None:
         p = Pipeline(registry=tools)
         layer = p.add_input(LAYER)

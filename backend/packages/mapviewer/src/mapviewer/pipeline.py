@@ -239,14 +239,24 @@ class Pipeline:
         if problems := self.problems():
             raise PipelineError(problems)
 
-    def _source(self, ref: Ref) -> Port | None:
+    def _source(self, ref: Ref, seen: frozenset[str] = frozenset()) -> Port | None:
+        """Return what a reference points to, with its type in this pipeline."""
         if ref.step is None:
             return self.inputs.get(ref.port)
         step = self.steps.get(ref.step)
         tool = self.registry.get(step.tool) if step else None
-        if tool is None:
+        if step is None or tool is None:
             return None
-        return next((p for p in tool.outputs if p.name == ref.port), None)
+        port = next((p for p in tool.outputs if p.name == ref.port), None)
+        if port is None or not port.follows or step.id in seen:
+            return port
+        sources = [
+            self._source(r, seen | {step.id}) for r in step.inputs.get(port.follows, [])
+        ]
+        vector = bool(sources) and all(s and s.type == "vector" for s in sources)
+        return dataclasses.replace(
+            port, type="vector" if vector else port.type, follows=""
+        )
 
     def _input_problems(self, step: Step, tool: Tool) -> list[str]:
         found = []

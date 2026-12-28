@@ -3,6 +3,13 @@
 Tools never write to the tables they read. They create a new table with
 :meth:`Workspace.create_vector` or :meth:`Workspace.create_table`; whoever runs
 the tool then stores it as a layer, replaces the input with it, or exports it.
+
+Queries are always run with parameters, so ``%`` has a meaning in their text:
+
+* values that come from the user are parameters, ``%(name)s``;
+* column names go through :func:`mapviewer.expressions.identifier`, which doubles
+  ``%``, and not through ``sql.Identifier``;
+* ``sql.Literal`` is only for numbers and fixed text without ``%``.
 """
 
 from __future__ import annotations
@@ -20,6 +27,14 @@ from psycopg import sql
 
 from mapviewer.data import Table, Vector
 from mapviewer.errors import ToolError
+from mapviewer.expressions import (
+    Compiled,
+    ExpressionError,
+    ValueType,
+    compile_condition,
+    compile_value,
+    identifier,
+)
 
 if TYPE_CHECKING:
     from psycopg_pool import ConnectionPool
@@ -78,6 +93,18 @@ class Column:
 
     name: str
     type: str
+
+    @property
+    def kind(self) -> ValueType:
+        """Kind of value, as in the expression language."""
+        base = self.type.split("(")[0].strip()
+        if self.is_number:
+            return "number"
+        if self.is_text:
+            return "text"
+        if base.startswith("timestamp"):
+            return "datetime"
+        return base if base in ("boolean", "date") else "other"
 
     @property
     def is_number(self) -> bool:
@@ -243,10 +270,54 @@ class Workspace:
             names.append(name)
             parts.append(
                 sql.SQL(", {} AS {}").format(
-                    sql.Identifier(alias, column.name), sql.Identifier(name)
+                    identifier(alias, column.name), identifier(name)
                 )
             )
         return sql.Composed(parts), names
+
+    def condition(self, data: Table, text: str, *, prefix: str = "c") -> Compiled:
+        """Compile a filter that the user typed.
+
+        The table must have the alias ``t`` in the query, and the parameters of
+        the result must be passed along with it.
+
+        Args:
+            data: Table whose fields can be used.
+            text: The expression.
+            prefix: Start of the parameter names; use different ones if a
+                query has several expressions.
+
+        Raises:
+            ToolError: If the expression is not valid.
+        """
+        try:
+            return compile_condition(text, self._kinds(data), prefix=prefix)
+        except ExpressionError as exc:
+            raise ToolError(str(exc)) from None
+
+    def value(
+        self, data: Table, text: str, target: ValueType, *, prefix: str = "p"
+    ) -> Compiled:
+        """Compile an expression whose result is written to a field.
+
+        Works like :meth:`condition`.
+        """
+        try:
+            return compile_value(text, self._kinds(data), target, prefix=prefix)
+        except ExpressionError as exc:
+            raise ToolError(str(exc)) from None
+
+    def _kinds(self, data: Table) -> dict[str, ValueType]:
+        return {ID: "number", **{c.name: c.kind for c in self.columns(data)}}
+
+    def geometry(self, data: Table, alias: LiteralString) -> sql.Composable:
+        """Return ``, alias.geom`` for a layer and nothing for a plain table.
+
+        For tools that change attributes and leave geometries as they are.
+        """
+        if isinstance(data, Vector):
+            return sql.SQL(", {}").format(sql.Identifier(alias, GEOMETRY))
+        return sql.SQL("")
 
     def metric_srid(self, data: Vector) -> int:
         """Return a coordinate system to measure a layer in, in metres.
@@ -295,7 +366,7 @@ class Workspace:
     def create_table(
         self,
         query: sql.Composable,
-        params: Mapping[str, Any] | Sequence[Any] | None = None,
+        params: Mapping[str, Any] | None = None,
         *,
         name: str = "",
     ) -> Table:
@@ -315,7 +386,7 @@ class Workspace:
     def create_vector(
         self,
         query: sql.Composable,
-        params: Mapping[str, Any] | Sequence[Any] | None = None,
+        params: Mapping[str, Any] | None = None,
         *,
         srid: int,
         name: str = "",
@@ -380,16 +451,38 @@ class Workspace:
             context.log(f"{dropped} features without a geometry were left out")
         return Vector(table, name, srid=srid, geom_type=geom_type)
 
+    def create_like(
+        self,
+        data: Table,
+        query: sql.Composable,
+        params: Mapping[str, Any] | None = None,
+        *,
+        name: str = "",
+        context: RunContext | None = None,
+    ) -> Table:
+        """Store a result of the same kind as the input: layer or plain table.
+
+        The query must select ``geom`` if the input is a layer; see
+        :meth:`geometry`.
+        """
+        if isinstance(data, Vector):
+            return self.create_vector(
+                query, params, srid=data.srid, name=name, context=context
+            )
+        return self.create_table(query, params, name=name)
+
     def _create(
         self,
         conn: psycopg.Connection,
         table: str,
         query: sql.Composable,
-        params: Mapping[str, Any] | Sequence[Any] | None,
+        params: Mapping[str, Any] | None,
     ) -> None:
         """Create a table with a primary key ``fid`` that counts on."""
         target = sql.Identifier(self.schema, table)
-        conn.execute(sql.SQL("CREATE TABLE {} AS {}").format(target, query), params)
+        conn.execute(
+            sql.SQL("CREATE TABLE {} AS {}").format(target, query), params or {}
+        )
         has_id = conn.execute(
             "SELECT 1 FROM pg_attribute WHERE attrelid = %s::regclass"
             " AND attname = 'fid' AND NOT attisdropped",

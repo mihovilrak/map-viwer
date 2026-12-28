@@ -92,6 +92,36 @@ class TestWorkspace:
             )
         assert rows(workspace, copy, "fid") == [(11,), (12,), (13,)]
 
+    def test_awkward_field_names_and_values(
+        self, workspace: Workspace, make: MakeLayer
+    ) -> None:
+        layer = make("POINT(0 0)")
+        with workspace.connection() as conn:
+            conn.execute(
+                sql.SQL('ALTER TABLE {} RENAME name TO "50% ""x"""').format(
+                    workspace.relation(layer)
+                )
+            )
+        attributes, names = workspace.attributes(layer, "t")
+        assert names == ['50% "x"', "value"]
+        found = workspace.condition(layer, """ "50% ""x""" = 'f1' AND 5 % 2 = 1 """)
+        copy = workspace.create_like(
+            layer,
+            sql.SQL("SELECT t.fid {} {} FROM {} AS t WHERE {}").format(
+                workspace.geometry(layer, "t"),
+                attributes,
+                workspace.relation(layer),
+                found.sql,
+            ),
+            found.params,
+        )
+        assert [c.name for c in workspace.columns(copy)] == names
+        assert rows(workspace, copy, "value") == [(1.0,)]
+
+    def test_wrong_expression(self, workspace: Workspace, make: MakeLayer) -> None:
+        with pytest.raises(ToolError):
+            workspace.condition(make("POINT(0 0)"), '"missing" = 1')
+
     def test_repeated_ids_are_replaced(
         self, workspace: Workspace, make: MakeLayer
     ) -> None:

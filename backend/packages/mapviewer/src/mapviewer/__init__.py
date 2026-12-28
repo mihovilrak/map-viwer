@@ -9,6 +9,7 @@ from mapviewer.data import (
     Report,
     ReportChart,
     ReportTable,
+    Selection,
     Table,
     Vector,
 )
@@ -37,6 +38,7 @@ __all__ = [
     "ReportChart",
     "ReportTable",
     "RunContext",
+    "Selection",
     "Step",
     "StepError",
     "Table",

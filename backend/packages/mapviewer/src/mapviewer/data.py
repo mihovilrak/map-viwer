@@ -39,6 +39,19 @@ class Vector(Table):
 
 
 @dataclasses.dataclass(slots=True, frozen=True)
+class Selection:
+    """Features to select on the map; nothing is stored.
+
+    Attributes:
+        layer_id: The layer; ``None`` if the input was not a stored layer.
+        fids: The features.
+    """
+
+    layer_id: str | None
+    fids: list[int]
+
+
+@dataclasses.dataclass(slots=True, frozen=True)
 class Raster:
     """A raster file.
 

@@ -68,10 +68,10 @@ docker compose -f infra/docker-compose.test.yml down -v
 - `backend/packages/mapviewer/`: Python package for the GIS and table tools, shipped
   in the backend's wheel. `tools.py` (tools, inputs, settings, registry),
   `pipeline.py`, `batch.py`, `context.py` (log, progress, cancelling), `data.py`
-  (what tools exchange), `postgis.py` (`Workspace`: read layers, create results,
+  (what tools exchange), `expressions.py`, `postgis.py` (`Workspace`: read layers, create results,
   measure in metres), `library/` (the tools, a module per category),
   `catalogue.csv` (all planned tools, see `docs/docs/backend/tools.md`).
-  Only `postgis.py` and `library/` may import third-party packages. Python 3.13
+  Only `expressions.py`, `postgis.py` and `library/` may import third-party packages. Python 3.13
   or later, own ruff settings.
 - `app/db/`: `LayerMetadata` dataclass and `LayerRepository` protocol with
   Postgres and in-memory implementations.

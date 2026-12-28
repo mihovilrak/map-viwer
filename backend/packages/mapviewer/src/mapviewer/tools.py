@@ -15,7 +15,16 @@ if TYPE_CHECKING:
     from mapviewer.pipeline import Pipeline
 
 DataType = Literal[
-    "vector", "raster", "table", "point_cloud", "file", "url", "model", "report", "any"
+    "vector",
+    "raster",
+    "table",
+    "point_cloud",
+    "file",
+    "url",
+    "model",
+    "selection",
+    "report",
+    "any",
 ]
 """Kinds of data that tools exchange. ``model`` is a trained model."""
 
@@ -58,6 +67,8 @@ class Port:
         many: Holds several data sets, as a list.
         optional: The input can be left out; the function then gets ``None``.
         help: Text for the dialog.
+        follows: For outputs: name of an input. If a vector layer is given
+            there, the output is a vector layer too, whatever its type says.
     """
 
     name: str
@@ -65,6 +76,7 @@ class Port:
     many: bool = False
     optional: bool = False
     help: str = ""
+    follows: str = ""
 
 
 @dataclasses.dataclass(slots=True, frozen=True)
@@ -179,6 +191,9 @@ class Tool:
             raise ValueError(f"{self.id}: two inputs or parameters share a name")
         if not self.outputs or len({p.name for p in self.outputs}) != len(self.outputs):
             raise ValueError(f"{self.id}: outputs need different names")
+        inputs = {p.name for p in self.inputs}
+        if any(p.follows and p.follows not in inputs for p in self.outputs):
+            raise ValueError(f"{self.id}: an output follows an unknown input")
 
     def check_params(self, params: Mapping[str, Any]) -> dict[str, Any]:
         """Check settings and add defaults.
