@@ -60,7 +60,8 @@ AREA = "ST_Area(geom)"
         (
             "fast_dissolve_of_touching_parts",
             [
-                "MULTIPOLYGON(((0 0, 9 0, 9 5, 0 5, 0 0)), ((4 0, 12 0, 12 5, 4 5, 4 0)))"
+                "MULTIPOLYGON(((0 0, 9 0, 9 5, 0 5, 0 0)),"
+                " ((4 0, 12 0, 12 5, 4 5, 4 0)))"
             ],
             {},
             f"fid, {AREA}, ST_NumGeometries(geom)",
