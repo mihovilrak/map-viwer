@@ -1,7 +1,7 @@
 """Domain model for layer metadata.
 
-All bounding boxes are stored in EPSG:3857 (Web Mercator), because every
-dataset is reprojected to 3857 at ingest time.
+Data keeps the coordinate system of its source. Bounding boxes are stored in
+EPSG:3857 (Web Mercator), the coordinate system of the map.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ class LayerMetadata:
         provider: ``"postgis"`` for vector tables, ``"cog"`` for rasters.
         table_name: PostGIS table (in the ``layer_data`` schema) for vectors.
         geom_type: Geometry type (``"MultiPolygon"``...) or ``"raster"``.
-        srid: Spatial reference of the stored data (always 3857).
+        srid: EPSG code of the stored data; ``None`` if it has none (rasters).
         bbox: ``(minx, miny, maxx, maxy)`` in EPSG:3857.
         local_path: Path of the COG file for rasters.
         created_at: Registration timestamp (UTC).

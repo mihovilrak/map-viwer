@@ -125,7 +125,7 @@ export type LayerMetadata = {
   source: string; // original upload file name
   provider: "postgis" | "cog"; // how tiles are served
   geom_type: string | null; // e.g. MULTIPOLYGON; null for rasters
-  srid: number; // always 3857 (normalised at ingest)
+  srid: number | null; // EPSG code of the stored data
   bbox: BBox | null; // EPSG:3857 extent
   bbox_lonlat: BBox | null; // EPSG:4326 extent [w, s, e, n]
   created_at: string; // ISO 8601
@@ -156,7 +156,7 @@ calls `getPixelValues(id, lon, lat)`.
   "source": "roads.gpkg",
   "provider": "postgis",
   "geom_type": "MULTILINESTRING",
-  "srid": 3857,
+  "srid": 3765,
   "bbox": [1712000.0, 5732000.0, 1780000.0, 5800000.0],
   "bbox_lonlat": [15.38, 45.69, 15.99, 46.12],
   "created_at": "2026-01-01T00:00:00Z",

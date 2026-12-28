@@ -32,7 +32,7 @@ import IframeEmbed from '@site/src/components/IframeEmbed';
 | Method | Path                     | Description |
 | ------ | ------------------------ | ----------- |
 | GET    | `/api/layers`            | All layers, oldest first. |
-| POST   | `/api/layers`            | Create an empty vector layer: `{name, geometry_type, fields: [{name, type}]}`. `geometry_type` is `Point`, `LineString` or `Polygon`. Returns **201** and the layer, whose `bbox` is `null` until it has features. |
+| POST   | `/api/layers`            | Create an empty vector layer: `{name, geometry_type, fields: [{name, type}], srid}`. `srid` is the EPSG code to store it in (default 3857). `geometry_type` is `Point`, `LineString` or `Polygon`. Returns **201** and the layer, whose `bbox` is `null` until it has features. |
 | GET    | `/api/layers/{id}`       | One layer. |
 | GET    | `/api/layers/{id}/bbox`  | `{bbox, bbox_lonlat}`. |
 | GET    | `/api/layers/{id}/legend?colormap=` | Raster legend matching the tiles: `{kind, entries, min, max}`. `kind` is `rgb`, `palette` (one entry per class, labels from `class_<value>` band tags) or `continuous` (a ramp from `min` to `max`). Vector layers return **400**. |
@@ -84,7 +84,9 @@ layer with a higher `data_version`.
 ### Geometry editing
 
 Only for vector layers. Geometries are GeoJSON in **EPSG:3857**, complete and
-not simplified (unlike tiles). Layers with M values or of the type
+not simplified (unlike tiles), and are transformed to and from the layer's own
+coordinate system. The transformation can move vertices of saved features by a
+tiny amount, far below a millimetre. Layers with M values or of the type
 `GeometryCollection` return **400**.
 
 | Method | Path | Description |

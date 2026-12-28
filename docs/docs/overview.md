@@ -11,7 +11,7 @@ as tiled layers on an interactive map.
 - **Vector tiles** rendered on the fly by PostGIS (`ST_AsMVT`).
 - **Raster tiles** rendered from Cloud Optimized GeoTIFFs by rio-tiler.
 - **Layer management**: list, zoom to extent, show/hide, delete.
-- Everything is reprojected to **EPSG:3857 once, at ingest time**.
+- **Layers keep their coordinate system**; the map draws them in EPSG:3857.
 
 ## Stack
 
@@ -27,7 +27,7 @@ as tiled layers on an interactive map.
 
 1. The browser uploads a file to `POST /api/layers/upload` and gets `202` with a `job_id`.
 2. A background task imports it: vectors with `ogr2ogr` into
-   `layer_data.vec_<id>`, rasters with `gdalwarp` into a COG.
+   `layer_data.vec_<id>`, rasters with GDAL into a COG.
 3. The frontend polls `GET /api/layers/jobs/{job_id}` until it is `completed`,
    then reloads `GET /api/layers`.
 4. OpenLayers requests `/tiles/vector/{id}/{z}/{x}/{y}.pbf` or

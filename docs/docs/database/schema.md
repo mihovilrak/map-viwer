@@ -23,7 +23,7 @@ An ER diagram can be generated with `./scripts/generate-er-diagram.sh [database-
 | `provider`   | TEXT             | NOT NULL      | `postgis` (vector) or `cog` (raster)                 |
 | `table_name` | TEXT             |               | `vec_<id>` in `layer_data`, vectors only             |
 | `geom_type`  | TEXT             |               | e.g. `MultiPolygon`, or `raster`                     |
-| `srid`       | INTEGER          |               | Always 3857                                          |
+| `srid`       | INTEGER          |               | EPSG code of the stored data; NULL if a raster has none |
 | `bbox_minx` … `bbox_maxy` | DOUBLE PRECISION |  | Extent in EPSG:3857                                  |
 | `local_path` | TEXT             |               | COG path, rasters only                               |
 | `created_at` | TIMESTAMPTZ      | NOT NULL, DEFAULT now() | Registration time                          |
@@ -39,7 +39,7 @@ Created by `ogr2ogr` during ingest, or by `POST /api/layers` for a new empty lay
 | Column     | Description                                              |
 | ---------- | -------------------------------------------------------- |
 | `fid`      | Primary key; used as the MVT feature id                  |
-| `geom`     | Geometry in EPSG:3857, promoted to `Multi*`, GiST index  |
+| `geom`     | Geometry in the source's coordinate system, promoted to `Multi*`, GiST index; a second one on `ST_Transform(geom, 3857)` unless it is 3857 |
 | *others*   | Source attributes; all become MVT feature properties     |
 
 The attribute table can add, rename and delete attribute columns and update their values
@@ -50,29 +50,29 @@ Deleting a layer drops its table.
 
 ## Ingestion
 
-Everything is transformed to EPSG:3857 **at ingest time**, never per request.
+Data keeps its coordinate system. Files without one are rejected.
 
 Vectors (`app/services/ingest_vector.py`):
 
 ```bash
 ogr2ogr -f PostgreSQL PG:... source.gpkg <source_layer> \
-  -nln layer_data.vec_<id> -t_srs EPSG:3857 -nlt PROMOTE_TO_MULTI \
+  -nln layer_data.vec_<id> -nlt PROMOTE_TO_MULTI \
   -lco GEOMETRY_NAME=geom -lco FID=fid -lco SPATIAL_INDEX=GIST
 ```
 
 The password is passed through `PGPASSWORD`, not on the command line. Only the
 first layer of a multi-layer source is imported.
 
-Rasters (`app/services/ingest_raster.py`) — a single `gdalwarp` pass straight to COG:
+Rasters (`app/services/ingest_raster.py`) — straight to COG, with the original pixels:
 
 ```bash
-gdalwarp -overwrite -t_srs EPSG:3857 -r bilinear -of COG \
+gdal_translate -of COG \
   -co COMPRESS=DEFLATE -co STATISTICS=YES -co BIGTIFF=IF_SAFER \
-  [-dstalpha] source.tif layer.cog.tif
+  source.tif layer.cog.tif
 ```
 
-`-r near` is used for paletted rasters; `-dstalpha` is added when the source has
-neither nodata nor alpha, so the area outside the footprint is transparent.
+Rotated, sheared or flipped rasters are first resampled to a regular grid in
+their own coordinate system, with `gdalwarp`.
 
 ## Vector tiles
 
@@ -83,10 +83,10 @@ WITH bounds AS (SELECT ST_TileEnvelope(:z, :x, :y) AS env)
 SELECT ST_AsMVT(mvt, 'layer', 4096, 'geom', 'fid')
 FROM (
     SELECT t.fid,
-           ST_AsMVTGeom(t.geom, bounds.env, 4096, 64, true) AS geom,
+           ST_AsMVTGeom(ST_Transform(geom, 3857), bounds.env, 4096, 64, true) AS geom,
            to_jsonb(t) - 'geom' - 'fid' AS props
     FROM layer_data.vec_<id> AS t, bounds
-    WHERE t.geom && ST_Expand(bounds.env, <64-pixel margin in metres>)
+    WHERE ST_Transform(geom, 3857) && ST_Expand(bounds.env, <64-pixel margin in metres>)
 ) AS mvt
 WHERE mvt.geom IS NOT NULL;
 ```

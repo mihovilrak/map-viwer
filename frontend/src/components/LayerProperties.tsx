@@ -142,7 +142,7 @@ export function LayerProperties(props: LayerPropertiesProps) {
                     : `Vector — ${layer.geom_type ?? "unknown geometry"}`}
                 </dd>
                 <dt>CRS</dt>
-                <dd>EPSG:{layer.srid ?? 3857} — WGS 84 / Pseudo-Mercator</dd>
+                <dd>{layer.srid ? `EPSG:${layer.srid}` : "Custom"}</dd>
                 <dt>Extent (WGS 84)</dt>
                 <dd>
                   {bbox

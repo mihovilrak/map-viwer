@@ -1,8 +1,10 @@
-"""Vector ingestion: any OGR-readable dataset -> PostGIS table in EPSG:3857.
+"""Vector ingestion: any OGR-readable dataset -> PostGIS table.
 
 Each layer gets its own table ``layer_data.vec_<layer_id>``, with a ``fid``
-integer primary key and a ``geom`` column (multi-geometries, EPSG:3857) with a
-GiST index, ready for ``ST_AsMVT`` tile rendering.
+integer primary key and a ``geom`` column with multi-geometries. Coordinates stay
+in the coordinate system of the source, so nothing is lost and tools can measure
+in it. The map is drawn in EPSG:3857: a second GiST index on the transformed
+geometry (:func:`create_web_index`) lets tiles find features quickly.
 """
 
 from __future__ import annotations
@@ -18,10 +20,14 @@ from psycopg_pool import ConnectionPool
 from app.core.config import Settings
 from app.db.models import BBox, LayerMetadata
 from app.utils.gdal_helpers import run_command
+from app.utils.geo import clamp_to_world
 
 logger = logging.getLogger(__name__)
 
 SCHEMA = "layer_data"
+
+WEB_SRID = 3857
+"""Coordinate system of the map, its tiles and all stored layer extents."""
 
 GEOMETRY_TYPES = {
     "POINT": "Point",
@@ -37,6 +43,30 @@ GEOMETRY_TYPES = {
 def table_name_for(layer_id: str) -> str:
     """Return the PostGIS table name used for a layer id."""
     return f"vec_{layer_id}"
+
+
+def web_geometry(srid: int | None) -> sql.SQL:
+    """Return the expression for a layer's geometry in EPSG:3857.
+
+    It is the exact expression of the index made by :func:`create_web_index`;
+    PostgreSQL only uses that index for the same expression.
+
+    Args:
+        srid: Coordinate system of the layer; ``None`` if it is not known.
+    """
+    if srid == WEB_SRID:
+        return sql.SQL("geom")
+    return sql.SQL("ST_Transform(geom, 3857)")
+
+
+def create_web_index(conn: Connection, table: str, srid: int) -> None:
+    """Index the geometry in EPSG:3857, unless it is stored that way."""
+    if srid != WEB_SRID:
+        conn.execute(
+            sql.SQL("CREATE INDEX ON {} USING gist (({}))").format(
+                sql.Identifier(SCHEMA, table), web_geometry(srid)
+            )
+        )
 
 
 def ogr_pg_target(database_url: str) -> tuple[str, dict[str, str]]:
@@ -86,7 +116,7 @@ def ingest_vector(
     settings: Settings,
     pool: ConnectionPool,
 ) -> LayerMetadata:
-    """Load a vector dataset into PostGIS, reprojected to EPSG:3857.
+    """Load a vector dataset into PostGIS, in its own coordinate system.
 
     Args:
         source: Path (or ``/vsizip/...`` path) of the dataset.
@@ -101,7 +131,8 @@ def ingest_vector(
 
     Raises:
         CommandError: If ``ogrinfo``/``ogr2ogr`` fail.
-        ValueError: If the dataset has no usable geometry.
+        ValueError: If the dataset has no usable geometry or no coordinate
+            system.
     """
     timeout = settings.command_timeout_seconds
     src_layer = first_vector_layer(source, timeout=timeout)
@@ -116,8 +147,6 @@ def ingest_vector(
         src_layer,
         "-nln",
         f"{SCHEMA}.{table}",
-        "-t_srs",
-        "EPSG:3857",
         "-nlt",
         "PROMOTE_TO_MULTI",
         "-lco",
@@ -129,13 +158,12 @@ def ingest_vector(
     ]
     try:
         run_command(command, env=env, timeout=timeout)
-        geom_type, bbox = fetch_table_metadata(pool, table)
+        geom_type, srid, bbox = fetch_table_metadata(pool, table, timeout=timeout)
+        if bbox is None:
+            raise ValueError("Dataset contains no features with geometry")
     except Exception:
         drop_table(pool, table)  # ogr2ogr may have left a partial table
         raise
-    if bbox is None:
-        drop_table(pool, table)
-        raise ValueError("Dataset contains no features with geometry")
     return LayerMetadata(
         id=layer_id,
         name=layer_name,
@@ -143,33 +171,45 @@ def ingest_vector(
         provider="postgis",
         table_name=table,
         geom_type=geom_type,
-        srid=3857,
+        srid=srid,
         bbox=bbox,
     )
 
 
 def fetch_table_metadata(
-    pool: ConnectionPool, table: str
-) -> tuple[str | None, BBox | None]:
-    """Read geometry type and EPSG:3857 extent of an ingested table.
+    pool: ConnectionPool, table: str, *, timeout: float
+) -> tuple[str, int, BBox | None]:
+    """Read type, coordinate system and extent of a new table, and index it.
 
     Args:
         pool: Database connection pool.
         table: Table name inside :data:`SCHEMA`.
+        timeout: Seconds a statement may take; large layers need longer than
+            the timeout of ordinary requests.
 
     Returns:
-        ``(geom_type, bbox)``; ``bbox`` is ``None`` for an empty table.
+        ``(geom_type, srid, bbox)``; ``bbox`` is in EPSG:3857, and ``None``
+        for an empty table.
+
+    Raises:
+        ValueError: If the dataset has no coordinate system.
     """
     with pool.connection() as conn:
+        conn.execute(
+            "SELECT set_config('statement_timeout', %s, true)",
+            (str(int(timeout * 1000)),),
+        )
         row: Any = conn.execute(
-            "SELECT type FROM geometry_columns "
+            "SELECT type, srid FROM geometry_columns "
             "WHERE f_table_schema = %s AND f_table_name = %s",
             (SCHEMA, table),
         ).fetchone()
+        if row is None or not row[1]:
+            raise ValueError("Dataset has no coordinate reference system")
+        create_web_index(conn, table, row[1])
         bbox = table_extent(conn, table)
-    raw_type = row[0] if row else None
-    geom_type = GEOMETRY_TYPES.get(str(raw_type).upper(), raw_type)
-    return geom_type, bbox
+    type_, srid = str(row[0]), int(row[1])
+    return GEOMETRY_TYPES.get(type_.upper(), type_), srid, bbox
 
 
 def table_extent(conn: Connection, table: str) -> BBox | None:
@@ -177,12 +217,12 @@ def table_extent(conn: Connection, table: str) -> BBox | None:
     row: Any = conn.execute(
         sql.SQL(
             "SELECT ST_XMin(e), ST_YMin(e), ST_XMax(e), ST_YMax(e) "
-            "FROM (SELECT ST_Extent(geom) AS e FROM {}) s"
+            "FROM (SELECT ST_Extent(ST_Transform(geom, 3857)) AS e FROM {}) s"
         ).format(sql.Identifier(SCHEMA, table))
     ).fetchone()
     if row is None or None in row:
         return None
-    return float(row[0]), float(row[1]), float(row[2]), float(row[3])
+    return clamp_to_world((row[0], row[1], row[2], row[3]))
 
 
 def drop_table(pool: ConnectionPool, table: str) -> None:

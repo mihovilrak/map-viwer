@@ -1,10 +1,12 @@
-"""Integration: database schema, Postgres repository and MVT rendering."""
+"""Integration: schema, repository, MVT rendering and coordinate systems."""
 
 from __future__ import annotations
 
 import uuid
+from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 from psycopg_pool import ConnectionPool
 
 from app.core.config import Settings
@@ -88,14 +90,87 @@ def test_render_mvt_attributes_and_buffer(
     )
     assert layer.table_name is not None
     try:
-        world = vector_tiles.render_mvt(pg_pool, layer.table_name, 0, 0, 0)
+        srid = layer.srid
+        world = vector_tiles.render_mvt(pg_pool, layer.table_name, 0, 0, 0, srid)
         assert world
         assert b"Zagreb" in world
         assert b"population" in world  # attributes are encoded
         # z=2 tile (3, 3) is the south-east Pacific: no points.
-        assert vector_tiles.render_mvt(pg_pool, layer.table_name, 2, 3, 3) == b""
+        assert vector_tiles.render_mvt(pg_pool, layer.table_name, 2, 3, 3, srid) == b""
     finally:
         drop_table(pg_pool, layer.table_name)
+
+
+def test_dataset_without_coordinate_system_is_rejected(
+    pg_settings: Settings, pg_pool: ConnectionPool, tmp_path: Path
+) -> None:
+    source = tmp_path / "local.csv"
+    source.write_text("name,WKT\na,POINT (1 2)\n", encoding="utf-8")
+    layer_id = uuid.uuid4().hex
+    with pytest.raises(ValueError, match="no coordinate reference system"):
+        ingest_vector(
+            str(source),
+            layer_id=layer_id,
+            layer_name="local",
+            original_filename="local.csv",
+            settings=pg_settings,
+            pool=pg_pool,
+        )
+    with pg_pool.connection() as conn:
+        row = conn.execute(
+            "SELECT to_regclass(%s)", (f"layer_data.vec_{layer_id}",)
+        ).fetchone()
+    assert row == (None,)
+
+
+def test_new_layer_in_a_national_grid(pg_client: TestClient) -> None:
+    """Editing uses EPSG:3857 while the data is stored in EPSG:3765."""
+    created = pg_client.post(
+        "/api/layers",
+        json={"name": "Parcels", "geometry_type": "Polygon", "srid": 3765},
+    )
+    assert created.status_code == 201, created.text
+    base = f"/api/layers/{created.json()['id']}"
+    assert created.json()["srid"] == 3765
+
+    x, y = 1778000.0, 5748000.0  # Zagreb
+    ring = [[x, y], [x + 100, y], [x + 100, y + 100], [x, y + 100], [x, y]]
+    saved = pg_client.post(
+        f"{base}/features/save",
+        json={
+            "added": [
+                {"id": -1, "geometry": {"type": "Polygon", "coordinates": [ring]}}
+            ]
+        },
+    )
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["layer"]["bbox"] == pytest.approx(
+        [x, y, x + 100, y + 100], abs=1e-3
+    )
+
+    page = pg_client.post(
+        f"{base}/features/query", json={"bbox": [x + 1, y + 1, x + 2, y + 2]}
+    ).json()
+    [feature] = page["features"]
+    [[got]] = feature["geometry"]["coordinates"]
+    for point, expected in zip(sorted(got[:-1]), sorted(ring[:-1]), strict=True):
+        assert point == pytest.approx(expected, abs=1e-3)
+
+    extent = pg_client.post(
+        f"{base}/selection/bbox", json={"fids": [feature["fid"]]}
+    ).json()
+    assert extent["bbox"] == pytest.approx([x, y, x + 100, y + 100], abs=1e-3)
+    assert pg_client.get(
+        f"/tiles/vector/{created.json()['id']}/0/0/0.pbf"
+    ).status_code in (200, 204)
+
+
+def test_new_layer_in_an_unknown_coordinate_system(pg_client: TestClient) -> None:
+    resp = pg_client.post(
+        "/api/layers", json={"name": "X", "geometry_type": "Point", "srid": 999_998}
+    )
+    assert resp.status_code == 400
+    assert "999998" in resp.json()["detail"]
 
 
 def test_drop_table_is_idempotent(pg_pool: ConnectionPool) -> None:

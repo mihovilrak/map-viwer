@@ -22,7 +22,10 @@ class LayerOut(pydantic.BaseModel):
     source: str
     provider: Provider
     geom_type: str | None = None
-    srid: int | None = None
+    srid: int | None = pydantic.Field(
+        default=None,
+        description="EPSG code the data is stored in; null if it has none",
+    )
     bbox: BBox | None = pydantic.Field(
         default=None, description="[minx, miny, maxx, maxy] in EPSG:3857"
     )

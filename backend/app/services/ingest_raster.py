@@ -1,8 +1,9 @@
-"""Raster ingestion: any GDAL-readable raster -> COG in EPSG:3857.
+"""Raster ingestion: any GDAL-readable raster -> Cloud Optimized GeoTIFF.
 
-A single ``gdalwarp -of COG`` call reprojects, tiles, compresses, builds
-overviews and stores per-band statistics (used to stretch non-8-bit data at
-render time).
+The raster keeps its coordinate system and pixels: ``gdal_translate -of COG``
+only tiles, compresses, builds overviews and stores per-band statistics (used
+to stretch non-8-bit data at render time). Tiles are reprojected when they are
+drawn.
 """
 
 from __future__ import annotations
@@ -11,19 +12,31 @@ from pathlib import Path
 
 import rasterio
 from rasterio.enums import ColorInterp
-from rio_tiler.io import Reader
+from rasterio.warp import transform_bounds
 
 from app.core.config import Settings
 from app.db.models import LayerMetadata
 from app.utils.gdal_helpers import run_command
+from app.utils.geo import clamp_to_world
+
+_COG_OPTIONS = [
+    "-of",
+    "COG",
+    "-co",
+    "COMPRESS=DEFLATE",
+    "-co",
+    "STATISTICS=YES",
+    "-co",
+    "BIGTIFF=IF_SAFER",
+]
 
 
-def build_warp_command(source: str, dest: Path) -> list[str]:
-    """Build the ``gdalwarp`` argv for converting *source* to a 3857 COG.
+def build_cog_command(source: str, dest: Path) -> list[str]:
+    """Build the GDAL argv for converting *source* to a COG.
 
-    Inspects the source to pick a resampling method (nearest for paletted
-    data) and to add an alpha band when there is no nodata value, so the
-    area outside the reprojected footprint renders transparent.
+    Rotated, sheared or flipped rasters are resampled to a regular grid in
+    their own coordinate system with ``gdalwarp``, because extents and windows
+    assume rows from north to south. All others keep their pixels.
 
     Args:
         source: Path of the input raster.
@@ -35,29 +48,24 @@ def build_warp_command(source: str, dest: Path) -> list[str]:
     with rasterio.open(source) as src:
         if src.crs is None:
             raise ValueError("Raster has no coordinate reference system")
+        t = src.transform
+        north_up = t.b == 0 and t.d == 0 and t.a > 0 and t.e < 0
         has_alpha = ColorInterp.alpha in src.colorinterp
         paletted = src.colorinterp[0] == ColorInterp.palette
         needs_alpha = src.nodata is None and not has_alpha and not paletted
-    cmd = [
+    if north_up:
+        return ["gdal_translate", *_COG_OPTIONS, source, str(dest)]
+    resampling = "near" if paletted else "bilinear"
+    return [
         "gdalwarp",
         "-overwrite",
-        "-t_srs",
-        "EPSG:3857",
         "-r",
-        "near" if paletted else "bilinear",
-        "-of",
-        "COG",
-        "-co",
-        "COMPRESS=DEFLATE",
-        "-co",
-        "STATISTICS=YES",
-        "-co",
-        "BIGTIFF=IF_SAFER",
+        resampling,
+        *_COG_OPTIONS,
+        *(["-dstalpha"] if needs_alpha else []),
+        source,
+        str(dest),
     ]
-    if needs_alpha:
-        cmd.append("-dstalpha")
-    cmd += [source, str(dest)]
-    return cmd
 
 
 def ingest_raster(
@@ -68,7 +76,7 @@ def ingest_raster(
     original_filename: str,
     settings: Settings,
 ) -> LayerMetadata:
-    """Convert a raster to a Cloud Optimized GeoTIFF in EPSG:3857.
+    """Convert a raster to a Cloud Optimized GeoTIFF.
 
     Args:
         source: Path of the uploaded raster.
@@ -81,18 +89,19 @@ def ingest_raster(
         Metadata for the new layer (not yet persisted in the repository).
 
     Raises:
-        CommandError: If ``gdalwarp`` fails.
+        CommandError: If GDAL fails.
         ValueError: If the raster has no CRS.
     """
     settings.raster_cache_dir.mkdir(parents=True, exist_ok=True)
     dest = settings.raster_cache_dir / f"{layer_id}.tif"
     try:
         run_command(
-            build_warp_command(source, dest),
+            build_cog_command(source, dest),
             timeout=settings.command_timeout_seconds,
         )
-        with Reader(input=str(dest)) as cog:
-            left, bottom, right, top = cog.bounds
+        with rasterio.open(dest) as cog:
+            srid = cog.crs.to_epsg()
+            bbox = clamp_to_world(transform_bounds(cog.crs, "EPSG:3857", *cog.bounds))
     except BaseException:
         dest.unlink(missing_ok=True)
         raise
@@ -102,7 +111,7 @@ def ingest_raster(
         source=original_filename,
         provider="cog",
         geom_type="raster",
-        srid=3857,
-        bbox=(float(left), float(bottom), float(right), float(top)),
+        srid=srid,
+        bbox=bbox,
         local_path=str(dest),
     )

@@ -21,8 +21,8 @@ app/
 │   ├── ingestion.py     # file-kind detection, name validation, pipeline
 │   ├── ingestion_job.py # JSON-file job store
 │   ├── upload_storage.py
-│   ├── ingest_vector.py # ogr2ogr → layer_data.vec_<id> (EPSG:3857)
-│   ├── ingest_raster.py # gdalwarp → COG (EPSG:3857)
+│   ├── ingest_vector.py # ogr2ogr → layer_data.vec_<id> (source CRS)
+│   ├── ingest_raster.py # GDAL → COG (source CRS)
 │   └── vector_tiles.py  # ST_AsMVT tile query
 └── utils/               # GDAL subprocess helpers, zip safety, geo math
 alembic/                 # migrations (schema owner)

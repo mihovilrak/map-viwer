@@ -1,9 +1,9 @@
 """Map viewer backend.
 
-FastAPI service that ingests vector and raster datasets, reprojects them to
-EPSG:3857, stores vectors in PostGIS and rasters as Cloud Optimized GeoTIFFs,
-and serves them as Mapbox Vector Tiles (``ST_AsMVT``) and PNG tiles
-(rio-tiler).
+FastAPI service that ingests vector and raster datasets, stores vectors in
+PostGIS and rasters as Cloud Optimized GeoTIFFs in their own coordinate system,
+and serves them in EPSG:3857 as Mapbox Vector Tiles (``ST_AsMVT``) and PNG
+tiles (rio-tiler).
 """
 
 import importlib.metadata

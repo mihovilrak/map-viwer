@@ -16,6 +16,7 @@ from app.db.database import LayerRepository
 from app.db.models import LayerMetadata
 from app.schemas import BBoxOut, LayerOut, PixelValues, RasterLegend
 from app.services import geometries, ingest_vector, raster_render
+from app.services.ingest_vector import WEB_SRID
 from app.services.layer_tables import FieldType
 
 logger = logging.getLogger(__name__)
@@ -39,6 +40,12 @@ class NewLayer(pydantic.BaseModel):
     ]
     geometry_type: geometries.NewLayerType
     fields: list[LayerField] = pydantic.Field(default=[], max_length=100)
+    srid: int = pydantic.Field(
+        default=WEB_SRID,
+        gt=0,
+        lt=1_000_000,
+        description="EPSG code of the coordinate system the layer is stored in",
+    )
 
 
 def _get_or_404(repo: LayerRepository, layer_id: str) -> LayerMetadata:
@@ -68,6 +75,7 @@ def create_layer(body: NewLayer, repo: deps.RepoDep, pool: deps.PoolDep) -> Laye
             name=body.name,
             geometry_type=body.geometry_type,
             fields=[(f.name, f.type) for f in body.fields],
+            srid=body.srid,
         )
     return LayerOut.from_metadata(layer)
 

@@ -355,7 +355,7 @@ function UploadDialogBody({
                 <dd>GeoTIFF / COG, Erdas IMG, JPEG 2000</dd>
                 <dt>Limit</dt>
                 <dd>
-                  {MAX_FILE_SIZE / 1024 / 1024} MB, reprojected to EPSG:3857
+                  {MAX_FILE_SIZE / 1024 / 1024} MB; keeps its coordinate system
                 </dd>
               </dl>
             </div>

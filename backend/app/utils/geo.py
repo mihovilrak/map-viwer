@@ -8,6 +8,23 @@ from app.db.models import BBox
 
 EARTH_RADIUS_M = 6378137.0
 MAX_LAT = 85.0511287798066
+WORLD_HALF_SIZE_M = math.pi * EARTH_RADIUS_M
+
+
+def clamp_to_world(bbox: BBox) -> BBox:
+    """Limit an EPSG:3857 bounding box to the square that the map shows.
+
+    The poles are infinitely far away in Web Mercator, so data that reaches
+    them would otherwise get an extent the map cannot zoom to.
+
+    Example:
+        >>> clamp_to_world((0.0, -math.inf, 10.0, 20.0))[1]
+        -20037508.342789244
+    """
+    west, south, east, north = (
+        max(-WORLD_HALF_SIZE_M, min(WORLD_HALF_SIZE_M, float(v))) for v in bbox
+    )
+    return (west, south, east, north)
 
 
 def mercator_to_lonlat(x: float, y: float) -> tuple[float, float]:

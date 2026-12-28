@@ -305,7 +305,8 @@ def selection_bbox(
     """
     query = sql.SQL(
         "SELECT ST_XMin(e), ST_YMin(e), ST_XMax(e), ST_YMax(e) FROM"
-        " (SELECT ST_Extent(geom) AS e FROM {} WHERE fid = ANY(%s::bigint[])) AS s"
+        " (SELECT ST_Extent(ST_Transform(geom, 3857)) AS e"
+        " FROM {} WHERE fid = ANY(%s::bigint[])) AS s"
     ).format(identifier(SCHEMA, table))
     with errors(), pool.connection() as conn:
         row = conn.execute(query, (list(fids),)).fetchone()

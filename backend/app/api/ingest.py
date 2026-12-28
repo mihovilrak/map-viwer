@@ -2,7 +2,7 @@
 
 Uploads are saved to disk, then ingested in a background task: vectors go to
 PostGIS via ``ogr2ogr``, rasters become Cloud Optimized GeoTIFFs via
-``gdalwarp``. Both are reprojected to EPSG:3857. Clients poll the job endpoint
+``gdal_translate``. Both keep their coordinate system. Clients poll the job endpoint
 until the job is ``completed`` or ``failed``.
 """
 

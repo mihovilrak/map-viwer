@@ -18,7 +18,7 @@ with [uv](https://docs.astral.sh/uv/).
 | `app/db/`                     | `LayerMetadata` model, connection pool, `LayerRepository` (PostGIS and in-memory) |
 | `app/services/ingestion.py`   | File-kind detection, zip inspection, the ingestion pipeline |
 | `app/services/ingest_vector.py` | `ogr2ogr` import into `layer_data.vec_<id>` |
-| `app/services/ingest_raster.py` | `gdalwarp` to a Cloud Optimized GeoTIFF |
+| `app/services/ingest_raster.py` | GDAL to a Cloud Optimized GeoTIFF |
 | `app/services/ingestion_job.py` | File-based job store |
 | `app/services/upload_storage.py` | Streaming upload storage with a size limit |
 | `app/services/vector_tiles.py` | `ST_AsMVT` tile rendering |

@@ -28,7 +28,7 @@ export type LayerMetadata = {
   provider: "postgis" | "cog";
   /** Geometry type of vector layers, e.g. `MultiPolygon`. */
   geom_type?: string | null;
-  /** Always 3857 after ingestion. */
+  /** EPSG code the data is stored in; `null` if it has none. */
   srid?: number | null;
   /** Extent in Web Mercator (EPSG:3857). */
   bbox?: BBox | null;

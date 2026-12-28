@@ -57,7 +57,7 @@ docker compose -f infra/docker-compose.test.yml down -v
   in `deps.py`.
 - `app/services/`: the logic. `ingestion.py` (pipeline, kind detection, zip
   inspection via `/vsizip/`, never extracted), `ingest_vector.py` (ogr2ogr to
-  `layer_data.vec_<id>`), `ingest_raster.py` (one `gdalwarp -of COG` pass),
+  `layer_data.vec_<id>`), `ingest_raster.py` (`gdal_translate -of COG`),
   `ingestion_job.py` (JSON job files), `upload_storage.py`,
   `attributes.py` (attribute table queries and changes), `expressions.py`
   (the typed expression language, compiled to `psycopg.sql`),
@@ -65,6 +65,11 @@ docker compose -f infra/docker-compose.test.yml down -v
   `layer_tables.py` (transactions and helpers shared with `attributes.py`),
   `vector_tiles.py` (`ST_AsMVT`, source layer `layer`), `raster_render.py`
   (rio-tiler PNG tiles, colour ramps, legend, pixel values).
+- `backend/packages/mapviewer/`: Python package for the GIS and table tools:
+  `tools.py` (tools, inputs, settings, registry), `pipeline.py`, `batch.py`,
+  `context.py` (log, progress, cancelling), `catalogue.csv` (the planned tools,
+  explained in `docs/docs/backend/tools.md`). No dependencies, Python 3.13 or
+  later, own ruff settings. The backend does not use it yet.
 - `app/db/`: `LayerMetadata` dataclass and `LayerRepository` protocol with
   Postgres and in-memory implementations.
 - `app/schemas.py`: public response models (`LayerOut` hides table names and
@@ -93,8 +98,12 @@ docker compose -f infra/docker-compose.test.yml down -v
 
 ## Rules
 
-- **EPSG:3857 at ingest, always.** Both GDAL commands use
-  `-t_srs EPSG:3857`; tile endpoints never reproject.
+- **Layers keep the coordinate system of their source** (`layers.srid`); never
+  add `-t_srs` to ingestion. EPSG:3857 is only for the map: tiles, all stored and
+  returned extents, and the geometry editing API. Vector layers have a second GiST
+  index on `ST_Transform(geom, 3857)`; build that expression with
+  `ingest_vector.web_geometry()`, or the index is not used. Measure in a suitable
+  system, never in 3857 or in degrees.
 - **Schema changes need an Alembic migration.** Do not create tables from app
   code (per-layer data tables in `layer_data` are the exception).
 - **SQL:** parameters for values, `psycopg.sql.Identifier` for names. Table
