@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -104,7 +105,7 @@ class TestWorkspace:
             )
         attributes, names = workspace.attributes(layer, "t")
         assert names == ['50% "x"', "value"]
-        found = workspace.condition(layer, """ "50% ""x""" = 'f1' AND 5 % 2 = 1 """)
+        found = workspace.condition(layer, '"50% ""x"""' + " = 'f1' AND 5 % 2 = 1")
         copy = workspace.create_like(
             layer,
             sql.SQL("SELECT t.fid {} {} FROM {} AS t WHERE {}").format(
@@ -205,8 +206,6 @@ class TestVectorGeometry:
     def test_buffer_of_selected_features(
         self, workspace: Workspace, make: MakeLayer, context: RunContext
     ) -> None:
-        import dataclasses
-
         layer = make("POINT(0 0)", "POINT(1000 0)", "POINT(1010 0)")
         selected = dataclasses.replace(layer, fids=(2, 3))
         result = tools.buffer(selected, distance=10, dissolve=True, context=context)
