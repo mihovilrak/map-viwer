@@ -56,9 +56,9 @@ packages = ["app"]
 # --------------------------------------------------------------------------
 [tool.pytest.ini_options]
 minversion = "8.0"
-addopts = "-ra --strict-markers --cov=app --cov-report=term-missing"
-testpaths = ["tests"]
-pythonpath = ["."]
+addopts = "-ra --strict-markers --cov=app --cov=mapviewer --cov-report=term-missing"
+testpaths = ["tests", "packages/mapviewer/tests"]
+pythonpath = [".", "packages/mapviewer/src"]
 markers = [
     "integration: requires Docker (testcontainers PostGIS)",
 ]
@@ -70,7 +70,7 @@ filterwarnings = [
 
 [tool.coverage.run]
 branch = true
-source = ["app"]
+source = ["app", "mapviewer"]
 
 [tool.coverage.report]
 fail_under = 70
