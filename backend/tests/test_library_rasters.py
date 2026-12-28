@@ -371,7 +371,7 @@ def test_cog_compress_and_overviews(make: Maker, run: RunContext) -> None:
     with rasterio.open(file.path) as source:
         assert source.overviews(1)
         np.testing.assert_array_equal(source.read(1), values)
-    for method in ("DEFLATE", "LZW", "ZSTD", "LERC"):
+    for method in ("DEFLATE", "LZW", "ZSTD"):
         same(tools.compress_raster(raster, method=method, context=run), values)
     with pytest.raises(ToolError, match="8 bit"):
         tools.compress_raster(raster, method="JPEG", context=run)
@@ -707,7 +707,7 @@ def test_indices(make: Maker, run: RunContext) -> None:
     image = make(
         [[[500, 0]], [[800, 0]], [[1000, 0]], [[3000, 0]], [[2000, 0]]], "uint16"
     )
-    both = {"near_infrared": 4, "context": run}
+    both: dict[str, Any] = {"near_infrared": 4, "context": run}
     same(tools.ndvi(image, red=3, **both), [[0.5, NAN]])
     same(tools.ndwi(image, green=2, **both), [[-2200 / 3800, NAN]], rtol=1e-6)
     same(tools.ndmi(image, shortwave_infrared=5, **both), [[0.2, NAN]], rtol=1e-6)
@@ -733,7 +733,11 @@ def test_indices(make: Maker, run: RunContext) -> None:
 def test_burn_severity(make: Maker, run: RunContext) -> None:
     before = make([[[3, 3, 3]], [[1, 1, 1]]])  # burn ratio 0.5
     after = make([[[3, 1, 9]], [[1, 3, 1]]])  # 0.5, -0.5 and 0.8
-    bands = {"near_infrared": 1, "shortwave_infrared": 2, "context": run}
+    bands: dict[str, Any] = {
+        "near_infrared": 1,
+        "shortwave_infrared": 2,
+        "context": run,
+    }
     same(tools.dnbr_burn_severity(before, after, **bands), [[3, 7, 1]])
     result = tools.dnbr_burn_severity(before, after, output="difference", **bands)
     same(result, [[0, 1, -0.3]], atol=1e-6)
@@ -756,7 +760,10 @@ def test_cloud_mask(make: Maker, run: RunContext) -> None:
     assert "50.0% of the image was hidden" in log(run)
     # Clear, cloud, water, snow.
     bits = make([[1 << 6, 1 << 3, 1 << 7, 1 << 5]], "uint16")
-    options = {"kind": "Landsat quality band (QA_PIXEL)", "context": run}
+    options: dict[str, Any] = {
+        "kind": "Landsat quality band (QA_PIXEL)",
+        "context": run,
+    }
     result = tools.cloud_mask_from_quality_band(image, bits, hide_snow=True, **options)
     same(result, [[1, NAN, 3, NAN]])
     options = {"kind": "other: list of bits", "context": run}

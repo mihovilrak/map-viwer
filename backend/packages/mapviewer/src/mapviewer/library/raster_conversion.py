@@ -155,7 +155,7 @@ def convert_raster_format(
             if len(reader.bands) > 1:
                 context.log("Only the first band is saved", "warning")
             if abs(reader.grid.size[0] / reader.grid.size[1] - 1) > 1e-6:
-                command += ["-co", "FORCE_CELLSIZE=NO"]
+                context.log("The cells are not square; not all programs accept that")
         elif driver == "JP2OpenJPEG" and reader.dtype not in (
             "uint8",
             "int16",
@@ -259,8 +259,8 @@ def create_cloud_optimized_geotiff(
             "method",
             "choice",
             "DEFLATE",
-            choices=("DEFLATE", "ZSTD", "LZW", "JPEG", "LERC"),
-            help="JPEG and LERC change the values, the others do not",
+            choices=("DEFLATE", "ZSTD", "LZW", "JPEG"),
+            help="JPEG changes the values, the others do not",
         ),
         Param(
             "quality",
@@ -270,23 +270,16 @@ def create_cloud_optimized_geotiff(
             maximum=100,
             help="Percent; only for JPEG",
         ),
-        Param(
-            "error",
-            "number",
-            0,
-            minimum=0,
-            help="Largest change of a value; only for LERC, 0 keeps the values",
-        ),
     ],
 )
 def compress_raster(
-    context: RunContext, raster: Raster, method: str, quality: int, error: float
+    context: RunContext, raster: Raster, method: str, quality: int
 ) -> Raster:
     """Store a raster in a smaller file.
 
     JPEG is for photographs: 8 bit with one or three bands, and an alpha band if there
-    is one. LERC suits heights and other decimal numbers. Layers saved on the server
-    are stored with DEFLATE in any case; export the result to use another method.
+    is one. Layers saved on the server are stored with DEFLATE in any case; export the
+    result to use another method.
     """
     ws = Workspace.of(context)
     path = ws.new_file(".tif")
@@ -312,8 +305,6 @@ def compress_raster(
             command += ["-co", f"JPEG_QUALITY={quality}"]
             if len(reader.bands) == 3:
                 command += ["-co", "PHOTOMETRIC=YCBCR"]
-        elif method == "LERC":
-            command += ["-co", f"MAX_Z_ERROR={error!r}"]
         elif reader.dtype not in ("int64", "uint64"):
             command += ["-co", f"PREDICTOR={3 if decimal else 2}"]
     ws.run_program([*command, str(raster.path), str(path)], context)

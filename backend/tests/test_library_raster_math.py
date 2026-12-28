@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 import pytest
@@ -25,7 +27,7 @@ def cells() -> rm.Cells:
 
 
 def brute_focal(
-    values: rm.Cells, radius: int, shape: str, statistic: object
+    values: rm.Cells, radius: int, shape: str, statistic: Callable[[list[float]], Any]
 ) -> rm.Cells:
     result = np.full(values.shape, np.nan)
     for (r, c), centre in np.ndenumerate(values):
@@ -37,7 +39,7 @@ def brute_focal(
             and not math.isnan(values[y, x])
         ]
         if not math.isnan(centre):
-            result[r, c] = statistic(found)  # type: ignore[operator]
+            result[r, c] = statistic(found)
     return result
 
 

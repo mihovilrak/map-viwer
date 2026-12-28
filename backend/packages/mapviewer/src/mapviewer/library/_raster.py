@@ -1294,7 +1294,7 @@ def read_tracks(
     straight: bool = False,
     limit: int = 100_000,
 ) -> list[Track]:
-    """Return points along each line, at most ``step`` metres apart.
+    """Return points along each line, about ``step`` metres apart or a little less.
 
     The corners of the lines are always included. Distances are measured on
     the ellipsoid.
@@ -1328,7 +1328,7 @@ def read_tracks(
         if not length.sum() > 0:
             skipped += 1
             continue
-        pieces = np.maximum(1, np.ceil(length / step)).astype(np.int64)
+        pieces = np.maximum(1, np.ceil(length / step - 0.01)).astype(np.int64)
         if pieces.sum() > limit:
             raise ToolError(
                 f"The line {shape.fid} needs more than {limit:,} points; choose a"

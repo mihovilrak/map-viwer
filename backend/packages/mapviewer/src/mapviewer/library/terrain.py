@@ -628,7 +628,7 @@ def elevation_profile(
                     float(known.max()),
                     float(known.mean()),
                     float(np.nansum(np.where(change > 0, change, 0))),
-                    float(-np.nansum(np.where(change < 0, change, 0))),
+                    float(np.nansum(np.where(change < 0, -change, 0))),
                 ]
             )
             charts.append(

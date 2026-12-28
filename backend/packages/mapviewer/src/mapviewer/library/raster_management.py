@@ -1285,7 +1285,7 @@ def remove_small_patches(
             size=size,
             mask=valid[0].astype(np.uint8),
             connectivity=8 if diagonal else 4,
-        )
+        ).reshape(values.shape)
         changed = int(np.count_nonzero((result != values) & valid[0]))
         context.log(f"{changed} cells were changed")
         name = reader.descriptions[reader.bands.index(band)]
