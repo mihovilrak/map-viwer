@@ -73,6 +73,29 @@ class TestWorkspace:
         assert [c.name for c in workspace.columns(copy)] == names
         assert read_rows(workspace, copy, "value") == [(1.0,)]
 
+    def test_attribute_tools_keep_rows_without_geometry(
+        self, workspace: Workspace, make_vector: MakeVector
+    ) -> None:
+        layer = make_vector("POINT(0 0)", "POINT(1 1)")
+        with workspace.connection() as conn:
+            conn.execute(
+                sql.SQL("UPDATE {} SET geom = NULL WHERE fid = 1").format(
+                    workspace.relation(layer)
+                )
+            )
+        query = sql.SQL("SELECT t.fid {}, t.name FROM {} AS t").format(
+            workspace.geometry(layer, "t"), workspace.relation(layer)
+        )
+        copy = workspace.create_like(layer, query)
+        assert read_rows(workspace, copy, "geom IS NULL, name") == [
+            (True, "f1"),
+            (False, "f2"),
+        ]
+        assert isinstance(copy, Vector)
+        assert copy.geom_type == "MultiPoint"
+        shapes = workspace.create_vector(query, srid=3765)
+        assert read_rows(workspace, shapes, "name") == [("f2",)]
+
     def test_wrong_expression(
         self, workspace: Workspace, make_vector: MakeVector
     ) -> None:

@@ -391,11 +391,12 @@ class Workspace:
         srid: int,
         name: str = "",
         context: RunContext | None = None,
+        keep_empty: bool = False,
     ) -> Vector:
         """Store the result of a query as a layer table.
 
-        Features without a geometry are left out, geometries are stored as multi
-        types, and the indexes that the map needs are created.
+        Geometries are stored as multi types, and the indexes that the map needs
+        are created.
 
         Args:
             query: ``SELECT`` statement with a column ``geom``. A column ``fid``
@@ -404,20 +405,24 @@ class Workspace:
             srid: Coordinate system of the result.
             name: Name for the user.
             context: Gets a message if features are left out.
+            keep_empty: Keep features without a geometry. They are left out
+                otherwise, because an operation on shapes gave no result.
         """
         table = self.new_table()
         target = sql.Identifier(self.schema, table)
         with self.connection() as conn:
             self._create(conn, table, query, params)
-            dropped = conn.execute(
-                sql.SQL("DELETE FROM {} WHERE geom IS NULL OR ST_IsEmpty(geom)").format(
-                    target
-                )
-            ).rowcount
+            dropped = 0
+            if not keep_empty:
+                dropped = conn.execute(
+                    sql.SQL(
+                        "DELETE FROM {} WHERE geom IS NULL OR ST_IsEmpty(geom)"
+                    ).format(target)
+                ).rowcount
             kinds = conn.execute(
                 sql.SQL(
                     "SELECT DISTINCT GeometryType(geom), ST_NDims(geom), ST_HasM(geom)"
-                    " FROM {}"
+                    " FROM {} WHERE geom IS NOT NULL"
                 ).format(target)
             ).fetchall()
             geom_type = _common_type([row[0] for row in kinds])
@@ -463,11 +468,17 @@ class Workspace:
         """Store a result of the same kind as the input: layer or plain table.
 
         The query must select ``geom`` if the input is a layer; see
-        :meth:`geometry`.
+        :meth:`geometry`. Features without a geometry are kept: tools that change
+        attributes must not lose rows.
         """
         if isinstance(data, Vector):
             return self.create_vector(
-                query, params, srid=data.srid, name=name, context=context
+                query,
+                params,
+                srid=data.srid,
+                name=name,
+                context=context,
+                keep_empty=True,
             )
         return self.create_table(query, params, name=name)
 
