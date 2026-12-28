@@ -6,7 +6,6 @@ import dataclasses
 import logging
 import re
 import uuid
-import zipfile
 from pathlib import Path, PurePosixPath
 from typing import Literal
 
@@ -16,20 +15,22 @@ from rasterio.errors import RasterioError
 from app.core.config import Settings
 from app.db.database import LayerRepository
 from app.schemas import LayerOut
-from app.services import ingest_raster, ingest_vector
+from app.services import ingest_raster, ingest_table, ingest_vector
 from app.services.ingestion_job import IngestionJobService
 from app.services.upload_storage import UploadStorage
+from app.utils.files import check_zip
 from app.utils.gdal_helpers import CommandError
 
 logger = logging.getLogger(__name__)
 
-FileKind = Literal["vector", "raster"]
+FileKind = Literal["vector", "raster", "table"]
 
 VECTOR_EXTENSIONS = frozenset(
     {".geojson", ".json", ".shp", ".gpkg", ".kml", ".kmz", ".gml", ".gpx"}
     | {".dxf", ".fgb", ".zip"}
 )
 RASTER_EXTENSIONS = frozenset({".tif", ".tiff", ".geotiff", ".img", ".jp2"})
+TABLE_EXTENSIONS = frozenset({".csv", ".xlsx", ".ods", ".dbf"})
 
 # Preferred "main" dataset inside a zip archive, in priority order.
 _ZIP_PRIORITY = (".shp", ".gpkg", ".fgb", ".geojson", ".json", ".kml", ".gml")
@@ -39,19 +40,23 @@ LAYER_NAME_PATTERN = re.compile(r"^[\w][\w .\-()]{0,99}$")
 
 
 def detect_file_kind(filename: str) -> FileKind | None:
-    """Classify a filename as vector or raster by extension.
+    """Classify a filename as vector, raster or table by extension.
 
     Example:
         >>> detect_file_kind("roads.GeoJSON")
         'vector'
         >>> detect_file_kind("dem.tif")
         'raster'
+        >>> detect_file_kind("people.csv")
+        'table'
     """
     suffix = Path(filename).suffix.lower()
     if suffix in VECTOR_EXTENSIONS:
         return "vector"
     if suffix in RASTER_EXTENSIONS:
         return "raster"
+    if suffix in TABLE_EXTENSIONS:
+        return "table"
     return None
 
 
@@ -90,15 +95,7 @@ def resolve_zip_source(zip_path: Path, settings: Settings) -> str:
     Raises:
         ValueError: If the archive is invalid, too large, or has no dataset.
     """
-    try:
-        with zipfile.ZipFile(zip_path) as zf:
-            infos = [i for i in zf.infolist() if not i.is_dir()]
-    except zipfile.BadZipFile as exc:
-        raise ValueError("Uploaded file is not a valid zip archive") from exc
-    if len(infos) > settings.max_zip_members:
-        raise ValueError(f"Zip archive has more than {settings.max_zip_members} files")
-    if sum(i.file_size for i in infos) > settings.max_zip_uncompressed_bytes:
-        raise ValueError("Zip archive is too large when uncompressed")
+    infos = check_zip(zip_path, settings)
 
     def _visible(name: str) -> bool:
         parts = PurePosixPath(name).parts
@@ -154,16 +151,25 @@ def run_ingestion_job(
         job_id: Job to update.
         upload_id: Upload directory to process and clean up.
         path: Saved upload file.
-        kind: ``"vector"`` or ``"raster"``.
+        kind: ``"vector"``, ``"raster"`` or ``"table"``.
         layer_name: Validated display name.
         original_filename: Filename as uploaded, recorded as layer source.
     """
     layer_id = uuid.uuid4().hex
     try:
         ctx.jobs.mark_processing(job_id)
-        if kind == "vector":
-            if ctx.pool is None:
-                raise RuntimeError("database pool is not available")
+        if kind != "raster" and ctx.pool is None:
+            raise RuntimeError("database pool is not available")
+        if kind == "table" and ctx.pool is not None:
+            layer = ingest_table.ingest_table(
+                path,
+                layer_id=layer_id,
+                layer_name=layer_name,
+                original_filename=original_filename,
+                settings=ctx.settings,
+                pool=ctx.pool,
+            )
+        elif kind == "vector" and ctx.pool is not None:
             source = (
                 resolve_zip_source(path, ctx.settings)
                 if path.suffix.lower() == ".zip"

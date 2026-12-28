@@ -8,6 +8,7 @@ drawn.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 
 import rasterio
@@ -15,8 +16,8 @@ from rasterio.enums import ColorInterp
 from rasterio.warp import transform_bounds
 
 from app.core.config import Settings
-from app.db.models import LayerMetadata
-from app.utils.gdal_helpers import run_command
+from app.db.models import BBox, LayerMetadata
+from app.utils.gdal_helpers import input_driver, input_options, run_command
 from app.utils.geo import clamp_to_world
 
 _COG_OPTIONS = [
@@ -45,7 +46,7 @@ def build_cog_command(source: str, dest: Path) -> list[str]:
     Raises:
         ValueError: If the raster has no coordinate reference system.
     """
-    with rasterio.open(source) as src:
+    with rasterio.open(source, driver=input_driver(source)) as src:
         if src.crs is None:
             raise ValueError("Raster has no coordinate reference system")
         t = src.transform
@@ -54,10 +55,17 @@ def build_cog_command(source: str, dest: Path) -> list[str]:
         paletted = src.colorinterp[0] == ColorInterp.palette
         needs_alpha = src.nodata is None and not has_alpha and not paletted
     if north_up:
-        return ["gdal_translate", *_COG_OPTIONS, source, str(dest)]
+        return [
+            "gdal_translate",
+            *input_options(source),
+            *_COG_OPTIONS,
+            source,
+            str(dest),
+        ]
     resampling = "near" if paletted else "bilinear"
     return [
         "gdalwarp",
+        *input_options(source),
         "-overwrite",
         "-r",
         resampling,
@@ -92,19 +100,8 @@ def ingest_raster(
         CommandError: If GDAL fails.
         ValueError: If the raster has no CRS.
     """
-    settings.raster_cache_dir.mkdir(parents=True, exist_ok=True)
     dest = settings.raster_cache_dir / f"{layer_id}.tif"
-    try:
-        run_command(
-            build_cog_command(source, dest),
-            timeout=settings.command_timeout_seconds,
-        )
-        with rasterio.open(dest) as cog:
-            srid = cog.crs.to_epsg()
-            bbox = clamp_to_world(transform_bounds(cog.crs, "EPSG:3857", *cog.bounds))
-    except BaseException:
-        dest.unlink(missing_ok=True)
-        raise
+    srid, bbox = make_cog(source, dest, settings=settings)
     return LayerMetadata(
         id=layer_id,
         name=layer_name,
@@ -115,3 +112,42 @@ def ingest_raster(
         bbox=bbox,
         local_path=str(dest),
     )
+
+
+def make_cog(
+    source: str,
+    dest: Path,
+    *,
+    settings: Settings,
+    stopped: Callable[[], bool] | None = None,
+) -> tuple[int | None, BBox]:
+    """Write a raster as a Cloud Optimized GeoTIFF.
+
+    Args:
+        source: Path of the raster.
+        dest: File to create; it is removed if something fails.
+        settings: Application settings.
+        stopped: Whether to give up, see
+            :func:`app.utils.gdal_helpers.run_process`.
+
+    Returns:
+        EPSG code, if there is one, and the extent in EPSG:3857.
+
+    Raises:
+        CommandError: If GDAL fails.
+        ValueError: If the raster has no CRS.
+    """
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        run_command(
+            build_cog_command(source, dest),
+            timeout=settings.command_timeout_seconds,
+            stopped=stopped,
+        )
+        with rasterio.open(dest) as cog:
+            srid = cog.crs.to_epsg()
+            bbox = clamp_to_world(transform_bounds(cog.crs, "EPSG:3857", *cog.bounds))
+    except BaseException:
+        dest.unlink(missing_ok=True)
+        raise
+    return srid, bbox

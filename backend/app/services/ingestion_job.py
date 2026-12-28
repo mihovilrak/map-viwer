@@ -9,8 +9,6 @@ from __future__ import annotations
 import datetime
 import json
 import logging
-import os
-import tempfile
 import time
 import uuid
 from pathlib import Path
@@ -18,6 +16,7 @@ from typing import Any, Literal
 
 from app.core.config import Settings
 from app.services.upload_storage import is_valid_id
+from app.utils.files import write_json
 
 logger = logging.getLogger(__name__)
 
@@ -45,22 +44,14 @@ class IngestionJobService:
         path = self._path(job["job_id"])
         if path is None:  # pragma: no cover - ids are generated internally
             raise ValueError("invalid job id")
-        path.parent.mkdir(parents=True, exist_ok=True)
-        fd, tmp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                json.dump(job, fh, indent=2)
-            Path(tmp).replace(path)
-        except BaseException:
-            Path(tmp).unlink(missing_ok=True)
-            raise
+        write_json(path, job)
 
     def create_job(
         self,
         *,
         upload_id: str,
         filename: str,
-        kind: Literal["vector", "raster"],
+        kind: Literal["vector", "raster", "table"],
         layer_name: str,
     ) -> dict[str, Any]:
         """Create a new job in ``pending`` state.
@@ -68,7 +59,7 @@ class IngestionJobService:
         Args:
             upload_id: Upload directory id the job will process.
             filename: Sanitized upload filename.
-            kind: ``"vector"`` or ``"raster"``.
+            kind: ``"vector"``, ``"raster"`` or ``"table"``.
             layer_name: Display name for the resulting layer.
 
         Returns:

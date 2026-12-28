@@ -135,10 +135,10 @@ def get_pixel_value(
     responses={404: {}},
 )
 def delete_layer(layer_id: str, repo: deps.RepoDep, pool: deps.PoolDep) -> None:
-    """Delete a layer and its data (PostGIS table or COG file)."""
+    """Delete a layer and its data (database table or COG file)."""
     layer = _get_or_404(repo, layer_id)
     repo.delete(layer_id)
-    if layer.provider == "postgis" and layer.table_name:
+    if layer.provider != "cog" and layer.table_name:
         ingest_vector.drop_table(pool, layer.table_name)
     elif layer.provider == "cog" and layer.local_path:
         with contextlib.suppress(FileNotFoundError):

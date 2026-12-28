@@ -20,8 +20,12 @@ class LayerOut(pydantic.BaseModel):
     id: str
     name: str
     source: str
-    provider: Provider
-    geom_type: str | None = None
+    provider: Provider = pydantic.Field(
+        description="postgis: vector, cog: raster, table: no geometry"
+    )
+    geom_type: str | None = pydantic.Field(
+        default=None, description="null for tables without geometry"
+    )
     srid: int | None = pydantic.Field(
         default=None,
         description="EPSG code the data is stored in; null if it has none",

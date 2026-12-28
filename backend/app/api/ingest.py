@@ -2,8 +2,9 @@
 
 Uploads are saved to disk, then ingested in a background task: vectors go to
 PostGIS via ``ogr2ogr``, rasters become Cloud Optimized GeoTIFFs via
-``gdal_translate``. Both keep their coordinate system. Clients poll the job endpoint
-until the job is ``completed`` or ``failed``.
+``gdal_translate``. Both keep their coordinate system. Files without geometry become
+plain tables. Clients poll the job endpoint until the job is ``completed`` or
+``failed``.
 """
 
 from __future__ import annotations
@@ -42,11 +43,13 @@ async def upload_layer(
     uploads: deps.UploadsDep,
     layer_name: Annotated[str | None, fastapi.Form()] = None,
 ) -> UploadAccepted:
-    """Upload a vector or raster file and start ingesting it.
+    """Upload a vector, raster or table file and start ingesting it.
 
     Supported vector formats: GeoJSON, Shapefile (as .zip), GeoPackage, KML/KMZ,
     GML, GPX, DXF, FlatGeobuf, or a .zip containing one of these. Supported
-    raster formats: GeoTIFF, Erdas Imagine (.img), JPEG2000.
+    raster formats: GeoTIFF, Erdas Imagine (.img), JPEG2000. Supported table
+    formats: CSV, Excel (.xlsx), OpenDocument (.ods), dBase (.dbf); the first row
+    must hold the column names.
 
     Args:
         file: The uploaded file.

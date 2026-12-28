@@ -12,7 +12,7 @@ from rasterio.errors import RasterioError
 
 from app.core.config import Settings
 from app.db.database import InMemoryLayerRepository
-from app.services import ingest_raster, ingest_vector, ingestion
+from app.services import ingest_raster, ingest_table, ingest_vector, ingestion
 from app.services.ingestion import (
     IngestionContext,
     detect_file_kind,
@@ -35,6 +35,10 @@ from app.utils.gdal_helpers import CommandError
         ("dem.tif", "raster"),
         ("dem.TIFF", "raster"),
         ("x.jp2", "raster"),
+        ("people.CSV", "table"),
+        ("people.xlsx", "table"),
+        ("people.ods", "table"),
+        ("people.dbf", "table"),
         ("photo.png", None),
         ("script.py", None),
         ("noext", None),
@@ -129,6 +133,25 @@ def test_run_raster_job_success(
     assert job["layer"]["provider"] == "cog"
     assert "local_path" not in job["layer"]
     assert fake_ingest[0]["kind"] == "raster"
+
+
+def test_run_table_job_success(
+    ctx: IngestionContext, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    loaded: list[Any] = []
+    monkeypatch.setattr(
+        ingest_table, "load_table", lambda *args, **_k: loaded.append(args)
+    )
+    args = _start(ctx, "people.csv")
+    run_ingestion_job(ctx, **args)
+    job = ctx.jobs.get_job(args["job_id"])
+    assert job is not None
+    assert job["status"] == "completed", job["error"]
+    layer = job["layer"]
+    assert layer["provider"] == "table"
+    assert layer["geom_type"] is None
+    assert layer["bbox"] is None
+    assert loaded == [(args["path"], f"vec_{layer['id']}")]
 
 
 def test_run_vector_job_without_pool_fails(

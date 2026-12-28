@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Callable
 from typing import Any
 
 from mapviewer.postgis import create_web_index
@@ -20,7 +21,7 @@ from psycopg_pool import ConnectionPool
 
 from app.core.config import Settings
 from app.db.models import BBox, LayerMetadata
-from app.utils.gdal_helpers import run_command
+from app.utils.gdal_helpers import input_options, run_command
 from app.utils.geo import clamp_to_world
 
 logger = logging.getLogger(__name__)
@@ -73,7 +74,12 @@ def first_vector_layer(source: str, *, timeout: float | None = None) -> str:
         CommandError: If ``ogrinfo`` cannot open the dataset.
     """
     out = run_command(
-        ["ogrinfo", "-json", "-so", "-nomd", "-nocount", source], timeout=timeout
+        [
+            *("ogrinfo", "-json", "-so", "-nomd", "-nocount"),
+            *input_options(source),
+            source,
+        ],
+        timeout=timeout,
     )
     for layer in json.loads(out).get("layers", []):
         if layer.get("geometryFields"):
@@ -108,14 +114,54 @@ def ingest_vector(
         ValueError: If the dataset has no usable geometry or no coordinate
             system.
     """
+    table = table_name_for(layer_id)
+    geom_type, srid, bbox = load_vector(source, table, settings=settings, pool=pool)
+    return LayerMetadata(
+        id=layer_id,
+        name=layer_name,
+        source=original_filename,
+        provider="postgis",
+        table_name=table,
+        geom_type=geom_type,
+        srid=srid,
+        bbox=bbox,
+    )
+
+
+def load_vector(
+    source: str,
+    table: str,
+    *,
+    settings: Settings,
+    pool: ConnectionPool,
+    stopped: Callable[[], bool] | None = None,
+) -> tuple[str, int, BBox]:
+    """Load a vector dataset into a new table of :data:`SCHEMA`.
+
+    Args:
+        source: Path (or ``/vsizip/...`` path) of the dataset.
+        table: Name of the table; it is dropped if something fails.
+        settings: Application settings.
+        pool: Database connection pool.
+        stopped: Whether to give up, see
+            :func:`app.utils.gdal_helpers.run_process`.
+
+    Returns:
+        ``(geom_type, srid, bbox)``; ``bbox`` is in EPSG:3857.
+
+    Raises:
+        CommandError: If ``ogrinfo``/``ogr2ogr`` fail.
+        ValueError: If the dataset has no usable geometry or no coordinate
+            system.
+    """
     timeout = settings.command_timeout_seconds
     src_layer = first_vector_layer(source, timeout=timeout)
-    table = table_name_for(layer_id)
     target, env = ogr_pg_target(settings.database_url)
     command = [
         "ogr2ogr",
         "-f",
         "PostgreSQL",
+        *input_options(source),
         target,
         source,
         src_layer,
@@ -131,23 +177,14 @@ def ingest_vector(
         "SPATIAL_INDEX=GIST",
     ]
     try:
-        run_command(command, env=env, timeout=timeout)
+        run_command(command, env=env, timeout=timeout, stopped=stopped)
         geom_type, srid, bbox = fetch_table_metadata(pool, table, timeout=timeout)
         if bbox is None:
             raise ValueError("Dataset contains no features with geometry")
     except Exception:
         drop_table(pool, table)  # ogr2ogr may have left a partial table
         raise
-    return LayerMetadata(
-        id=layer_id,
-        name=layer_name,
-        source=original_filename,
-        provider="postgis",
-        table_name=table,
-        geom_type=geom_type,
-        srid=srid,
-        bbox=bbox,
-    )
+    return geom_type, srid, bbox
 
 
 def fetch_table_metadata(
