@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import io
 import json
 import subprocess
@@ -135,12 +136,15 @@ def _test_tools(gate: Gate) -> Toolbox:
             values = src.read() + 1
         if type == "uint8":
             values = values.clip(0, 255)
+            profile["nodata"] = None
         with rasterio.open(path, "w", **profile) as dst:
             dst.write(values.astype(type))
         return Raster(path, f"{raster.name} plus one")
 
+    registry.add(dataclasses.replace(tools["centroids"], id="to_points"))
     entries = [e for e in catalogue() if e.id in ("buffer", "centroids")]
     entries += [
+        _entry("to_points", "new|in_place"),
         _entry("gated", "new|in_place"),
         _entry("sleep", "new"),
         _entry("keep_rows", "new|in_place|export"),
@@ -292,7 +296,7 @@ def test_in_place(client: TestClient, polygons: dict[str, Any]) -> None:
     before = _rows(client, polygons)
     run = _run(
         client,
-        "centroids",
+        "to_points",
         inputs={"layer": {"layer": polygons["id"]}},
         output={"mode": "in_place"},
     )
