@@ -14,7 +14,7 @@ from mapviewer import Raster, RunContext, ToolError, library, tools
 from mapviewer.library import _raster
 from mapviewer.postgis import Workspace
 from rasterio import Affine
-from rasterio.crs import CRS
+from rasterio.crs import CRS  # ty: ignore[import-not-found]
 from rasterio.enums import ColorInterp
 
 from conftest import requires_gdal

@@ -16,7 +16,7 @@ from mapviewer.library import _raster
 from mapviewer.postgis import Workspace
 from psycopg import sql
 from rasterio import Affine
-from rasterio.crs import CRS
+from rasterio.crs import CRS  # ty: ignore[import-not-found]
 
 from conftest import read_rows
 
