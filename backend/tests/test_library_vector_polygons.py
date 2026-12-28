@@ -19,7 +19,7 @@ MakeVector = Callable[..., Vector]
 Rows = list[tuple[Any, ...]]
 
 
-def approx(rows: Rows) -> Rows:
+def approx(rows: Rows) -> list[Any]:
     """Allow small differences in the numbers of rows."""
     return [pytest.approx(row, abs=1e-6, rel=1e-6) for row in rows]
 
@@ -59,9 +59,7 @@ AREA = "ST_Area(geom)"
         ),
         (
             "fast_dissolve_of_touching_parts",
-            [
-                "MULTIPOLYGON(((0 0, 9 0, 9 5, 0 5, 0 0)), ((4 0, 12 0, 12 5, 4 5, 4 0)))"
-            ],
+            ["MULTIPOLYGON(((0 0,9 0,9 5,0 5,0 0)),((4 0,12 0,12 5,4 5,4 0)))"],
             {},
             f"fid, {AREA}, ST_NumGeometries(geom)",
             [(1, 60, 1)],

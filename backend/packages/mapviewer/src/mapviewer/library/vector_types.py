@@ -260,7 +260,7 @@ def remove_null_geometries(context: RunContext, layer: Vector) -> Vector:
     ],
     outputs=[RESULT],
     params=[
-        Param("band", "integer", 1, minimum=1),
+        Param("band", "integer", 1, minimum=1, help="Number of the raster band"),
         Param(
             "missing",
             "number",
