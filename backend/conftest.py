@@ -14,10 +14,13 @@ import os
 import shutil
 from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from fastapi.testclient import TestClient
+from mapviewer import RunContext, Table, Vector
+from mapviewer.postgis import Workspace
+from psycopg import sql
 from psycopg_pool import ConnectionPool
 
 from app import main
@@ -225,3 +228,52 @@ def pg_client(
     app.dependency_overrides[config.get_settings] = lambda: pg_settings
     yield TestClient(app)
     app.dependency_overrides.clear()
+
+
+# --- tools -------------------------------------------------------------------
+
+
+@pytest.fixture
+def workspace(pg_pool: ConnectionPool, tmp_path: Path) -> Iterator[Workspace]:
+    """Workspace of the GIS tools; its tables are removed after the test."""
+    ws = Workspace(pg_pool, tmp_path)
+    yield ws
+    ws.cleanup()
+
+
+@pytest.fixture
+def context(workspace: Workspace) -> RunContext:
+    """Context to run tools in: ``tools.buffer(layer, distance=1, context=context)``."""
+    return RunContext(resources={"workspace": workspace})
+
+
+@pytest.fixture
+def make_vector(workspace: Workspace) -> Callable[..., Vector]:
+    """Create a layer from WKT, with the fields ``name`` (f1, f2...) and ``value``."""
+
+    def _make(*wkt: str, srid: int = 3765, name: str = "layer") -> Vector:
+        rows = sql.SQL(", ").join(
+            sql.SQL("({}, {}, {}::double precision)").format(
+                sql.Literal(text), sql.Literal(f"f{i}"), sql.Literal(i)
+            )
+            for i, text in enumerate(wkt, 1)
+        )
+        return workspace.create_vector(
+            sql.SQL(
+                "SELECT ST_GeomFromText(w, {}) AS geom, n AS name, v AS value"
+                " FROM (VALUES {}) AS s(w, n, v)"
+            ).format(sql.Literal(srid), rows),
+            srid=srid,
+            name=name,
+        )
+
+    return _make
+
+
+def read_rows(ws: Workspace, data: Table, columns: str) -> list[tuple[Any, ...]]:
+    """Read columns or SQL expressions of a tool's result, ordered by ``fid``."""
+    query: Any = "SELECT {} FROM {} AS t ORDER BY t.fid"
+    with ws.connection() as conn:
+        return conn.execute(
+            sql.SQL(query).format(sql.SQL(cast(Any, columns)), ws.relation(data))
+        ).fetchall()
