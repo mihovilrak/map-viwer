@@ -56,12 +56,13 @@ A layer looks like this (internal table names and file paths are not exposed):
 }
 ```
 
-`provider` is `postgis` for vector layers and `cog` for rasters.
+`provider` is `postgis` for vector layers, `cog` for rasters and `table` for
+[tables without geometry](#plain-tables).
 `data_version` increases whenever fields, attribute values or geometries change.
 
 ### Attribute table
 
-Only for vector layers; rasters return **400**. Conditions and formulas use the
+For vector layers and plain tables; rasters return **400**. Conditions and formulas use the
 [expression language](./expressions.md).
 
 | Method | Path under `/api/layers/{id}` | Description |
@@ -69,7 +70,7 @@ Only for vector layers; rasters return **400**. Conditions and formulas use the
 | GET    | `/fields`         | `[{name, type, kind}]`: PostgreSQL type and type in expressions. |
 | POST   | `/rows`           | One page of rows: `{total, matched, fields, rows: [{fid, values}]}`. Body (all optional): `filter`, `sort` (a field or `fid`), `descending`, `selected` (fids), `only_selected`, `selected_first`, `offset`, `limit` (at most `MAX_TABLE_PAGE_SIZE`). |
 | POST   | `/select`         | `{fids}` matching `expression` and `filter`. With `invert` (the current selection), it is returned with every match flipped. |
-| POST   | `/selection/bbox` | `{bbox}` of `fids` in EPSG:3857, or `null`. |
+| POST   | `/selection/bbox` | `{bbox}` of `fids` in EPSG:3857, or `null`. Only for vector layers. |
 | POST   | `/fields`         | Add an empty field: `{name, type}`. |
 | POST   | `/fields/rename`  | Rename a field: `{name, new_name}`. **409** if the new name is taken. |
 | POST   | `/fields/delete`  | Delete fields: `{names}`. |
@@ -80,6 +81,109 @@ Only for vector layers; rasters return **400**. Conditions and formulas use the
 Field types are `text`, `integer`, `decimal`, `boolean`, `date` and `datetime`.
 Changes are permanent, happen completely or not at all, and return the updated
 layer with a higher `data_version`.
+
+### Plain tables
+
+A file without geometry (`.csv`, `.xlsx`, `.ods`, `.dbf`) becomes a table: `provider` is
+`table`, and `geom_type`, `srid` and `bbox` are `null`. It has rows and fields like a
+vector layer, but no tiles (**404**) and no geometries (**400**, also for `$area`,
+`$length`, `$x` and `$y` in expressions).
+
+- The first row must hold the field names. Empty and repeated names, and names that are
+  too long, are changed; `fid` and `geom` get `_1` at the end.
+- Only the first sheet with data is read.
+- CSV files can use a comma, semicolon, tab or `|` between values. The encoding is found
+  out: UTF-8, UTF-16, Windows-1250 or Latin-1.
+- A field is a number, date, time or true/false only if that fits all its values. Codes
+  with leading zeros stay text, and so do numbers with a decimal comma.
+- Columns with coordinates stay ordinary fields.
+
+### Tools
+
+Tools run in the background, at most `MAX_CONCURRENT_RUNS` at the same time; up to 100
+more wait. See [GIS and table tools](./tools.md).
+
+| Method | Path | Description |
+| ------ | ---- | ----------- |
+| GET    | `/api/tools`              | All tools in the order of the sidebar: `[{id, name, category, group, description, stage, available}]`. Planned tools have `available: false`. |
+| GET    | `/api/tools/{id}`         | Everything a dialog needs: `help`, `inputs`, `outputs`, `params`, `delivery` and export `formats`. **404** if the tool cannot run yet. |
+| POST   | `/api/tools/uploads`      | Multipart `file` as a temporary input. Returns **201** `{upload_id, filename, type}`, where `type` is `vector`, `raster`, `table` or `file`. Deleted after 24 hours. |
+| POST   | `/api/tools/{id}/run`     | Run a tool: `{inputs, params, output}`. Returns **202** and the run. |
+| POST   | `/api/tools/{id}/batch`   | Run it for several `items` (at most 1,000): `{items: [{inputs, params}], output}`. An item that fails does not stop the others. |
+| GET    | `/api/tools/runs/{run_id}` | State, log and results. Poll it until `status` is `completed`, `failed` or `cancelled`. |
+| POST   | `/api/tools/runs/{run_id}/cancel` | Stop a run. Returns **202**; the status changes when the tool has stopped. |
+| GET    | `/api/tools/runs/{run_id}/files/{name}` | Download a result. |
+| POST   | `/api/pipelines/check`    | `{problems}` of a `{pipeline}`; empty if it can run. |
+| POST   | `/api/pipelines/run`      | Run a pipeline: `{pipeline, inputs, params, output}`. Returns **202** and the run. |
+
+```json
+{
+  "inputs": {
+    "layer": { "layer": "3f2c...", "fids": [4, 7] },
+    "overlay": { "upload": "9a10..." }
+  },
+  "params": { "distance": 50 },
+  "output": { "mode": "new", "name": "Near the roads" }
+}
+```
+
+An input is a layer, optionally limited to the features in `fids`, or an upload. Inputs
+with `many: true` take a list.
+
+| `output` | Result |
+| -------- | ------ |
+| `{"mode": "new", "name": "..."}` | New layers. Without `name`, they are named after the tool and its input. |
+| `{"mode": "in_place"}` | The data of the layer in the first input is replaced. Not possible for uploads or selected features. If the layer was changed while the tool was running, the run fails and the layer stays as it is. |
+| `{"mode": "export", "format": "gpkg"}` | Files. `format` is one of the tool's `formats`; it is not needed if the result is a file already. |
+| `{"mode": "auto"}` | Reports and selections, returned in the run |
+
+`delivery` lists what a tool offers; `report` and `selection` stand for `auto`. The first
+output counts for `formats`. A tool that changes attributes returns the kind of layer it
+is given: `types` tells which formats can hold which kind.
+
+| Data | Formats |
+| ---- | ------- |
+| Vector | `gpkg`, `geojson` (RFC 7946, EPSG:4326), `shp` (a zip archive), `kml` (EPSG:4326), `fgb`, `csv` (attributes only), `dxf` (geometries only) |
+| Table  | `csv`, `xlsx` |
+| Raster | `tif`, `png` (values other than 8 bit are stretched) |
+| Report | `json`, `csv` |
+
+A run looks like this:
+
+```json
+{
+  "id": "77ab...",
+  "tool": "buffer",
+  "name": "Buffer",
+  "status": "completed",
+  "progress": 1.0,
+  "log": [{ "time": "2026-12-28T10:00:00+00:00", "level": "info", "message": "Buffer started", "source": "" }],
+  "error": null,
+  "layers": [],
+  "files": [{ "name": "roads buffer.gpkg", "size": 98304 }],
+  "reports": [],
+  "selections": [],
+  "items": [],
+  "created_at": "2026-12-28T10:00:00+00:00",
+  "updated_at": "2026-12-28T10:00:02+00:00"
+}
+```
+
+- `layers` are new or changed layers. A changed layer has the same `id` and a higher
+  `data_version`; rasters too, so add `?v=` to their tile URLs as well.
+- `reports` are `{name, values, tables, charts}`, `selections` are `{layer_id, fids}`.
+- `items` has the `status` and `error` of each batch item. A batch only fails if all its
+  items fail.
+- `source` of a log line is the step of a pipeline or the number of a batch item. The log
+  keeps the last 1,000 lines.
+- Wrong inputs and settings are answered with **400** before the run starts, if they can be
+  found without reading the data.
+- Runs and their files are deleted after `JOB_RETENTION_HOURS`. A restart of the server
+  ends running tools with an error.
+
+`pipeline` is the JSON that `Pipeline.to_json()` of the `mapviewer` package writes. All its
+outputs are delivered. If they are of different kinds, `format` counts for those it
+fits, and the others get their usual format.
 
 ### Geometry editing
 
@@ -138,7 +242,7 @@ their `ids`:
 `coolwarm`, `blues`, `greens`, `reds`, `ylorrd`; anything else returns **422**.
 
 Tiles are sent with `Cache-Control: public, max-age=86400`, and nginx caches
-them in production. Add `?v=<data_version>` to vector tile URLs so that changed
+them in production. Add `?v=<data_version>` to tile URLs so that changed
 data is not hidden by a cache. Coordinates outside the zoom level's range return 400.
 
 ### Health
@@ -153,12 +257,12 @@ Errors are JSON: `{"detail": "..."}`. Saving geometries can add `reason` and
 | Code | When |
 | ---- | ---- |
 | 400  | Unsupported file type; tile index out of range; invalid expression or field; request not available for this kind of layer. |
-| 404  | Unknown layer, job or layer data. |
+| 404  | Unknown layer, job, tool, run or layer data. |
 | 409  | A field with that name exists, a feature was changed by someone else, or the layer is busy with another change. |
 | 413  | Upload larger than `MAX_UPLOAD_SIZE_BYTES` (512 MiB by default). |
 | 422  | Invalid `layer_name` or request validation error. |
 | 429  | Rate limited by nginx (production). |
-| 503  | Database unavailable. |
+| 503  | Database unavailable, or too many tools waiting. |
 
 ## Supported formats
 
@@ -167,6 +271,10 @@ Errors are JSON: `{"detail": "..."}`. Saving geometries can add `reason` and
   of a multi-layer source is imported. A bare `.shp` cannot work without its
   sidecar files, so upload Shapefiles as a zip.
 - **Raster:** `.tif`, `.tiff`, `.geotiff`, `.img`, `.jp2`.
+- **Table:** `.csv`, `.xlsx`, `.ods`, `.dbf`, see [Plain tables](#plain-tables).
+
+A file is only opened as the format its name says. Virtual datasets, which can refer to
+other files, are not accepted.
 
 ## Authentication and rate limiting
 
@@ -175,5 +283,5 @@ layers and change their attributes and geometries. Do not expose the app to untr
 putting authentication in front of it (for example in the host nginx).
 
 In production, the frontend nginx limits each client IP to 10 requests/s on
-`/api/` (burst 20; uploads burst 5). See
+`/api/` (burst 20; uploads burst 5), and to the same again for the state of tool runs. See
 [nginx configuration](../infrastructure/nginx-config.md).
