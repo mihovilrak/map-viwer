@@ -49,6 +49,12 @@ export { BASEMAPS, basemapById, type Basemap } from "./map/basemaps";
 export * from "./map/symbology";
 export * from "./map/measure";
 export * from "./api";
+export * from "./toolsApi";
+export { ToolsPanel, type ToolsPanelProps } from "./components/ToolsPanel";
+export { ToolDialog, type ToolDialogProps } from "./components/ToolDialog";
+export { type ToolPrefs } from "./tools/catalogue";
+export { type ToolForm, type ToolRequest } from "./tools/form";
+export { type RunRecord } from "./tools/useTools";
 export { Toaster, toast, type ToastKind, type ToastOptions } from "./toast";
 export {
   EditController,

@@ -5,7 +5,7 @@
  * - Header with the map toolbar (navigation, identify, measure)
  * - Left dock: QGIS-like layer tree with symbology swatches, legends,
  *   drag-and-drop ordering and a basemap switcher
- * - Right dock: identify results
+ * - Right docks: tools and identify results
  * - Bottom dock: attribute table of a vector layer
  * - Bottom status bar: coordinates, editable scale, zoom, CRS
  *
@@ -45,6 +45,8 @@ import { LayerTree, type MoveTarget } from "./components/LayerTree";
 import { MapToolbar, TOOL_KEYS } from "./components/MapToolbar";
 import { NewLayerDialog } from "./components/NewLayerDialog";
 import { StatusBar } from "./components/StatusBar";
+import { ToolDialog } from "./components/ToolDialog";
+import { ToolsPanel } from "./components/ToolsPanel";
 import { UploadDialog } from "./components/UploadDialog";
 import { useEditing } from "./edit/useEditing";
 import {
@@ -61,6 +63,9 @@ import {
   type LayerStyle,
   type SavedState,
 } from "./map/symbology";
+import { failedItems, startDownload } from "./tools/runs";
+import { type RunRecord, useTools } from "./tools/useTools";
+import { runFileUrl } from "./toolsApi";
 import { toast } from "./toast";
 
 export type { LayerMetadata } from "./api";
@@ -311,7 +316,8 @@ function App() {
   };
 
   const snapLayers = useMemo(
-    () => layers.filter((l) => l.provider !== "cog" && !!styles[l.id]?.visible),
+    () =>
+      layers.filter((l) => l.provider === "postgis" && !!styles[l.id]?.visible),
     [layers, styles],
   );
   const edit = useEditing({
@@ -416,7 +422,7 @@ function App() {
         continue;
       }
       const ramp = styles[layer.id]?.colormap ?? null;
-      const key = ramp ?? "";
+      const key = `${ramp ?? ""} ${layer.data_version}`;
       if (legendKeysRef.current[layer.id] === key) {
         continue;
       }
@@ -572,6 +578,55 @@ function App() {
     }
   };
 
+  // ----------------------------------------------------------------- tools
+
+  /** Take over the results of a tool. */
+  const onToolFinished = ({ run, tool: ran }: RunRecord, shown: boolean) => {
+    const known = new Set(layers.map((l) => l.id));
+    const changed = run.layers.filter((l) => known.has(l.id));
+    const added = run.layers.find((l) => !known.has(l.id));
+    for (const layer of changed) {
+      onDataChanged(layer, []);
+    }
+    setSelections((cur) => ({
+      ...cur,
+      // The features of changed layers can be other ones now.
+      ...Object.fromEntries(changed.map((l) => [l.id, NO_FEATURES])),
+      ...Object.fromEntries(
+        run.selections.map((s) => [s.layer_id, new Set(s.fids)]),
+      ),
+    }));
+    if (run.layers.length > 0) {
+      void refresh().then(() => {
+        if (shown && added) {
+          setSelected(added.id);
+        }
+      });
+    }
+    for (const file of run.files) {
+      startDownload(runFileUrl(run.id, file.name), file.name);
+    }
+    if (shown) {
+      return;
+    }
+    const failed = failedItems(run);
+    if (run.status === "failed") {
+      toast.error(`${ran.name} failed: ${run.error ?? "unknown error"}`);
+    } else if (failed > 0) {
+      toast.error(`${ran.name}: ${failed} of ${run.items.length} failed`);
+    } else if (run.status === "cancelled") {
+      toast.info(`${ran.name} was cancelled`);
+    } else {
+      toast.success(`${ran.name} is done`);
+    }
+  };
+  const tools = useTools(onToolFinished);
+  const {
+    panelOpen: toolsOpen,
+    showPanel: showTools,
+    dialog: toolDialog,
+  } = tools;
+
   // -------------------------------------------------------------- keyboard
 
   const modalOpen = uploadOpen || newLayerOpen || propertiesId !== null;
@@ -600,6 +655,12 @@ function App() {
       if (isTyping(e.target)) {
         return;
       }
+      if (e.key.toLowerCase() === "t") {
+        // Not a letter for the search field that gets the focus.
+        e.preventDefault();
+        showTools(!toolsOpen);
+        return;
+      }
       if (e.key === "Escape") {
         setTool("pan");
         return;
@@ -613,7 +674,7 @@ function App() {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [modalOpen, selectedVector, tableId, editKey]);
+  }, [modalOpen, selectedVector, tableId, editKey, toolsOpen, showTools]);
 
   const propertiesLayer = propertiesId ? layerById(propertiesId) : undefined;
   const tableLayer = tableId ? layerById(tableId) : undefined;
@@ -648,16 +709,30 @@ function App() {
         <button
           type="button"
           class="button"
+          title="Tools (T)"
+          aria-pressed={toolsOpen}
+          onClick={() => showTools(!toolsOpen)}
+        >
+          <Icon name="tools" size={16} />{" "}
+          <span class="button-label">Tools</span>
+        </button>
+        <button
+          type="button"
+          class="button"
+          title="New Layer"
           onClick={() => setNewLayerOpen(true)}
         >
-          <Icon name="newLayer" size={16} /> New Layer
+          <Icon name="newLayer" size={16} />{" "}
+          <span class="button-label">New Layer</span>
         </button>
         <button
           type="button"
           class="button button-primary"
+          title="Add Layer"
           onClick={() => setUploadOpen(true)}
         >
-          <Icon name="add" size={16} /> Add Layer
+          <Icon name="add" size={16} />{" "}
+          <span class="button-label">Add Layer</span>
         </button>
       </header>
 
@@ -757,15 +832,33 @@ function App() {
           )}
         </div>
 
-        {identify && (
-          <IdentifyPanel
-            results={identify.results}
-            lonLat={identify.lonLat}
-            onClose={() => {
-              setIdentify(null);
-              controllerRef.current?.clearGraphics();
-            }}
-          />
+        {(toolsOpen || identify) && (
+          <div class="right-docks">
+            {toolsOpen && (
+              <ToolsPanel
+                layers={layers}
+                tools={tools.list}
+                error={tools.listError}
+                prefs={tools.prefs}
+                records={tools.records}
+                onPrefs={tools.changePrefs}
+                onRetry={() => void tools.reload()}
+                onOpen={tools.openTool}
+                onOpenRun={tools.openRun}
+                onClose={() => showTools(false)}
+              />
+            )}
+            {identify && (
+              <IdentifyPanel
+                results={identify.results}
+                lonLat={identify.lonLat}
+                onClose={() => {
+                  setIdentify(null);
+                  controllerRef.current?.clearGraphics();
+                }}
+              />
+            )}
+          </div>
         )}
       </div>
 
@@ -795,6 +888,23 @@ function App() {
           vectorLayers={snapLayers}
           snapping={snapping}
           onSnapping={setSnapping}
+        />
+      )}
+
+      {toolDialog && (
+        <ToolDialog
+          key={toolDialog.key}
+          id={toolDialog.id}
+          name={toolDialog.name}
+          layers={treeLayers}
+          selectedId={selected}
+          editingId={editedId}
+          selections={selections}
+          mapExtent={() => controllerRef.current?.getExtent() ?? null}
+          record={tools.record}
+          onRun={(...args) => tools.start(toolDialog.key, ...args)}
+          onCancel={tools.cancel}
+          onClose={tools.closeDialog}
         />
       )}
 

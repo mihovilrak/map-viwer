@@ -1,5 +1,5 @@
 /**
- * Upload dialog for vector and raster files.
+ * Upload dialog for vector and raster files and tables.
  *
  * - Drag & drop or file picker, with extension and size validation
  * - Optional layer name (the backend defaults to the filename)
@@ -18,12 +18,17 @@ import {
   type Job,
   type LayerMetadata,
 } from "../api";
+import {
+  MAX_FILE_SIZE,
+  RASTER_EXTENSIONS,
+  TABLE_EXTENSIONS,
+  VECTOR_EXTENSIONS,
+} from "../fileTypes";
 import { toast } from "../toast";
 import { Icon } from "./Icons";
 import "./UploadDialog.css";
 
-/** Must match the backend `MAX_UPLOAD_SIZE_BYTES` (default 512 MB). */
-export const MAX_FILE_SIZE = 512 * 1024 * 1024;
+export { MAX_FILE_SIZE };
 
 /** Delay between job status polls. */
 export const POLL_INTERVAL_MS = 2000;
@@ -31,25 +36,8 @@ export const POLL_INTERVAL_MS = 2000;
 /** Give up after this many consecutive failed polls. */
 const MAX_POLL_FAILURES = 5;
 
-// Keep in sync with backend app/services/ingestion.py.
-export const VECTOR_EXTENSIONS = [
-  ".geojson",
-  ".json",
-  ".gpkg",
-  ".fgb",
-  ".kml",
-  ".kmz",
-  ".gml",
-  ".gpx",
-  ".dxf",
-  ".shp",
-  ".zip", // e.g. a zipped Shapefile (.shp + .shx + .dbf + .prj)
-];
-
-export const RASTER_EXTENSIONS = [".tif", ".tiff", ".geotiff", ".img", ".jp2"];
-
 /** Same rule as the backend's `validate_layer_name`. */
-const LAYER_NAME_PATTERN = /^[\w][\w .\-()]{0,99}$/;
+const LAYER_NAME_PATTERN = /^[\p{L}\p{N}_][\p{L}\p{N}_ .\-()]{0,99}$/u;
 
 export interface UploadDialogProps {
   /** Whether the dialog is open. */
@@ -66,15 +54,20 @@ type Status = "idle" | "uploading" | "processing" | "completed" | "error";
  * Classify a filename by extension.
  *
  * @param filename - Name of the file
- * @returns `"vector"`, `"raster"`, or `null` if unsupported
+ * @returns `"vector"`, `"raster"`, `"table"`, or `null` if unsupported
  */
-export function validateFileType(filename: string): "vector" | "raster" | null {
+export function validateFileType(
+  filename: string,
+): "vector" | "raster" | "table" | null {
   const lower = filename.toLowerCase();
   if (VECTOR_EXTENSIONS.some((ext) => lower.endsWith(ext))) {
     return "vector";
   }
   if (RASTER_EXTENSIONS.some((ext) => lower.endsWith(ext))) {
     return "raster";
+  }
+  if (TABLE_EXTENSIONS.some((ext) => lower.endsWith(ext))) {
+    return "table";
   }
   return null;
 }
@@ -166,7 +159,8 @@ function UploadDialogBody({
     if (!validateFileType(selected.name)) {
       toast.error(
         `Unsupported file type: ${selected.name}. Use a vector file ` +
-          "(.geojson, .gpkg, zipped Shapefile, ...) or a raster (.tif, ...).",
+          "(.geojson, .gpkg, zipped Shapefile, ...), a raster (.tif, ...) or " +
+          "a table (.csv, .xlsx, ...).",
       );
       return;
     }
@@ -286,8 +280,9 @@ function UploadDialogBody({
   const busy = status === "uploading" || status === "processing";
   const nameError = layerNameError(layerName);
 
+  const kind = file && validateFileType(file.name);
   const kindLabel =
-    file && validateFileType(file.name) === "raster" ? "Raster" : "Vector";
+    kind === "raster" ? "Raster" : kind === "table" ? "Table" : "Vector";
 
   return (
     <div
@@ -334,7 +329,11 @@ function UploadDialogBody({
                     handleFileSelect(picked);
                   }
                 }}
-                accept={[...VECTOR_EXTENSIONS, ...RASTER_EXTENSIONS].join(",")}
+                accept={[
+                  ...VECTOR_EXTENSIONS,
+                  ...RASTER_EXTENSIONS,
+                  ...TABLE_EXTENSIONS,
+                ].join(",")}
               />
               <label for="file-input" class="upload-dropzone-label">
                 <span class="upload-dropzone-icon">
@@ -353,6 +352,8 @@ function UploadDialogBody({
                 </dd>
                 <dt>Raster</dt>
                 <dd>GeoTIFF / COG, Erdas IMG, JPEG 2000</dd>
+                <dt>Table</dt>
+                <dd>CSV, Excel (.xlsx), OpenDocument (.ods), dBase (.dbf)</dd>
                 <dt>Limit</dt>
                 <dd>
                   {MAX_FILE_SIZE / 1024 / 1024} MB; keeps its coordinate system
@@ -414,7 +415,7 @@ function UploadDialogBody({
               {status === "processing" && (
                 <div class="upload-status" role="status">
                   <span class="spinner" aria-hidden="true" />
-                  Processing ingestion (reprojecting and indexing)…
+                  Processing ingestion (converting and indexing)…
                 </div>
               )}
               {status === "completed" && (

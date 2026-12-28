@@ -479,6 +479,7 @@ export function CalculatorDialog(props: CalculatorDialogProps) {
         fields={fields}
         placeholder={`round("population" / 1000, 1)`}
         error={error}
+        geometry={layer.provider !== "table"}
       />
       <p class="expression-preview" aria-live="polite">
         Preview:{" "}
