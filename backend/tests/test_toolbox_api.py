@@ -725,6 +725,17 @@ def test_leftover_tables_are_dropped(
     assert not record.journal.exists()
 
 
+def test_no_room_for_temporary_files(
+    client: TestClient, tools: Tools, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def _full(*_args: object) -> None:
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(ToolRunner, "_workspace", _full)
+    run = _run(client, "slow")
+    assert (run["status"], run["error"]) == ("failed", "Internal error")
+
+
 def test_queue_is_limited(
     client: TestClient, tools: Tools, monkeypatch: pytest.MonkeyPatch, settings: Any
 ) -> None:

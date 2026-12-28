@@ -190,7 +190,11 @@ class ToolRunner:
             try:
                 self._run(job)
             except Exception:
+                # For example a full disk; the client must not wait forever.
                 logger.exception("Run %s could not be ended", job.record.id)
+                job.interrupter.end()
+                job.record.finish("failed", INTERNAL_ERROR)
+                self.store.close(job.record)
             finally:
                 with self._changed:
                     self._running.pop(job.record.id, None)
