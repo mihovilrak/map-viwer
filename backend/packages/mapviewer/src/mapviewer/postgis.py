@@ -1,0 +1,496 @@
+"""Helpers for tools that work in PostGIS. Needs ``psycopg``.
+
+Tools never write to the tables they read. They create a new table with
+:meth:`Workspace.create_vector` or :meth:`Workspace.create_table`; whoever runs
+the tool then stores it as a layer, replaces the input with it, or exports it.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import dataclasses
+import subprocess
+import uuid
+from collections.abc import Generator, Mapping, Sequence
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, LiteralString
+
+import psycopg
+from psycopg import sql
+
+from mapviewer.data import Table, Vector
+from mapviewer.errors import ToolError
+
+if TYPE_CHECKING:
+    from psycopg_pool import ConnectionPool
+
+    from mapviewer.context import RunContext
+
+WEB_SRID = 3857
+"""Coordinate system of the map, its tiles and all stored layer extents."""
+
+ID = "fid"
+GEOMETRY = "geom"
+
+_TYPES = {
+    "POINT": "MultiPoint",
+    "LINESTRING": "MultiLineString",
+    "POLYGON": "MultiPolygon",
+}
+_UTM_WIDTH = 12.0
+"""Widest layer, in degrees, that is measured in one UTM zone."""
+
+
+def web_geometry(srid: int | None) -> sql.SQL:
+    """Return the expression for a layer's geometry in EPSG:3857.
+
+    It is the exact expression of the index made by :func:`create_web_index`;
+    PostgreSQL only uses that index for the same expression.
+
+    Args:
+        srid: Coordinate system of the layer; ``None`` if it is not known.
+    """
+    if srid == WEB_SRID:
+        return sql.SQL("geom")
+    return sql.SQL("ST_Transform(geom, 3857)")
+
+
+def create_web_index(
+    conn: psycopg.Connection, schema: str, table: str, srid: int
+) -> None:
+    """Index the geometry in EPSG:3857, unless it is stored that way."""
+    if srid != WEB_SRID:
+        conn.execute(
+            sql.SQL("CREATE INDEX ON {} USING gist (({}))").format(
+                sql.Identifier(schema, table), web_geometry(srid)
+            )
+        )
+
+
+@dataclasses.dataclass(slots=True, frozen=True)
+class Column:
+    """An attribute column.
+
+    Attributes:
+        name: Column name.
+        type: PostgreSQL type, such as ``text`` or ``numeric(10,2)``.
+    """
+
+    name: str
+    type: str
+
+    @property
+    def is_number(self) -> bool:
+        """Whether the column holds numbers."""
+        return self.type.split("(")[0] in (
+            "smallint",
+            "integer",
+            "bigint",
+            "numeric",
+            "real",
+            "double precision",
+        )
+
+    @property
+    def is_text(self) -> bool:
+        """Whether the column holds text."""
+        return self.type.split("(")[0] in ("text", "character varying", "character")
+
+
+class Workspace:
+    """Where the tools of one run read and write.
+
+    Everything created here is temporary until the caller takes it over;
+    :meth:`cleanup` removes the rest.
+    """
+
+    def __init__(
+        self,
+        pool: ConnectionPool,
+        directory: Path,
+        *,
+        schema: str = "layer_data",
+        timeout: float = 1800,
+    ) -> None:
+        """Create the workspace of a run.
+
+        Args:
+            pool: Connections to the database.
+            directory: Existing folder for the files of this run only.
+            schema: Schema of the layer tables.
+            timeout: Seconds that a statement or program may take.
+        """
+        self.pool = pool
+        self.directory = directory
+        self.schema = schema
+        self.timeout = timeout
+        self._tables: list[str] = []
+
+    @classmethod
+    def of(cls, context: RunContext) -> Workspace:
+        """Return the workspace of a run.
+
+        Raises:
+            ToolError: If the caller did not provide one.
+        """
+        workspace = context.resources.get("workspace")
+        if not isinstance(workspace, cls):
+            raise ToolError("This tool needs a workspace with a database")
+        return workspace
+
+    # --- database
+
+    @contextlib.contextmanager
+    def connection(self) -> Generator[psycopg.Connection]:
+        """Open a transaction; it is committed at the end of the block.
+
+        Values are sent with the statement text (``ClientCursor``), because
+        ``CREATE TABLE ... AS`` does not accept separate parameters.
+        Errors in the data become :class:`ToolError`.
+        """
+        try:
+            with self.pool.connection() as conn:
+                factory = conn.cursor_factory
+                conn.cursor_factory = psycopg.ClientCursor
+                try:
+                    conn.execute(
+                        "SELECT set_config('statement_timeout', %s, true)",
+                        (str(int(self.timeout * 1000)),),
+                    )
+                    yield conn
+                finally:
+                    conn.cursor_factory = factory
+        except psycopg.errors.QueryCanceled:
+            raise ToolError("The operation took too long") from None
+        except (
+            psycopg.errors.DataError,
+            psycopg.errors.IntegrityError,
+            psycopg.errors.InternalError_,
+            psycopg.errors.UndefinedColumn,
+            psycopg.errors.UndefinedFunction,
+            psycopg.errors.DatatypeMismatch,
+        ) as exc:
+            raise ToolError(exc.diag.message_primary or str(exc)) from exc
+
+    def relation(self, data: Table) -> sql.Composable:
+        """Return the rows of a table for a ``FROM`` clause, without alias.
+
+        Only selected rows are included, if the user limited the input.
+        """
+        name = sql.Identifier(self.schema, data.table)
+        if data.fids is None:
+            return name
+        return sql.SQL("(SELECT * FROM {} WHERE fid = ANY({}::bigint[]))").format(
+            name, sql.Literal(list(data.fids))
+        )
+
+    def columns(self, data: Table) -> list[Column]:
+        """Return the attribute columns, without id and geometry."""
+        with self.connection() as conn:
+            rows = conn.execute(
+                "SELECT a.attname, format_type(a.atttypid, a.atttypmod)"
+                " FROM pg_attribute AS a"
+                " WHERE a.attrelid = %s::regclass AND a.attnum > 0"
+                " AND NOT a.attisdropped ORDER BY a.attnum",
+                (sql.Identifier(self.schema, data.table).as_string(conn),),
+            ).fetchall()
+        return [Column(*row) for row in rows if row[0] not in (ID, GEOMETRY)]
+
+    def column(self, data: Table, name: str) -> Column:
+        """Return one attribute column.
+
+        Raises:
+            ToolError: If there is no such column.
+        """
+        for column in self.columns(data):
+            if column.name == name:
+                return column
+        raise ToolError(f'There is no field "{name}" in {data.name or "the input"}')
+
+    def attributes(
+        self,
+        data: Table,
+        alias: LiteralString,
+        *,
+        exclude: Sequence[str] = (),
+        prefix: str = "",
+        taken: Sequence[str] = (),
+    ) -> tuple[sql.Composable, list[str]]:
+        """Return all attribute columns for a ``SELECT`` list.
+
+        The list starts with a comma, so it also fits if there are none:
+        ``SELECT a.fid, geom {attributes} FROM ...``.
+
+        Args:
+            data: Table to read the columns of.
+            alias: Alias of the table in the query.
+            exclude: Columns to leave out.
+            prefix: Put before every name.
+            taken: Names already used in the result; a number is added to
+                columns with the same name.
+
+        Returns:
+            The list, and the names of the columns in the result.
+        """
+        used = {ID, GEOMETRY, *taken}
+        parts: list[sql.Composable] = []
+        names: list[str] = []
+        for column in self.columns(data):
+            if column.name in exclude:
+                continue
+            name = unique_name(prefix + column.name, used)
+            used.add(name)
+            names.append(name)
+            parts.append(
+                sql.SQL(", {} AS {}").format(
+                    sql.Identifier(alias, column.name), sql.Identifier(name)
+                )
+            )
+        return sql.Composed(parts), names
+
+    def metric_srid(self, data: Vector) -> int:
+        """Return a coordinate system to measure a layer in, in metres.
+
+        This is the layer's own system if it is projected in metres. Degrees and
+        Web Mercator, which stretches lengths, are replaced by the UTM zone in
+        the middle of the layer.
+
+        Raises:
+            ToolError: If the layer is too wide for one zone.
+        """
+        with self.connection() as conn:
+            row = conn.execute(
+                "SELECT proj4text FROM spatial_ref_sys WHERE srid = %s", (data.srid,)
+            ).fetchone()
+            text = (row[0] or "") if row else ""
+            metric = "+units=m" in text and "+proj=merc" not in text
+            if metric and data.srid != WEB_SRID:
+                return data.srid
+            box = conn.execute(
+                sql.SQL(
+                    "SELECT ST_XMin(e), ST_YMin(e), ST_XMax(e), ST_YMax(e) FROM"
+                    " (SELECT ST_Extent(ST_Transform(geom, 4326)) AS e FROM {} AS t)"
+                    " AS s"
+                ).format(self.relation(data))
+            ).fetchone()
+        if box is None or box[0] is None:
+            raise ToolError(f"{data.name or 'The input'} has no features")
+        west, south, east, north = box
+        if east - west > _UTM_WIDTH:
+            raise ToolError(
+                "The layer is too wide to measure in metres; reproject it to a"
+                " suitable coordinate system, or select fewer features"
+            )
+        zone = min(60, int(((west + east) / 2 + 180) // 6) + 1)
+        return (32600 if (south + north) / 2 >= 0 else 32700) + zone
+
+    # --- results
+
+    def new_table(self) -> str:
+        """Reserve the name of a new table; it is removed after the run."""
+        name = f"vec_{uuid.uuid4().hex}"
+        self._tables.append(name)
+        return name
+
+    def create_table(
+        self,
+        query: sql.Composable,
+        params: Mapping[str, Any] | Sequence[Any] | None = None,
+        *,
+        name: str = "",
+    ) -> Table:
+        """Store the result of a query as a table without geometry.
+
+        Args:
+            query: ``SELECT`` statement. A column ``fid`` is kept if its values
+                are unique; otherwise ids are made.
+            params: Values for the query.
+            name: Name for the user.
+        """
+        table = self.new_table()
+        with self.connection() as conn:
+            self._create(conn, table, query, params)
+        return Table(table, name)
+
+    def create_vector(
+        self,
+        query: sql.Composable,
+        params: Mapping[str, Any] | Sequence[Any] | None = None,
+        *,
+        srid: int,
+        name: str = "",
+        context: RunContext | None = None,
+    ) -> Vector:
+        """Store the result of a query as a layer table.
+
+        Features without a geometry are left out, geometries are stored as multi
+        types, and the indexes that the map needs are created.
+
+        Args:
+            query: ``SELECT`` statement with a column ``geom``. A column ``fid``
+                is kept if its values are unique; otherwise ids are made.
+            params: Values for the query.
+            srid: Coordinate system of the result.
+            name: Name for the user.
+            context: Gets a message if features are left out.
+        """
+        table = self.new_table()
+        target = sql.Identifier(self.schema, table)
+        with self.connection() as conn:
+            self._create(conn, table, query, params)
+            dropped = conn.execute(
+                sql.SQL("DELETE FROM {} WHERE geom IS NULL OR ST_IsEmpty(geom)").format(
+                    target
+                )
+            ).rowcount
+            kinds = conn.execute(
+                sql.SQL(
+                    "SELECT DISTINCT GeometryType(geom), ST_NDims(geom), ST_HasM(geom)"
+                    " FROM {}"
+                ).format(target)
+            ).fetchall()
+            geom_type = _common_type([row[0] for row in kinds])
+            dimensions = {(row[1], row[2]) for row in kinds}
+            suffix = ""
+            if dimensions == {(3, False)}:
+                suffix = "Z"
+            elif dimensions == {(3, True)}:
+                suffix = "M"
+            elif dimensions == {(4, True)}:
+                suffix = "ZM"
+            elif len(dimensions) > 1:
+                conn.execute(
+                    sql.SQL("UPDATE {} SET geom = ST_Force2D(geom)").format(target)
+                )
+            conn.execute(
+                sql.SQL(
+                    "ALTER TABLE {} ALTER COLUMN geom TYPE geometry({}, {})"
+                    " USING ST_SetSRID({}(geom), {})"
+                ).format(
+                    target,
+                    sql.SQL(geom_type + suffix),  # type: ignore[arg-type]
+                    sql.Literal(srid),
+                    sql.SQL("ST_Multi" if geom_type.startswith("Multi") else ""),
+                    sql.Literal(srid),
+                )
+            )
+            conn.execute(sql.SQL("CREATE INDEX ON {} USING gist (geom)").format(target))
+            create_web_index(conn, self.schema, table, srid)
+        if dropped and context is not None:
+            context.log(f"{dropped} features without a geometry were left out")
+        return Vector(table, name, srid=srid, geom_type=geom_type)
+
+    def _create(
+        self,
+        conn: psycopg.Connection,
+        table: str,
+        query: sql.Composable,
+        params: Mapping[str, Any] | Sequence[Any] | None,
+    ) -> None:
+        """Create a table with a primary key ``fid`` that counts on."""
+        target = sql.Identifier(self.schema, table)
+        conn.execute(sql.SQL("CREATE TABLE {} AS {}").format(target, query), params)
+        has_id = conn.execute(
+            "SELECT 1 FROM pg_attribute WHERE attrelid = %s::regclass"
+            " AND attname = 'fid' AND NOT attisdropped",
+            (target.as_string(conn),),
+        ).fetchone()
+        if has_id:
+            row = conn.execute(
+                sql.SQL(
+                    "SELECT count(*) = count(DISTINCT fid) AND"
+                    " coalesce(max(fid) < 2147483647 AND min(fid) > 0, true),"
+                    " coalesce(max(fid), 0) + 1 FROM {}"
+                ).format(target)
+            ).fetchone()
+            unique, start = row or (False, 1)
+            if unique:
+                conn.execute(
+                    sql.SQL(
+                        "ALTER TABLE {} ALTER COLUMN fid TYPE integer,"
+                        " ALTER COLUMN fid SET NOT NULL, ADD PRIMARY KEY (fid)"
+                    ).format(target)
+                )
+                conn.execute(
+                    sql.SQL(
+                        "ALTER TABLE {} ALTER COLUMN fid"
+                        " ADD GENERATED BY DEFAULT AS IDENTITY (START WITH {})"
+                    ).format(target, sql.Literal(start))
+                )
+                return
+            conn.execute(sql.SQL("ALTER TABLE {} DROP COLUMN fid").format(target))
+        conn.execute(
+            sql.SQL("ALTER TABLE {} ADD COLUMN fid serial PRIMARY KEY").format(target)
+        )
+
+    def new_file(self, suffix: str) -> Path:
+        """Return the path of a new file; it is removed after the run."""
+        return self.directory / f"{uuid.uuid4().hex}{suffix}"
+
+    def run_program(self, command: Sequence[str], context: RunContext) -> str:
+        """Run a program such as ``gdalwarp`` and return what it printed.
+
+        Raises:
+            ToolError: If it fails, is missing or takes too long.
+        """
+        program = command[0]
+        try:
+            done = subprocess.run(
+                list(command),
+                capture_output=True,
+                text=True,
+                timeout=self.timeout,
+                check=False,
+            )
+        except FileNotFoundError:
+            raise ToolError(f"{program} is not installed") from None
+        except subprocess.TimeoutExpired:
+            raise ToolError(f"{program} took too long") from None
+        lines = [line.strip() for line in done.stderr.splitlines() if line.strip()]
+        if done.returncode != 0:
+            raise ToolError(
+                f"{program}: {lines[-1] if lines else f'exit code {done.returncode}'}"
+            )
+        for line in lines[:20]:
+            context.log(line, "warning")
+        return done.stdout
+
+    # --- end of the run
+
+    def keep(self, data: Table) -> None:
+        """Take over a result, so that :meth:`cleanup` leaves it alone."""
+        self._tables.remove(data.table)
+
+    def cleanup(self) -> None:
+        """Remove all tables that were not taken over."""
+        if self._tables:
+            with self.pool.connection() as conn:
+                for table in self._tables:
+                    conn.execute(
+                        sql.SQL("DROP TABLE IF EXISTS {}").format(
+                            sql.Identifier(self.schema, table)
+                        )
+                    )
+            self._tables.clear()
+
+
+def _common_type(types: Sequence[str]) -> str:
+    """Return the column type that holds all of these geometry types."""
+    multi = {_TYPES.get(t.removeprefix("MULTI"), "Geometry") for t in types}
+    return multi.pop() if len(multi) == 1 else "Geometry"
+
+
+def unique_name(name: str, taken: set[str]) -> str:
+    """Return a column name that is not taken and not too long."""
+    base = name
+    number = 1
+    name = _shorten(base, 63)
+    while name in taken:
+        number += 1
+        suffix = f"_{number}"
+        name = _shorten(base, 63 - len(suffix)) + suffix
+    return name
+
+
+def _shorten(name: str, size: int) -> str:
+    return name.encode()[:size].decode(errors="ignore")

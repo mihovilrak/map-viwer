@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from mapviewer.postgis import web_geometry
 from psycopg import sql
 from psycopg_pool import ConnectionPool
 
-from app.services.ingest_vector import SCHEMA, web_geometry
+from app.services.ingest_vector import SCHEMA
 
 MVT_LAYER_NAME = "layer"
 """Name of the single layer inside every tile (the client-side ``source-layer``)."""

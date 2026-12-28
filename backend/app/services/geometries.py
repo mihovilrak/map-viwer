@@ -18,6 +18,7 @@ import uuid
 from collections.abc import Mapping, Sequence
 from typing import Any, Literal, LiteralString
 
+from mapviewer.postgis import WEB_SRID, create_web_index, web_geometry
 from psycopg import Connection, sql
 from psycopg import errors as pg_errors
 from psycopg_pool import ConnectionPool
@@ -28,12 +29,9 @@ from app.services.expressions import identifier
 from app.services.ingest_vector import (
     GEOMETRY_TYPES,
     SCHEMA,
-    WEB_SRID,
-    create_web_index,
     drop_table,
     table_extent,
     table_name_for,
-    web_geometry,
 )
 from app.services.layer_tables import (
     GEOMETRY_FIELD,
@@ -552,7 +550,7 @@ def create_layer(
             ).format(target, sql.SQL(f"Multi{geometry_type}"), sql.Literal(srid))
         )
         conn.execute(sql.SQL("CREATE INDEX ON {} USING gist (geom)").format(target))
-        create_web_index(conn, table, srid)
+        create_web_index(conn, SCHEMA, table, srid)
         for field, type_ in fields:
             check_name(field, read_fields(conn, table))
             add_column(conn, table, field, type_)

@@ -9,6 +9,7 @@ from typing import Annotated
 
 import fastapi
 import pydantic
+from mapviewer.postgis import WEB_SRID
 
 from app.api import deps
 from app.api.layer_data import http_errors
@@ -16,7 +17,6 @@ from app.db.database import LayerRepository
 from app.db.models import LayerMetadata
 from app.schemas import BBoxOut, LayerOut, PixelValues, RasterLegend
 from app.services import geometries, ingest_vector, raster_render
-from app.services.ingest_vector import WEB_SRID
 from app.services.layer_tables import FieldType
 
 logger = logging.getLogger(__name__)

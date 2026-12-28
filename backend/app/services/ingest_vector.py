@@ -4,7 +4,7 @@ Each layer gets its own table ``layer_data.vec_<layer_id>``, with a ``fid``
 integer primary key and a ``geom`` column with multi-geometries. Coordinates stay
 in the coordinate system of the source, so nothing is lost and tools can measure
 in it. The map is drawn in EPSG:3857: a second GiST index on the transformed
-geometry (:func:`create_web_index`) lets tiles find features quickly.
+geometry (:func:`mapviewer.postgis.create_web_index`) lets tiles find features quickly.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ import json
 import logging
 from typing import Any
 
+from mapviewer.postgis import create_web_index
 from psycopg import Connection, sql
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from psycopg_pool import ConnectionPool
@@ -25,9 +26,6 @@ from app.utils.geo import clamp_to_world
 logger = logging.getLogger(__name__)
 
 SCHEMA = "layer_data"
-
-WEB_SRID = 3857
-"""Coordinate system of the map, its tiles and all stored layer extents."""
 
 GEOMETRY_TYPES = {
     "POINT": "Point",
@@ -43,30 +41,6 @@ GEOMETRY_TYPES = {
 def table_name_for(layer_id: str) -> str:
     """Return the PostGIS table name used for a layer id."""
     return f"vec_{layer_id}"
-
-
-def web_geometry(srid: int | None) -> sql.SQL:
-    """Return the expression for a layer's geometry in EPSG:3857.
-
-    It is the exact expression of the index made by :func:`create_web_index`;
-    PostgreSQL only uses that index for the same expression.
-
-    Args:
-        srid: Coordinate system of the layer; ``None`` if it is not known.
-    """
-    if srid == WEB_SRID:
-        return sql.SQL("geom")
-    return sql.SQL("ST_Transform(geom, 3857)")
-
-
-def create_web_index(conn: Connection, table: str, srid: int) -> None:
-    """Index the geometry in EPSG:3857, unless it is stored that way."""
-    if srid != WEB_SRID:
-        conn.execute(
-            sql.SQL("CREATE INDEX ON {} USING gist (({}))").format(
-                sql.Identifier(SCHEMA, table), web_geometry(srid)
-            )
-        )
 
 
 def ogr_pg_target(database_url: str) -> tuple[str, dict[str, str]]:
@@ -206,7 +180,7 @@ def fetch_table_metadata(
         ).fetchone()
         if row is None or not row[1]:
             raise ValueError("Dataset has no coordinate reference system")
-        create_web_index(conn, table, row[1])
+        create_web_index(conn, SCHEMA, table, row[1])
         bbox = table_extent(conn, table)
     type_, srid = str(row[0]), int(row[1])
     return GEOMETRY_TYPES.get(type_.upper(), type_), srid, bbox

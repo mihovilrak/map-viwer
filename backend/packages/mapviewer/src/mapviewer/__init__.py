@@ -3,6 +3,15 @@
 from mapviewer.batch import BatchResult, expand, run_batch
 from mapviewer.catalogue import CatalogueEntry, catalogue
 from mapviewer.context import LogEntry, RunContext
+from mapviewer.data import (
+    File,
+    Raster,
+    Report,
+    ReportChart,
+    ReportTable,
+    Table,
+    Vector,
+)
 from mapviewer.errors import CancelledError, PipelineError, StepError, ToolError
 from mapviewer.pipeline import ParamRef, Pipeline, Ref, Step
 from mapviewer.tools import REQUIRED, Param, Port, Registry, Tool, ToolStep, tools
@@ -14,20 +23,27 @@ __all__ = [
     "BatchResult",
     "CancelledError",
     "CatalogueEntry",
+    "File",
     "LogEntry",
     "Param",
     "ParamRef",
     "Pipeline",
     "PipelineError",
     "Port",
+    "Raster",
     "Ref",
     "Registry",
+    "Report",
+    "ReportChart",
+    "ReportTable",
     "RunContext",
     "Step",
     "StepError",
+    "Table",
     "Tool",
     "ToolError",
     "ToolStep",
+    "Vector",
     "catalogue",
     "expand",
     "run_batch",

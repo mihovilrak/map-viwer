@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from mapviewer.postgis import web_geometry
 
 from app.core.config import Settings
 from app.services import ingest_vector
@@ -12,7 +13,6 @@ from app.services.ingest_vector import (
     first_vector_layer,
     ogr_pg_target,
     table_name_for,
-    web_geometry,
 )
 from app.utils.gdal_helpers import CommandError
 from conftest import TESTDATA_DIR, requires_gdal
