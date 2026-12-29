@@ -339,7 +339,8 @@ def test_contour_levels(
 def test_contour_levels_hold_every_value() -> None:
     random = np.random.default_rng(1)
     for _ in range(5000):
-        low, high = sorted(random.normal(0, 1000, 2).round(int(random.integers(4))))
+        ends = random.normal(0, 1000, 2).round(int(random.integers(4)))
+        low, high = float(ends.min()), float(ends.max())
         interval = float(random.choice([0.1, 0.3, 1, 2.5, 7, 100]))
         levels = rm.contour_levels(low, high, interval, float(random.normal()))
         assert levels[0] <= low < levels[1]

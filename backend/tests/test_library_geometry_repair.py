@@ -105,7 +105,7 @@ def test_delete_overlaps(
     make_vector: MakeVector,
     context: RunContext,
     keep: str,
-    expected: list[float],
+    expected: list[int],
 ) -> None:
     # The first two are equally large; the third covers 20 of the second, and
     # 10 of these are shared by all.
