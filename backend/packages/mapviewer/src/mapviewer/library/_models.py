@@ -1477,8 +1477,8 @@ def check_task(model: Model, *tasks: Task) -> None:
     if model.kind.task in tasks:
         return
     needs = {
-        "classification": "a classifier, which predicts classes",
-        "regression": "a regression model, which predicts numbers",
+        "classification": "a classifier (for classes)",
+        "regression": "a regression model (for numbers)",
         "forecast": "a forecast model",
     }
     wanted = " or ".join(needs[task] for task in tasks)
