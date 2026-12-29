@@ -144,7 +144,7 @@ feature_extent_fields,Feature extent fields,Vector geometry,Measurements to fiel
 geohash_field,Geohash field,Vector geometry,Measurements to fields,postgis,ST_GeoHash,vector,vector,new|in_place|export,2,Geohash code of each feature
 wkt_field,WKT field,Vector geometry,Measurements to fields,postgis,ST_AsText,vector,vector,new|in_place|export,2,Geometry as text in a field
 add_measures,Add measures,Vector geometry,Linear referencing,postgis,ST_AddMeasure,vector,vector,new|in_place|export,2,M values along lines from start to end
-calibrate_measures,Calibrate measures,Vector geometry,Linear referencing,postgis,ST_CalibrateLine,vector|vector,vector,new|export,3,M values fitted to known points
+calibrate_measures,Calibrate measures,Vector geometry,Linear referencing,postgis,ST_LineLocatePoint|ST_AddMeasure,vector|vector,vector,new|export,3,M values fitted to known points
 locate_points_along_lines,Locate points along lines,Vector geometry,Linear referencing,postgis,ST_LineLocatePoint,vector|vector,vector,new|export,1,Distance of each point along its nearest line
 locate_by_measure,Locate by measure,Vector geometry,Linear referencing,postgis,ST_LocateAlong,vector,vector,new|export,2,Points at a measure value
 segments_by_measure_range,Segments by measure range,Vector geometry,Linear referencing,postgis,ST_LocateBetween,vector,vector,new|export,2,Line parts between two measures

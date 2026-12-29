@@ -374,6 +374,8 @@ FIELDS: dict[str, str] = {
     "parent_field": "parent",
     "priority_field": "num",
     "point_id": "id",
+    "point_line_field": "id",
+    "measure_field": "whole",
     "cost_field": "whole",
     "capacity_field": "whole",
     "direction_field": "oneway",
@@ -576,6 +578,8 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "locate_by_measure": {"measure": 3},
     "segments_by_measure_range": {"lowest": 2, "highest": 6},
     "filter_vertices_by_m": {"lowest": 1},
+    "segments_by_elevation_range": {"lowest": 102, "highest": 105},
+    "calibrate_measures": {"maximum_distance": 50},
     "quantize_coordinates": {"digits": 0},
     "wrap_around_x": {"x": X + 200, "move": 1000},
     "filter_vertices_by_z": {"lowest": 103},
@@ -638,6 +642,8 @@ INPUTS: dict[str, dict[str, str]] = {
     "orthogonalize": {"layer": "lines"},
     "3d_slope_of_lines": {"layer": "lines:z"},
     "extract_m_values": {"layer": "routes:m"},
+    "segments_by_elevation_range": {"layer": "routes:z"},
+    "interpolate_measure_at_points": {"lines": "routes:m"},
     "variable_width_buffer_by_m": {"layer": "routes:m"},
     "filter_vertices_by_m": {"layer": "routes:m"},
     "filter_vertices_by_z": {"layer": "routes:z"},
@@ -757,6 +763,8 @@ PORTS: dict[tuple[str, str], str] = {
 """Test data by the type and name of an input."""
 
 TOGETHER: dict[tuple[str | None, str, Any], dict[str, Any]] = {
+    ("calibrate_measures", "line_field", "id"): {"point_line_field": "{parent}"},
+    ("calibrate_measures", "point_line_field", "id"): {"line_field": "{id}"},
     # For all tools with these settings.
     (None, "cost", "time"): {"default_speed": 50},
     (None, "cost", "field"): {"cost_field": "{whole}"},
