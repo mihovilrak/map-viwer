@@ -46,6 +46,22 @@ AMOUNTS: list[tuple[str, dict[str, Any]]] = [
     ("morphological_gradient", {}),
     ("top_hat", {"radius": 2}),
     ("black_hat", {"radius": 2, "shape": "circle"}),
+    ("canny_edges", {}),
+    ("sobel_gradient", {}),
+    ("sobel_gradient", {"output": "to the north"}),
+    ("scharr_gradient", {"output": "to the east"}),
+    ("laplacian", {}),
+    ("laplacian", {"smoothing": 1, "neighbours": "8"}),
+    ("difference_of_gaussians", {}),
+    ("texture_co_occurrence", {"radius": 1}),
+    ("texture_co_occurrence", {"measure": "entropy", "levels": 5}),
+    ("texture_co_occurrence", {"measure": "correlation", "direction": "north-east"}),
+    ("local_binary_pattern", {}),
+    ("local_binary_pattern", {"kind": "codes", "radius": 2}),
+    ("gabor_filter", {"wavelength": 3}),
+    ("fourier_spectrum", {}),
+    ("low_pass_filter", {}),
+    ("high_pass_filter", {"limit": "medium"}),
 ]
 """Tools for brightness, that refuse classes, with settings for small images."""
 
@@ -60,7 +76,7 @@ MASKS: list[tuple[str, dict[str, Any]]] = [
 ]
 """Tools that also work on masks and classes."""
 
-FILLING = {"inpaint_gaps", "fill_mask_holes"}
+FILLING = {"inpaint_gaps", "fill_mask_holes", "fourier_spectrum"}
 """Tools that may put values into empty cells."""
 
 SHAPES = {"skeletonize"}

@@ -87,7 +87,6 @@ def test_against_simple_loops(
         "top_hat": values - opened,
         "black_hat": closed - values,
     }
-    raster = make(values, "int32", nodata=-1)
     raster = make(np.where(np.isnan(values), -1, values), "int32", nodata=-1)
     for tool, result in expected.items():
         same(tools[tool](raster, radius=radius, shape=shape, context=run), result)
@@ -162,16 +161,17 @@ def test_zero_is_not_taken_for_empty(make: Maker, run: RunContext) -> None:
         same(tool(raster, context=run), [[0, 0, 0, NAN, 0]])
 
 
-def test_uneven_light_is_removed(make: Maker, run: RunContext) -> None:
-    light = np.repeat(np.arange(0, 60, 2.0)[:, None], 30, 1)
-    image = light.copy()
-    image[10, 10], image[20, 20] = image[10, 10] + 30, image[20, 20] - 30
-    bright = cells(tools.top_hat(make(image), radius=2, context=run))
-    dark = cells(tools.black_hat(make(image), radius=2, context=run))
-    assert (bright[10, 10], dark[20, 20]) == (30, 30)
-    bright[10, 10] = dark[20, 20] = 0
+@pytest.mark.parametrize(("tool", "change"), [("top_hat", 30), ("black_hat", -30)])
+def test_uneven_light_is_removed(
+    make: Maker, run: RunContext, tool: str, change: int
+) -> None:
+    image = np.repeat(np.arange(0, 60, 2.0)[:, None], 30, 1)
+    image[10, 12] += change
+    result = cells(tools[tool](make(image), radius=2, context=run))
+    expected = np.zeros((30, 30))
+    expected[10, 12] = 30
     inner = slice(4, -4)
-    assert max(bright[inner].max(), dark[inner].max()) == 0
+    np.testing.assert_array_equal(result[inner], expected[inner])
 
 
 # --- masks

@@ -619,6 +619,45 @@ def filter_image(
         )
 
 
+def filter_band(
+    context: RunContext,
+    raster: Raster,
+    band: int,
+    reach: int,
+    what: str,
+    function: Callable[[Cells], Cells],
+) -> Raster:
+    """Apply a filter to one band; the result has decimal numbers.
+
+    Args:
+        context: The run.
+        raster: The image.
+        band: Number of the band.
+        reach: How far the filter looks, in cells.
+        what: What it shows, for the name of the result.
+        function: Gets the cells by row and column, with ``reach`` more on each side,
+            and returns as many.
+    """
+    with open_raster(raster) as reader:
+        check_amounts(reader)
+        reader.check_band(band)
+
+        def part(window: Window) -> Cells:
+            with opencv():
+                return trim(
+                    function(read_bands(reader, [band], window, reach)[0]), reach
+                )
+
+        layout = Layout(str(reader.float_type))
+        return write_blocks(context, raster, reader, layout, what, part)
+
+
+def surround(cells: Cells, reach: int) -> Cells:
+    """Add empty cells on each side, for filters on a whole image."""
+    sides = [(0, 0)] * (cells.ndim - 2) + [(reach, reach)] * 2
+    return np.pad(cells, sides, constant_values=np.nan)
+
+
 def trim(cells: Cells, reach: int) -> Cells:
     """Remove the cells that were added on each side."""
     return cells[..., reach:-reach, reach:-reach] if reach else cells

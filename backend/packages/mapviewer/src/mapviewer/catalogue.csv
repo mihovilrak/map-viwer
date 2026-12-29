@@ -783,9 +783,9 @@ remove_stripes,Remove stripes,Image processing,Noise filters,scipy,scipy.ndimage
 inpaint_gaps,Inpaint gaps,Image processing,Noise filters,opencv,cv2.inpaint,raster,raster,new|export,2,Fills damaged areas
 haze_removal,Haze removal,Image processing,Noise filters,opencv,cv2.erode|cv2.boxFilter,raster,raster,new|export,3,Clears hazy images
 canny_edges,Canny edges,Image processing,Edges and features,opencv,cv2.Canny,raster,raster,new|export,1,"Thin, connected edges"
-sobel_gradient,Sobel gradient,Image processing,Edges and features,opencv,cv2.Sobel,raster,raster,new|export,2,Strength of change in X and Y
-scharr_gradient,Scharr gradient,Image processing,Edges and features,opencv,cv2.Scharr,raster,raster,new|export,3,More accurate small gradient
-laplacian,Laplacian,Image processing,Edges and features,opencv,cv2.Laplacian,raster,raster,new|export,2,Second derivative
+sobel_gradient,Sobel gradient,Image processing,Edges and features,opencv,cv2.filter2D,raster,raster,new|export,2,Strength of change in X and Y
+scharr_gradient,Scharr gradient,Image processing,Edges and features,opencv,cv2.filter2D,raster,raster,new|export,3,More accurate directions
+laplacian,Laplacian,Image processing,Edges and features,opencv,cv2.filter2D,raster,raster,new|export,2,Second derivative
 difference_of_gaussians,Difference of Gaussians,Image processing,Edges and features,opencv,cv2.GaussianBlur,raster,raster,new|export,3,Edges at one scale
 corner_detection,Corner detection,Image processing,Edges and features,opencv,cv2.goodFeaturesToTrack,raster,vector,new|export,2,Strong corners as points
 keypoints_orb,Keypoints (ORB),Image processing,Edges and features,opencv,cv2.ORB_create,raster,vector,new|export,3,Distinctive points
@@ -797,12 +797,12 @@ template_matching,Template matching,Image processing,Edges and features,opencv,c
 find_text_areas,Find text areas,Image processing,Edges and features,opencv,cv2.MSER_create,raster,vector,new|export,3,Likely labels on scanned maps
 erode,Erode,Image processing,Morphology,opencv,cv2.erode,raster,raster,new|export,1,Shrinks bright areas
 dilate,Dilate,Image processing,Morphology,opencv,cv2.dilate,raster,raster,new|export,1,Grows bright areas
-open,Open,Image processing,Morphology,opencv,cv2.morphologyEx,raster,raster,new|export,1,Removes small bright spots
-close,Close,Image processing,Morphology,opencv,cv2.morphologyEx,raster,raster,new|export,1,Closes small dark gaps
-morphological_gradient,Morphological gradient,Image processing,Morphology,opencv,cv2.morphologyEx,raster,raster,new|export,3,Outline of shapes
-top_hat,Top hat,Image processing,Morphology,opencv,cv2.morphologyEx,raster,raster,new|export,2,Small bright details
-black_hat,Black hat,Image processing,Morphology,opencv,cv2.morphologyEx,raster,raster,new|export,2,Small dark details
-fill_mask_holes,Fill mask holes,Image processing,Morphology,scipy,scipy.ndimage.binary_fill_holes,raster,raster,new|export,1,Closes holes in a mask
+open,Open,Image processing,Morphology,opencv,cv2.erode|cv2.dilate,raster,raster,new|export,1,Removes small bright spots
+close,Close,Image processing,Morphology,opencv,cv2.dilate|cv2.erode,raster,raster,new|export,1,Closes small dark gaps
+morphological_gradient,Morphological gradient,Image processing,Morphology,opencv,cv2.dilate|cv2.erode,raster,raster,new|export,3,Outline of shapes
+top_hat,Top hat,Image processing,Morphology,opencv,cv2.erode|cv2.dilate,raster,raster,new|export,2,Small bright details
+black_hat,Black hat,Image processing,Morphology,opencv,cv2.dilate|cv2.erode,raster,raster,new|export,2,Small dark details
+fill_mask_holes,Fill mask holes,Image processing,Morphology,opencv,cv2.connectedComponentsWithStats,raster,raster,new|export,1,Closes holes in a mask
 remove_small_objects,Remove small objects,Image processing,Morphology,opencv,cv2.connectedComponentsWithStats,raster,raster,new|export,1,Drops groups below a size
 skeletonize,Skeletonize,Image processing,Morphology,opencv,cv2.ximgproc.thinning,raster,raster,new|export,2,Centre line of shapes
 watershed_segmentation,Watershed segmentation,Image processing,Segmentation,opencv,cv2.watershed,raster,raster,new|export,2,Separates touching objects
@@ -820,12 +820,12 @@ displacement_field,Displacement field,Image processing,Registration and geometry
 correct_lens_distortion,Correct lens distortion,Image processing,Registration and geometry,opencv,cv2.undistort,raster,raster,new|export,3,Straightens camera images
 perspective_correction,Perspective correction,Image processing,Registration and geometry,opencv,cv2.warpPerspective,raster,raster,new|export,2,Straightens an oblique image
 stitch_photos,Stitch photos,Image processing,Registration and geometry,opencv,cv2.Stitcher_create,file+,file,export,3,Panorama from overlapping photos
-texture_co_occurrence,Texture (co-occurrence),Image processing,Texture and frequency,numpy,numpy.histogram2d,raster,raster,new|export,2,"Contrast, homogeneity and entropy"
+texture_co_occurrence,Texture (co-occurrence),Image processing,Texture and frequency,opencv,cv2.boxFilter,raster,raster,new|export,2,"Contrast, homogeneity and entropy"
 local_binary_pattern,Local binary pattern,Image processing,Texture and frequency,numpy,numpy.greater_equal,raster,raster,new|export,3,Compact texture code
-gabor_filter,Gabor filter,Image processing,Texture and frequency,opencv,cv2.getGaborKernel,raster,raster,new|export,3,Texture in a direction
-fourier_spectrum,Fourier spectrum,Image processing,Texture and frequency,numpy,numpy.fft.fft2,raster,raster,new|export,3,Frequencies of an image
-low_pass_filter,Low-pass filter,Image processing,Texture and frequency,numpy,numpy.fft.ifft2,raster,raster,new|export,3,Keeps broad shapes
-high_pass_filter,High-pass filter,Image processing,Texture and frequency,numpy,numpy.fft.ifft2,raster,raster,new|export,3,Keeps fine detail
+gabor_filter,Gabor filter,Image processing,Texture and frequency,opencv,cv2.filter2D,raster,raster,new|export,3,Texture in a direction
+fourier_spectrum,Fourier spectrum,Image processing,Texture and frequency,scipy,scipy.fft.fft2,raster,raster,new|export,3,Frequencies of an image
+low_pass_filter,Low-pass filter,Image processing,Texture and frequency,scipy,scipy.fft.rfft2|scipy.fft.irfft2,raster,raster,new|export,3,Keeps broad shapes
+high_pass_filter,High-pass filter,Image processing,Texture and frequency,scipy,scipy.fft.rfft2|scipy.fft.irfft2,raster,raster,new|export,3,Keeps fine detail
 ndvi,NDVI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,1,"Green vegetation, from red and near infrared"
 evi,EVI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,1,Vegetation in dense canopy
 evi2,EVI2,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,2,EVI without a blue band
