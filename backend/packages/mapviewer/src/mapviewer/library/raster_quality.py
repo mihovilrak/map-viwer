@@ -11,7 +11,7 @@ import numpy as np
 from mapviewer.context import RunContext
 from mapviewer.data import Raster, Report, ReportTable, Table, Vector
 from mapviewer.errors import ToolError
-from mapviewer.library._fields import SEED, random_seed
+from mapviewer.library._fields import SEED
 from mapviewer.library._raster import (
     BAND,
     Field,
@@ -25,7 +25,13 @@ from mapviewer.library._raster import (
     store_table,
 )
 from mapviewer.library._raster_math import Cells, Window, label
-from mapviewer.library._stacks import BLOCK, RASTER, block_size, warn_of_classes
+from mapviewer.library._stacks import (
+    BLOCK,
+    RASTER,
+    block_size,
+    random_numbers,
+    warn_of_classes,
+)
 from mapviewer.library.raster_statistics import count_values
 from mapviewer.postgis import Workspace
 from mapviewer.tools import Param, Port, tools
@@ -382,7 +388,7 @@ def raster_sampling(
     ws = Workspace.of(context)
     with open_raster(raster) as reader:
         reader.check_band(band)
-        rng = np.random.default_rng(random_seed(context, seed))
+        rng = random_numbers(context, seed)
         by_class = method != "random"
         rows_at_once = max(1, BLOCK * BLOCK // reader.grid.width)
 

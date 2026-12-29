@@ -17,6 +17,7 @@ import numpy as np
 from mapviewer.context import RunContext
 from mapviewer.data import Raster
 from mapviewer.errors import ToolError
+from mapviewer.library._fields import random_seed
 from mapviewer.library._raster import (
     Grid,
     Layout,
@@ -59,6 +60,12 @@ TIMES = Param(
     help="Time of each raster, with commas between: numbers such as 2018, 2020.5 or"
     " dates such as 2024-06-30. If empty, 1, 2, 3 and so on",
 )
+
+
+def random_numbers(context: RunContext, seed: int | None) -> np.random.Generator:
+    """Return a source of random numbers; the log has the seed if none is given."""
+    seed = random_seed(context, seed)
+    return np.random.default_rng([abs(seed), int(seed < 0)])
 
 
 def block_size(count: int) -> int:

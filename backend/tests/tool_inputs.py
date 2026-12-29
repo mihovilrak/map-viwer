@@ -438,6 +438,10 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "service_areas_by_straight_distance": {"distance": 50},
     "collect_values_in_polygons": {"value_field": "{name}"},
     "raster_calculator": {"formula": "A * 2 + 1"},
+    "reclassify_by_layer": {"from_field": "{id}", "value_field": "{num}"},
+    "accuracy_assessment": {"field": "{whole}"},
+    "pixel_trend_over_time": {"least_values": 2},
+    "pixel_correlation": {"least_pairs": 2},
     "conditional_raster": {"condition": "A > 100"},
     "compare_with_value": {"value": 100},
     "weighted_sum": {"weights": "2, 1"},
@@ -561,6 +565,11 @@ INPUTS: dict[str, dict[str, str]] = {
     "import_gpx": {"file": "trip.gpx"},
     "import_openstreetmap_file": {"file": "town.osm"},
     "import_raster_file": {"file": "heights.tif"},
+    "reclassify_by_layer": {"raster": "classes"},
+    "accuracy_assessment": {"raster": "classes"},
+    "raster_sampling": {"raster": "classes"},
+    "band_correlation": {"raster": "four bands"},
+    "fuzzy_overlay": {"rasters": "@membership"},
 }
 
 PORTS: dict[tuple[str, str], str] = {
@@ -621,6 +630,7 @@ NEEDS_OTHER_DATA: dict[tuple[str, str], str] = {
     ("time_series_chart", "period"): "the dates are too far apart for minutes",
     ("import_vector_file", "encoding"): "only for Shapefiles",
     ("import_csv_with_coordinates", "delimiter"): "the file has commas",
+    ("reclassify_by_layer", "to_field"): "the ranges of the test table overlap",
 }
 """Settings with choices that are refused with the test data, and why. The tests of the
 tool have to try these choices."""
@@ -948,6 +958,10 @@ class Data:
             context = self.context()
             if kind == "@slope":
                 return tools.slope(self.raster("heights", variant), context=context)
+            if kind == "@membership":
+                return tools.fuzzy_membership(
+                    self.raster("heights", variant), context=context
+                )
             if kind == "@direction":
                 return tools.flow_direction_d8(
                     self.raster("heights", variant), context=context

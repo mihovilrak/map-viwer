@@ -86,10 +86,6 @@ class TestBandCorrelation:
         assert rows == [
             (1, "Rot", 1, None, -1),
             (2, "č", None, None, None),
-            (3, None, -1, None, 1),
-        ] or rows == [
-            (1, "Rot", 1, None, -1),
-            (2, "č", None, None, None),
             (3, "", -1, None, 1),
         ]
         table = tools.band_correlation(raster, measure="covariance", context=context)
@@ -159,7 +155,7 @@ class TestAccuracy:
         )
         assert matrix[-1, -1] == 42
         user, producer, f1, _ = metrics.precision_recall_fscore_support(
-            true, found, zero_division=0
+            true, found, average=None, zero_division=0
         )
         rows = self.table(report, "Accuracy of each class")
         for number, row in enumerate(rows):
@@ -289,7 +285,7 @@ class TestSampling:
         return read_rows(
             Workspace.of(context),
             layer,
-            f"value, (ST_XMin(geom) - {X}) / 10 - 0.5, ({Y} - ST_YMin(geom)) / 10 - 0.5",
+            f"value, (ST_XMin(geom) - {X + 5}) / 10, ({Y - 5} - ST_YMin(geom)) / 10",
         )
 
     def test_values_places_and_seed(self, make: Maker, context: RunContext) -> None:
@@ -303,7 +299,8 @@ class TestSampling:
             assert (column, row) == (round(column), round(row))
         assert self.sample(context, raster, count=60, seed=4) == rows
         assert self.sample(context, raster, count=60, seed=5) != rows
-        assert "Seed: " in log(context) or self.sample(context, raster, count=1)
+        assert "Seed: " not in log(context)
+        self.sample(context, raster, count=1)
         assert "Seed: " in log(context)
 
     def test_every_cell_has_the_same_chance(

@@ -352,7 +352,8 @@ def _count(
             def part(window: Window) -> Cells:
                 stack = series.read(window)
                 # 0.1 is another number in 32 bit.
-                limit = np.full(stack.shape[1:], value, exact)
+                with np.errstate(over="ignore"):
+                    limit = np.full(stack.shape[1:], np.float64(value).astype(exact))
                 for reader in others:
                     limit = reader.read(reader.bands[0], window).astype(exact)
                 valid = np.count_nonzero(~np.isnan(stack), axis=0)
@@ -408,8 +409,9 @@ def count_of_values_equal(
         if not tolerance:
             return stack == limit
         # The difference itself is rounded: 0.3 - 0.2 must not be more than 0.1.
-        error = 4 * np.finfo(stack.dtype).eps * np.maximum(np.abs(stack), abs(limit))
-        return np.abs(stack - limit) <= tolerance + error
+        info = np.finfo(stack.dtype)
+        error = 4 * info.eps * np.maximum(np.abs(stack), np.abs(limit))
+        return np.abs(stack - limit) - error <= min(tolerance, float(info.max))
 
     return _count(
         context, rasters, limits, band, value, unit, resampling, equal, "Times equal"
