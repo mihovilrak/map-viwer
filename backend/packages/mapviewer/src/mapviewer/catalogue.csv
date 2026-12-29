@@ -582,11 +582,11 @@ raster_boundary_lines,Raster boundary lines,Raster management,Raster and vector,
 raster_calculator,Raster calculator,Raster analysis,Algebra,numexpr,numexpr.evaluate,raster+,raster,new|export,1,Formula on one or more rasters
 raster_difference,Raster difference,Raster analysis,Algebra,numpy,numpy.subtract,raster|raster,raster,new|export,1,Change between two rasters
 raster_ratio,Raster ratio,Raster analysis,Algebra,numpy,numpy.divide,raster|raster,raster,new|export,2,One raster divided by another
-logical_and,Logical AND,Raster analysis,Algebra,numpy,numpy.logical_and,raster+,raster,new|export,2,Pixels true in all rasters
-logical_or,Logical OR,Raster analysis,Algebra,numpy,numpy.logical_or,raster+,raster,new|export,2,Pixels true in any raster
+logical_and,Logical AND,Raster analysis,Algebra,numpy,numpy.logical_and,raster+,raster,new|export,2,1 where all rasters are true
+logical_or,Logical OR,Raster analysis,Algebra,numpy,numpy.logical_or,raster+,raster,new|export,2,1 where any raster is true
 compare_with_value,Compare with value,Raster analysis,Algebra,numpy,numpy.greater,raster,raster,new|export,1,Yes or no by a limit
 conditional_raster,Conditional raster,Raster analysis,Algebra,numpy,numpy.where,raster+,raster,new|export,1,Values chosen by a condition
-round_raster,Round raster,Raster analysis,Algebra,numpy,numpy.round,raster,raster,new|in_place|export,2,Fewer decimals
+round_raster,Round raster,Raster analysis,Algebra,numpy,numpy.floor,raster,raster,new|in_place|export,2,Fewer decimals
 absolute_value,Absolute value,Raster analysis,Algebra,numpy,numpy.absolute,raster,raster,new|in_place|export,3,Removes the sign
 logarithm_of_raster,Logarithm of raster,Raster analysis,Algebra,numpy,numpy.log,raster,raster,new|export,3,Natural or base 10
 square_root_of_raster,Square root of raster,Raster analysis,Algebra,numpy,numpy.sqrt,raster,raster,new|export,3,Root of each pixel
@@ -594,29 +594,29 @@ trigonometric_function,Trigonometric function,Raster analysis,Algebra,numpy,nump
 weighted_sum,Weighted sum,Raster analysis,Algebra,numpy,numpy.average,raster+,raster,new|export,1,Adds rasters with weights
 weighted_overlay,Weighted overlay,Raster analysis,Algebra,numpy,numpy.average,raster+,raster,new|export,1,Suitability from reclassified rasters
 fuzzy_membership,Fuzzy membership,Raster analysis,Algebra,numpy,numpy.exp,raster,raster,new|export,2,Values from 0 to 1 by a curve
-fuzzy_overlay,Fuzzy overlay,Raster analysis,Algebra,numpy,numpy.minimum,raster+,raster,new|export,2,"AND, OR, product, sum or gamma"
+fuzzy_overlay,Fuzzy overlay,Raster analysis,Algebra,numpy,numpy.minimum|numpy.multiply,raster+,raster,new|export,2,"AND, OR, product, sum or gamma"
 reclassify_by_table,Reclassify by table,Raster analysis,Classify,numpy,numpy.digitize,raster,raster,new|export,1,New values for ranges
 reclassify_by_layer,Reclassify by layer,Raster analysis,Classify,numpy,numpy.digitize,raster|table,raster,new|export,2,Rules read from a table
 replace_values,Replace values,Raster analysis,Classify,numpy,numpy.isin,raster,raster,new|in_place|export,1,Exchanges single values
 equal_interval_slice,Equal interval slice,Raster analysis,Classify,numpy,numpy.linspace,raster,raster,new|export,1,Classes of the same width
 quantile_slice,Quantile slice,Raster analysis,Classify,numpy,numpy.quantile,raster,raster,new|export,1,Classes of the same area
 threshold_otsu,Threshold (Otsu),Raster analysis,Classify,opencv,cv2.threshold,raster,raster,new|export,1,Automatic two-class split
-threshold_adaptive,Threshold (adaptive),Raster analysis,Classify,opencv,cv2.adaptiveThreshold,raster,raster,new|export,2,Local two-class split
-natural_breaks_slice,Natural breaks slice,Raster analysis,Classify,numpy,numpy.histogram,raster,raster,new|export,2,Jenks classes
-combine_rasters,Combine rasters,Raster analysis,Classify,numpy,numpy.unique,raster+,raster,new|export,2,A class for each combination
+threshold_adaptive,Threshold (adaptive),Raster analysis,Classify,opencv,cv2.boxFilter,raster,raster,new|export,2,Local two-class split
+natural_breaks_slice,Natural breaks slice,Raster analysis,Classify,numpy,numpy.bincount|numpy.argmin,raster,raster,new|export,2,Jenks classes
+combine_rasters,Combine rasters,Raster analysis,Classify,numpy,numpy.unique,raster+,raster,new|export,2,"A class for each combination, with a table"
 cell_statistics,Cell statistics,Raster analysis,Local statistics across rasters,numpy,numpy.nanmean,raster+,raster,new|export,1,"Mean, minimum, maximum, sum and more per pixel"
-cell_percentile,Cell percentile,Raster analysis,Local statistics across rasters,numpy,numpy.nanpercentile,raster+,raster,new|export,2,Percentile per pixel
-cell_majority,Cell majority,Raster analysis,Local statistics across rasters,scipy,scipy.stats.mode,raster+,raster,new|export,2,Most common value per pixel
+cell_percentile,Cell percentile,Raster analysis,Local statistics across rasters,numpy,numpy.sort,raster+,raster,new|export,2,Percentile per pixel
+cell_majority,Cell majority,Raster analysis,Local statistics across rasters,numpy,numpy.sort,raster+,raster,new|export,2,Most common value per pixel
 cell_variety,Cell variety,Raster analysis,Local statistics across rasters,numpy,numpy.sort,raster+,raster,new|export,3,Number of different values
-highest_position,Highest position,Raster analysis,Local statistics across rasters,numpy,numpy.nanargmax,raster+,raster,new|export,2,Which raster has the highest value
-lowest_position,Lowest position,Raster analysis,Local statistics across rasters,numpy,numpy.nanargmin,raster+,raster,new|export,2,Which raster has the lowest value
-count_of_values_equal,Count of values equal,Raster analysis,Local statistics across rasters,numpy,numpy.equal,raster+,raster,new|export,3,How often a value occurs
-count_of_values_above,Count of values above,Raster analysis,Local statistics across rasters,numpy,numpy.greater,raster+,raster,new|export,3,How often a limit is exceeded
-count_of_values_below,Count of values below,Raster analysis,Local statistics across rasters,numpy,numpy.less,raster+,raster,new|export,3,How often values stay under a limit
-cell_percent_rank,Cell percent rank,Raster analysis,Local statistics across rasters,numpy,numpy.less_equal,raster+,raster,new|export,3,Rank of a value in the stack
-pixel_trend_over_time,Pixel trend over time,Raster analysis,Local statistics across rasters,numpy,numpy.polyfit,raster+,raster,new|export,2,Slope through a time series
-pixel_correlation,Pixel correlation,Raster analysis,Local statistics across rasters,numpy,numpy.corrcoef,raster+,raster,new|export,3,Relation of two series per pixel
-fill_gaps_in_time_series,Fill gaps in time series,Raster analysis,Local statistics across rasters,numpy,numpy.interp,raster+,raster+,new|export,3,Interpolates missing dates
+highest_position,Highest position,Raster analysis,Local statistics across rasters,numpy,numpy.argmax,raster+,raster,new|export,2,Which raster has the highest value
+lowest_position,Lowest position,Raster analysis,Local statistics across rasters,numpy,numpy.argmax,raster+,raster,new|export,2,Which raster has the lowest value
+count_of_values_equal,Count of values equal,Raster analysis,Local statistics across rasters,numpy,numpy.equal,raster+|raster,raster,new|export,3,How often a value occurs
+count_of_values_above,Count of values above,Raster analysis,Local statistics across rasters,numpy,numpy.greater,raster+|raster,raster,new|export,3,How often a limit is exceeded
+count_of_values_below,Count of values below,Raster analysis,Local statistics across rasters,numpy,numpy.less,raster+|raster,raster,new|export,3,How often values stay under a limit
+cell_percent_rank,Cell percent rank,Raster analysis,Local statistics across rasters,numpy,numpy.count_nonzero,raster|raster+,raster,new|export,3,Rank of a value in the stack
+pixel_trend_over_time,Pixel trend over time,Raster analysis,Local statistics across rasters,scipy,scipy.special.stdtr|numpy.sort,raster+,raster,new|export,2,Slope through a time series
+pixel_correlation,Pixel correlation,Raster analysis,Local statistics across rasters,numpy,numpy.sum,raster+|raster+,raster,new|export,3,Relation of two series per pixel
+fill_gaps_in_time_series,Fill gaps in time series,Raster analysis,Local statistics across rasters,numpy,numpy.take_along_axis,raster+,raster+,new|export,3,Interpolates missing dates
 focal_mean,Focal mean,Raster analysis,Focal filters,scipy,scipy.ndimage.uniform_filter,raster,raster,new|export,1,Average in a moving window
 focal_median,Focal median,Raster analysis,Focal filters,scipy,scipy.ndimage.median_filter,raster,raster,new|export,1,Median in a moving window
 focal_minimum,Focal minimum,Raster analysis,Focal filters,scipy,scipy.ndimage.minimum_filter,raster,raster,new|export,1,Lowest value in a window
