@@ -359,7 +359,7 @@ def isochrone_contours(
     )
     grid.limit(MAX_CELLS, "Choose larger cells or a maximum cost")
     raster = _cost_raster(context, grid, places, values, reach)
-    lines = contours(context, raster, 1, interval, 0, "cost")
+    lines = contours(context, raster, 1, interval, 0, "cost", between=(0, np.inf))
     return in_system(Workspace.of(context), lines, network.srid)
 
 

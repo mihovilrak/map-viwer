@@ -735,28 +735,28 @@ runoff_curve_number,Runoff (curve number),Terrain and hydrology,Hydrology,numpy,
 inverse_distance_weighting,Inverse distance weighting,Interpolation and density,Interpolation,gdal,gdal_grid,vector,raster,new|export,1,Nearby points count more
 idw_with_search_radius,IDW with search radius,Interpolation and density,Interpolation,gdal,gdal_grid,vector,raster,new|export,1,Uses only nearest points
 nearest_neighbour_interpolation,Nearest neighbour interpolation,Interpolation and density,Interpolation,gdal,gdal_grid,vector,raster,new|export,1,Value of the closest point
-moving_average_interpolation,Moving average interpolation,Interpolation and density,Interpolation,gdal,gdal_grid,vector,raster,new|export,2,Average inside an ellipse
+moving_average_interpolation,Moving average interpolation,Interpolation and density,Interpolation,gdal,gdal_grid,vector,raster,new|export,2,Average inside a circle or ellipse
 linear_interpolation_tin,Linear interpolation (TIN),Interpolation and density,Interpolation,gdal,gdal_grid,vector,raster,new|export,1,Flat triangles between points
 data_metrics_grid,Data metrics grid,Interpolation and density,Interpolation,gdal,gdal_grid,vector,raster,new|export,3,"Count, range or distance of points"
 cubic_interpolation,Cubic interpolation,Interpolation and density,Interpolation,scipy,scipy.interpolate.CloughTocher2DInterpolator,vector,raster,new|export,2,Smooth surface through points
 thin_plate_spline,Thin plate spline,Interpolation and density,Interpolation,scipy,scipy.interpolate.RBFInterpolator,vector,raster,new|export,1,Smooth surface with least bending
 radial_basis_functions,Radial basis functions,Interpolation and density,Interpolation,scipy,scipy.interpolate.RBFInterpolator,vector,raster,new|export,2,Several kernel types
 bivariate_spline,Bivariate spline,Interpolation and density,Interpolation,scipy,scipy.interpolate.SmoothBivariateSpline,vector,raster,new|export,3,Spline with a smoothing factor
-natural_neighbour,Natural neighbour,Interpolation and density,Interpolation,scipy,scipy.spatial.Voronoi,vector,raster,new|export,3,Weights from Voronoi areas
-ordinary_kriging,Ordinary kriging,Interpolation and density,Interpolation,scipy,scipy.linalg.solve,vector,raster,new|export,1,Best estimate with its error
-universal_kriging,Universal kriging,Interpolation and density,Interpolation,scipy,scipy.linalg.solve,vector,raster,new|export,3,Kriging with a trend
-indicator_kriging,Indicator kriging,Interpolation and density,Interpolation,scipy,scipy.linalg.solve,vector,raster,new|export,3,Probability above a limit
-regression_kriging,Regression kriging,Interpolation and density,Interpolation,scipy,scipy.linalg.solve,vector|raster,raster,new|export,3,Kriging helped by other rasters
-variogram,Variogram,Interpolation and density,Interpolation,scipy,scipy.optimize.curve_fit,vector,report,report|export,1,"Similarity by distance, with a model"
-topographic_surface_from_contours,Topographic surface from contours,Interpolation and density,Interpolation,scipy,scipy.interpolate.LinearNDInterpolator,vector,raster,new|export,2,Elevation raster from contour lines
-interpolation_cross_validation,Interpolation cross-validation,Interpolation and density,Interpolation,scipy,scipy.interpolate.RBFInterpolator,vector,report,report|export,2,Compares methods by error
+natural_neighbour,Natural neighbour,Interpolation and density,Interpolation,scipy,scipy.spatial.Delaunay,vector,raster,new|export,3,Weights from Voronoi areas
+ordinary_kriging,Ordinary kriging,Interpolation and density,Interpolation,scipy,scipy.optimize.least_squares|numpy.linalg.solve,vector,raster,new|export,1,Best estimate with its error
+universal_kriging,Universal kriging,Interpolation and density,Interpolation,scipy,scipy.optimize.least_squares|numpy.linalg.solve,vector,raster,new|export,3,Kriging with a trend
+indicator_kriging,Indicator kriging,Interpolation and density,Interpolation,scipy,scipy.optimize.least_squares|numpy.linalg.solve,vector,raster,new|export,3,Probability above a limit
+regression_kriging,Regression kriging,Interpolation and density,Interpolation,scipy,numpy.linalg.lstsq|numpy.linalg.solve,vector|raster+,raster,new|export,3,Kriging helped by other rasters
+variogram,Variogram,Interpolation and density,Interpolation,scipy,scipy.spatial.distance.pdist|scipy.optimize.least_squares,vector,report,report|export,1,"Similarity by distance, with a model"
+topographic_surface_from_contours,Topographic surface from contours,Interpolation and density,Interpolation,scipy,scipy.interpolate.LinearNDInterpolator|scipy.interpolate.CloughTocher2DInterpolator,vector,raster,new|export,2,Elevation raster from contour lines
+interpolation_cross_validation,Interpolation cross-validation,Interpolation and density,Interpolation,scipy,scipy.interpolate.RBFInterpolator|scipy.spatial.Delaunay|numpy.linalg.solve,vector,report,report|export,2,Compares methods by error
 kernel_density_heatmap,Kernel density (heatmap),Interpolation and density,Density,scipy,scipy.ndimage.gaussian_filter,vector,raster,new|export,1,Smooth point density
-point_density,Point density,Interpolation and density,Density,scipy,scipy.ndimage.convolve,vector,raster,new|export,2,Points per area in a window
+point_density,Point density,Interpolation and density,Density,numpy,numpy.add,vector,raster,new|export,2,Points per area in a window
 line_density,Line density,Interpolation and density,Density,scipy,scipy.ndimage.convolve,vector,raster,new|export,1,Line length per area
-kernel_density_estimate,Kernel density estimate,Interpolation and density,Density,scipy,scipy.stats.gaussian_kde,vector,raster,new|export,3,Automatic bandwidth
+kernel_density_estimate,Kernel density estimate,Interpolation and density,Density,numpy,numpy.exp,vector,raster,new|export,3,Width follows from the points
 density_contours,Density contours,Interpolation and density,Density,gdal,gdal_contour,vector,vector,new|export,2,Lines around dense areas
 home_range_convex_polygon,Home range (convex polygon),Interpolation and density,Density,postgis,ST_ConvexHull,vector,vector,new|export,3,Range from a share of points
-home_range_kernel,Home range (kernel),Interpolation and density,Density,scipy,scipy.stats.gaussian_kde,vector,vector,new|export,3,Range from density
+home_range_kernel,Home range (kernel),Interpolation and density,Density,gdal,gdal_contour,vector,vector,new|export,3,Range from density
 contrast_stretch,Contrast stretch,Image processing,Enhance,numpy,numpy.percentile,raster,raster,new|export,1,Cuts extremes and stretches the rest
 histogram_equalization,Histogram equalization,Image processing,Enhance,opencv,cv2.equalizeHist,raster,raster,new|export,1,Evens out the brightness
 adaptive_histogram_equalization,Adaptive histogram equalization,Image processing,Enhance,opencv,cv2.createCLAHE,raster,raster,new|export,1,Local contrast without glare
@@ -1073,7 +1073,7 @@ vacuum_and_analyze,Vacuum and analyze,Database,Maintenance,postgresql,VACUUM,tab
 analyze_table,Analyze table,Database,Maintenance,postgresql,ANALYZE,table,table,in_place,2,Updates statistics for the planner
 rebuild_indexes,Rebuild indexes,Database,Maintenance,postgresql,REINDEX,table,table,in_place,2,Repairs bloated indexes
 cluster_by_index,Cluster by index,Database,Maintenance,postgresql,CLUSTER,table,table,in_place,3,Stores rows in index order
-table_size_report,Table size report,Database,Maintenance,postgresql,pg_total_relation_size,table,report,report|export,1,Space used by data and indexes
+table_size_report,Table size report,Database,Maintenance,postgresql,pg_table_size|pg_indexes_size,table+,report,report|export,1,Space used by data and indexes
 index_usage_report,Index usage report,Database,Maintenance,postgresql,pg_stat_user_indexes,table,report,report|export,3,Indexes that are not used
 explain_query,Explain query,Database,Maintenance,postgresql,EXPLAIN,table+,report,report|export,3,How a query is executed
 check_stored_geometry_types,Check stored geometry types,Database,Maintenance,postgis,ST_GeometryType,vector,report,report|export,2,Types and systems in a layer

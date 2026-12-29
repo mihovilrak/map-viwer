@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import csv
+import math
 import sys
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -534,8 +535,20 @@ def contours(
     interval: float,
     base: float,
     field: str,
+    *,
+    between: tuple[float, float] = (-math.inf, math.inf),
 ) -> Vector:
-    """Return lines of equal value, with the value in a field."""
+    """Return lines of equal value, with the value in a field.
+
+    Args:
+        context: Context of the run.
+        raster: The values.
+        band: Number of the band.
+        interval: Difference between two lines.
+        base: Value of a line from which to count.
+        field: Name of the field.
+        between: Leave out lines with these values, and those beyond them.
+    """
     _limits(context, raster, band, interval)
     options = ["-i", repr(interval), "-off", repr(base), "-a", "height"]
     rows = _contours(context, raster, band, options)
@@ -546,9 +559,23 @@ def contours(
         context,
         crs,
         [(field, "double precision")],
-        ((row["WKT"], float(row["height"])) for row in rows if row["WKT"]),
+        (
+            (row["WKT"], float(row["height"]))
+            for row in rows
+            if row["WKT"] and between[0] < float(row["height"]) < between[1]
+        ),
         name=named(raster, "contours"),
     )
+
+
+def contour_bands(
+    context: RunContext, raster: Raster, band: int, levels: Sequence[float]
+) -> Iterator[dict[str, str]]:
+    """Return polygons between levels, as ``WKT``, ``lower`` and ``upper``."""
+    # Not "-i": the last band would then end at the highest value and leave out the
+    # cells that have it. "-fl" takes all numbers up to the next option.
+    options = ["-fl", *map(repr, levels), "-p", "-amin", "lower", "-amax", "upper"]
+    return _contours(context, raster, band, options)
 
 
 @tools.tool(
@@ -568,10 +595,7 @@ def contour_polygons(
     """
     lowest, highest = _limits(context, heights, band, interval)
     levels = contour_levels(lowest, highest, interval, base)
-    # Not "-i": the last band would then end at the highest value and leave out the
-    # cells that have it. "-fl" takes all numbers up to the next option.
-    options = ["-fl", *map(repr, levels), "-p", "-amin", "lower", "-amax", "upper"]
-    rows = _contours(context, heights, band, options)
+    rows = contour_bands(context, heights, band, levels)
     with open_raster(heights) as reader:
         crs = reader.grid.crs
     return store_shapes(
