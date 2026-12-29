@@ -136,8 +136,8 @@ SHAPES: dict[str, list[str]] = {
     "points": [
         f"POINT{_path(p)}"
         for p in (
-            *((10, 10), (120, 35), (150, 160), (60, 150)),
-            *((280, 40), (260, 160), (10, 10), (330, 20)),
+            *((12, 9), (120, 35), (150, 160), (60, 150)),
+            *((280, 40), (260, 160), (12, 9), (330, 20)),
         )
     ],
     "lines": [
@@ -564,12 +564,13 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "service_area_polygons": {**ONE_WAY, "limits": "150"},
     "closest_facility": ONE_WAY,
     "location_allocation": ONE_WAY,
-    "assign_points_to_facilities": {**ONE_WAY, "capacity": 5},
+    "assign_points_to_facilities": {**ONE_WAY, "capacity": 3},
     "correct_lens_distortion": {"k1": 0.1},
     "georeference_image": {
         "points": f"0, 0, {X}, {Y + 2000}; 200, 0, {X + 2000}, {Y + 2000};"
         f" 0, 200, {X}, {Y}; 200, 200, {X + 2000}, {Y}",
         "crs": SRID,
+        "cell_size": 7,
     },
     "perspective_correction": {
         "corners": f"{X}, {Y}; {X + 300}, {Y + 20}; {X + 290}, {Y - 300}; {X},"
@@ -582,6 +583,7 @@ SETTINGS: dict[str, dict[str, Any]] = {
 }
 
 PICTURE, DRAWING = {"raster": "picture"}, {"raster": "drawing"}
+MANY = {"points": "many points"}
 
 INPUTS: dict[str, dict[str, str]] = {
     "flow_accumulation": {"direction": "@direction"},
@@ -631,6 +633,9 @@ INPUTS: dict[str, dict[str, str]] = {
     "import_table": {"file": "points.csv"},
     "georeference_image": {"file": "photo.png"},
     "stitch_photos": {"photos": "photo.png"},
+    "contrast_stretch": PICTURE,
+    "connected_components": {"raster": "classes"},
+    "count_objects": {"raster": "classes"},
     "white_balance": PICTURE,
     "decorrelation_stretch": PICTURE,
     "colour_space_conversion": PICTURE,
@@ -642,8 +647,13 @@ INPUTS: dict[str, dict[str, str]] = {
     "template_matching": {"raster": "drawing", "template": "piece"},
     "register_by_keypoints": {"raster": "drawing", "reference": "drawing"},
     "perspective_correction": {"raster": "drawing"},
-    "bivariate_spline": {"points": "many points"},
-    "regression_kriging": {"points": "many points"},
+    "bivariate_spline": MANY,
+    "regression_kriging": MANY,
+    "ordinary_kriging": MANY,
+    "universal_kriging": MANY,
+    "indicator_kriging": MANY,
+    "variogram": MANY,
+    "interpolation_cross_validation": MANY,
     "alternative_paths": {"points": "two points"},
     "closest_facility": {"facilities": "two points"},
     "assign_points_to_facilities": {"facilities": "two points"},
@@ -725,6 +735,7 @@ for _unit, (_kind, *_) in UNITS.items():
     TOGETHER["unit_conversion", "to_unit", _unit] = {"from_unit": _same}
 
 NEEDS_OTHER_DATA: dict[tuple[str, str], str] = {
+    ("georeference_image", "transformation"): "some need more points",
     ("alternative_paths", "connect"): "with line ends only, parts are not connected",
     ("round_trip", "connect"): "with line ends only, parts are not connected",
     ("round_trip", "direction_field"): "one street has no way back",
@@ -755,6 +766,12 @@ NO_EFFECT: dict[tuple[str, str], str] = {
     ("fast_simplify", "keep_small"): "no shape disappears",
     ("concave_hull", "holes"): "there are no holes",
     ("origin_and_destination_matrix", "keep_unreachable"): "all can be reached",
+    ("fill_mask_holes", "diagonal"): "there are no holes in the mask",
+    ("remove_small_objects", "diagonal"): "there is one object",
+    ("flood_fill", "diagonal"): "there is one area",
+    ("k_means_colours", "same_weight"): "the bands have about the same range",
+    ("register_by_keypoints", "movement"): "the images are the same",
+    ("register_by_keypoints", "resampling"): "the images are the same",
     ("merge_lines", "keep_direction"): "all lines go the same way",
 }
 """Settings that change nothing with the test data, and why. The tests of the tool have
@@ -776,6 +793,7 @@ UNITS_OF_THE_LAYER: dict[str, str] = {
         ("transects", "points_along_lines", "regular_points_in_polygons"),
         "some places are exactly at the end of a line, or on a border",
     ),
+    "assign_points_to_facilities": "several assignments are as good",
     "isochrone_contours": "the cells are at other places",
     "create_stationing": "0 degrees can also be 359",
 }
@@ -1147,7 +1165,9 @@ class Data:
                 if kind == "piece":
                     cells = cells[:, 60:90, 60:90]
             case "picture":
-                cells = np.stack([base, base[::-1], base[:, ::-1]]).astype("uint8")
+                cells = np.stack(
+                    [base, base[::-1] * 0.7, base[:, ::-1] * 0.5 + 20]
+                ).astype("uint8")
             case "classes" | "palette":
                 cells = (base[None] // 20 % 5).astype("uint8")
                 # Two cells that only touch at a corner.

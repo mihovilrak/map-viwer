@@ -52,7 +52,7 @@ NUGGET = Param(
     "number",
     None,
     minimum=0,
-    maximum=1e100,
+    maximum=1e30,
     help="Half of the mean square difference between values at nearly the same place,"
     " such as measuring errors. Fitted if empty",
 )
@@ -61,7 +61,7 @@ SILL = Param(
     "number",
     None,
     minimum=0,
-    maximum=1e100,
+    maximum=1e30,
     help="Half of the mean square difference far apart, with the nugget. Fitted if"
     " empty",
 )

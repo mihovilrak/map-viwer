@@ -292,7 +292,7 @@ def blob_detection(
         # Only a first choice, because OpenCV's outlines are half a cell too small.
         options.filterByArea = True
         options.minArea = 0.2 * smallest**2
-        options.maxArea = largest**2
+        options.maxArea = min(largest, 2 * math.hypot(*image.shape)) ** 2
         options.filterByCircularity = False
         options.filterByConvexity = options.filterByInertia = False
         options.collectContours = True
