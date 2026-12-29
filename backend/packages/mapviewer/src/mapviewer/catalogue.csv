@@ -270,21 +270,21 @@ regular_points_in_polygons,Regular points in polygons,Vector creation and sampli
 sobol_points,Sobol points,Vector creation and sampling,Sampling,scipy,scipy.stats.qmc.Sobol,vector,vector,new|export,3,Low-discrepancy sampling points
 transect_sampling_points,Transect sampling points,Vector creation and sampling,Sampling,postgis,ST_LineInterpolatePoints,vector,vector,new|export,2,Points along random transects
 dot_density,Dot density,Vector creation and sampling,Sampling,postgis,ST_GeneratePoints,vector,vector,new|export,2,Dots for amounts stored in polygons
-mean_centre,Mean centre,Spatial statistics,Distribution,postgis,ST_Centroid|ST_Collect,vector,vector,new|export,1,"Average location, optionally weighted"
+mean_centre,Mean centre,Spatial statistics,Distribution,postgis,ST_Centroid|ST_MakePoint,vector,vector,new|export,1,"Average location, optionally weighted"
 median_centre,Median centre,Spatial statistics,Distribution,postgis,ST_GeometricMedian,vector,vector,new|export,2,Location with the least total distance
 central_feature,Central feature,Spatial statistics,Distribution,postgis,ST_Distance,vector,vector,new|export,2,Feature closest to all others
 standard_distance,Standard distance,Spatial statistics,Distribution,numpy,numpy.std,vector,vector,new|export,2,Circle showing spread
 standard_deviational_ellipse,Standard deviational ellipse,Spatial statistics,Distribution,numpy,numpy.linalg.eigh,vector,vector,new|export,2,Ellipse showing spread and direction
 linear_directional_mean,Linear directional mean,Spatial statistics,Distribution,numpy,numpy.arctan2,vector,vector,new|export,3,Average direction of lines
 directional_histogram,Directional histogram,Spatial statistics,Distribution,numpy,numpy.histogram,vector,report,report|export,3,Rose diagram of line directions
-nearest_neighbour_analysis,Nearest neighbour analysis,Spatial statistics,Pattern,scipy,scipy.spatial.cKDTree,vector,report,report|export,1,"Clustered, random or dispersed"
+nearest_neighbour_analysis,Nearest neighbour analysis,Spatial statistics,Pattern,postgis,ST_Distance|ST_ConvexHull,vector,report,report|export,1,"Clustered, random or dispersed"
 ripleys_k_function,Ripley's K function,Spatial statistics,Pattern,scipy,scipy.spatial.cKDTree,vector,report,report|export,2,Clustering at several distances
 quadrat_count_test,Quadrat count test,Spatial statistics,Pattern,scipy,scipy.stats.chisquare,vector,report,report|export,2,Randomness test with a grid
-global_morans_i,Global Moran's I,Spatial statistics,Pattern,scipy,scipy.sparse.csr_matrix,vector,report,report|export,1,Spatial autocorrelation of a field
+global_morans_i,Global Moran's I,Spatial statistics,Pattern,numpy,numpy.bincount|ST_DWithin,vector,report,report|export,1,Spatial autocorrelation of a field
 global_gearys_c,Global Geary's C,Spatial statistics,Pattern,scipy,scipy.sparse.csr_matrix,vector,report,report|export,2,Local difference between neighbours
 getis_ord_general_g,Getis-Ord General G,Spatial statistics,Pattern,scipy,scipy.sparse.csr_matrix,vector,report,report|export,2,Clusters of high or low values
-local_morans_i,Local Moran's I,Spatial statistics,Pattern,scipy,scipy.sparse.csr_matrix,vector,vector,new|in_place|export,1,Clusters and outliers per feature
-hot_spot_analysis_gi_star,Hot spot analysis (Gi*),Spatial statistics,Pattern,scipy,scipy.sparse.csr_matrix,vector,vector,new|in_place|export,1,Significant hot and cold spots
+local_morans_i,Local Moran's I,Spatial statistics,Pattern,numpy,numpy.bincount|ST_DWithin,vector,vector,new|in_place|export,1,Clusters and outliers per feature
+hot_spot_analysis_gi_star,Hot spot analysis (Gi*),Spatial statistics,Pattern,numpy,numpy.bincount|ST_DWithin,vector,vector,new|in_place|export,1,Significant hot and cold spots
 bivariate_morans_i,Bivariate Moran's I,Spatial statistics,Pattern,scipy,scipy.sparse.csr_matrix,vector,report,report|export,3,Relation of two fields in space
 join_count_statistics,Join count statistics,Spatial statistics,Pattern,scipy,scipy.sparse.csr_matrix,vector,report,report|export,3,Autocorrelation of categories
 incremental_autocorrelation,Incremental autocorrelation,Spatial statistics,Pattern,scipy,scipy.sparse.csr_matrix,vector,report,report|export,3,Moran's I at rising distances
@@ -304,7 +304,7 @@ collect_events,Collect events,Spatial statistics,Clustering,postgresql,GROUP BY,
 ordinary_least_squares,Ordinary least squares,Spatial statistics,Relationships and models,numpy,numpy.linalg.lstsq,vector,vector,new|in_place|export,2,Linear regression with residuals
 geographically_weighted_regression,Geographically weighted regression,Spatial statistics,Relationships and models,numpy,numpy.linalg.lstsq,vector,vector,new|in_place|export,3,Regression that varies in space
 trend_surface,Trend surface,Spatial statistics,Relationships and models,numpy,numpy.linalg.lstsq,vector,raster,new|export,2,Polynomial surface through values
-correlation_matrix,Correlation matrix,Spatial statistics,Relationships and models,numpy,numpy.corrcoef,vector,table,new|export,1,Correlation between numeric fields
+correlation_matrix,Correlation matrix,Spatial statistics,Relationships and models,postgresql,corr|rank,table,table,new|export,1,Correlation between numeric fields
 principal_components_of_fields,Principal components of fields,Spatial statistics,Relationships and models,numpy,numpy.linalg.svd,vector,vector,new|in_place|export,2,Fewer fields with most of the variation
 location_quotient,Location quotient,Spatial statistics,Relationships and models,postgresql,sum,vector,vector,new|in_place|export,3,Local share against the overall share
 diversity_index,Diversity index,Spatial statistics,Relationships and models,scipy,scipy.stats.entropy,vector,vector,new|in_place|export,3,Shannon or Simpson diversity
