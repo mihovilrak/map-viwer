@@ -33,6 +33,7 @@ class Case:
             not in a list.
         fills: The tool may put values into empty cells.
         empties: The tool may empty cells with data.
+        metric: The result is in a system in metres if the raster is not.
         draws: The result of an even raster is not even.
     """
 
@@ -42,6 +43,7 @@ class Case:
     fills: bool = False
     empties: bool = False
     draws: bool = False
+    metric: bool = False
 
     def __str__(self) -> str:
         return "-".join([self.id, *(str(v) for v in self.params.values())])
@@ -98,6 +100,7 @@ CASES = [
     Case("shrink_regions", {"classes": "1"}),
     Case("nibble", inputs=(0, 0)),
     Case("boundary_clean"),
+    Case("core_area", {"depth": 10, "count_border": True}, empties=True, metric=True),
     Case("boundary_clean", {"priority": "lower value", "both_ways": True}),
 ]
 
@@ -170,9 +173,12 @@ def test_position_is_kept(make: Maker, run: RunContext, case: Case) -> None:
     raster = make(picture()[0], "uint8", srid=4326, corner=(15, 45), size=0.001)
     result = case.run(raster, run)
     with rasterio.open(raster.path) as old, rasterio.open(result.path) as new:
-        assert new.crs == old.crs
-        assert new.transform == old.transform
-        assert new.shape == old.shape
+        if case.metric:
+            assert new.crs.to_epsg() == 32633
+        else:
+            assert new.crs == old.crs
+            assert new.transform == old.transform
+            assert new.shape == old.shape
     assert result.name
 
 
@@ -226,6 +232,16 @@ def test_limits_of_the_types(
         assert isinstance(exact, str)
     else:
         np.testing.assert_allclose(bands(small), bands(exact), rtol=1e-6, atol=1e-6)
+
+
+@pytest.mark.parametrize("dtype", ["uint32", "int64", "uint64"])
+def test_empty_cells_in_large_types(make: Maker, run: RunContext, dtype: str) -> None:
+    """The largest numbers of 64 bit cannot mark empty cells in a GeoTIFF."""
+    raster = make([[1, 2, np.iinfo("uint32").max]], dtype)
+    result = tools.values_to_nodata(raster, values="2", context=run)
+    np.testing.assert_array_equal(bands(result), [[[1, NAN, 2**32 - 1]]])
+    result = tools.top_hat(make([[5, 5, 0]], dtype, nodata=0), context=run)
+    np.testing.assert_array_equal(bands(result), [[[0, 0, NAN]]])
 
 
 def _has_band(case: Case) -> bool:

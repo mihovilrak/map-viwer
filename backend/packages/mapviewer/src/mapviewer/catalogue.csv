@@ -662,11 +662,11 @@ shrink_regions,Shrink regions,Raster analysis,Regions and landscape,scipy,scipy.
 nibble,Nibble,Raster analysis,Regions and landscape,scipy,scipy.ndimage.distance_transform_edt,raster|raster,raster,new|export,2,Fills masked pixels with the nearest value
 boundary_clean,Boundary clean,Raster analysis,Regions and landscape,scipy,scipy.ndimage.maximum_filter|scipy.ndimage.minimum_filter,raster,raster,new|export,2,Smooths class edges
 thin_raster_lines,Thin raster lines,Raster analysis,Regions and landscape,opencv,cv2.ximgproc.thinning,raster,raster,new|export,2,Lines one pixel wide
-patch_density,Patch density,Raster analysis,Regions and landscape,scipy,scipy.ndimage.label,raster,table,new|export,3,Patches per area
-edge_density,Edge density,Raster analysis,Regions and landscape,numpy,numpy.diff,raster,table,new|export,3,Edge length per area
-landscape_diversity,Landscape diversity,Raster analysis,Regions and landscape,scipy,scipy.stats.entropy,raster,table,new|export,3,Shannon and Simpson index
-core_area,Core area,Raster analysis,Regions and landscape,scipy,scipy.ndimage.binary_erosion,raster,raster,new|export,3,Interior away from edges
-connectivity_of_patches,Connectivity of patches,Raster analysis,Regions and landscape,scipy,scipy.spatial.cKDTree,raster,table,new|export,3,Distance between patches
+patch_density,Patch density,Raster analysis,Regions and landscape,numpy,numpy.bincount,raster,table,new|export,3,Patches per area
+edge_density,Edge density,Raster analysis,Regions and landscape,numpy,numpy.bincount,raster,table,new|export,3,Edge length per area
+landscape_diversity,Landscape diversity,Raster analysis,Regions and landscape,numpy,numpy.log,raster,table,new|export,3,Shannon and Simpson index
+core_area,Core area,Raster analysis,Regions and landscape,scipy,scipy.ndimage.distance_transform_edt,raster,raster,new|export,3,Interior away from edges
+connectivity_of_patches,Connectivity of patches,Raster analysis,Regions and landscape,scipy,scipy.spatial.Delaunay,raster,table,new|export,3,Distance between patches
 slope,Slope,Terrain and hydrology,Terrain,gdal,gdaldem,raster,raster,new|export,1,Steepness in degrees or percent
 aspect,Aspect,Terrain and hydrology,Terrain,gdal,gdaldem,raster,raster,new|export,1,Direction the slope faces
 hillshade,Hillshade,Terrain and hydrology,Terrain,gdal,gdaldem,raster,raster,new|export,1,Shaded relief from a light source
