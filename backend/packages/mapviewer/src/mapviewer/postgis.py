@@ -527,6 +527,12 @@ class Workspace:
             elif dimensions == {(4, True)}:
                 suffix = "ZM"
             elif len(dimensions) > 1:
+                if context is not None:
+                    context.log(
+                        "Heights and measures were left out, because not all features"
+                        " have them",
+                        "warning",
+                    )
                 conn.execute(
                     sql.SQL("UPDATE {} SET geom = ST_Force2D(geom)").format(target)
                 )

@@ -160,8 +160,8 @@ def locate_points_along_lines(
         sql.SQL(
             "SELECT a.fid, a.geom {attributes} {fields} {copied}"
             " FROM {points} AS a"
-            " CROSS JOIN LATERAL (SELECT ST_Force2D(ST_GeometryN({geom}, 1)) AS geom)"
-            " AS q LEFT JOIN LATERAL ("
+            " CROSS JOIN LATERAL (SELECT ST_Force2D(ST_GeometryN("
+            "ST_CollectionExtract({geom}, 1), 1)) AS geom) AS q LEFT JOIN LATERAL ("
             "SELECT l.line, ST_Distance(l.geom, q.geom) AS distance,"
             " l.start + l.length * ST_LineLocatePoint({line}, q.geom) AS along"
             " FROM {parts} AS l WHERE {limit}"

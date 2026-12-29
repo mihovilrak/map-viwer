@@ -392,7 +392,7 @@ def add_time_to_dates(
     value = sql.SQL("(({})::timestamp + {} * " + INTERVALS[unit] + ")::" + kind).format(
         t.date(field), number
     )
-    return t.store({target: value})
+    return t.store({target: t.possible(field, value)})
 
 
 @tools.tool(
@@ -445,7 +445,7 @@ def convert_time_zone(
     if "without time zone" in t.column(field).type:
         value = sql.SQL("({} AT TIME ZONE {})").format(value, zones[0])
     value = sql.SQL("({} AT TIME ZONE {})").format(value, zones[1])
-    return t.store({target: value})
+    return t.store({target: t.possible(field, value)})
 
 
 @tools.tool(

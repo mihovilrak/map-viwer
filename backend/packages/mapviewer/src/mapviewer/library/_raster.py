@@ -942,6 +942,9 @@ def read_shapes(
             rows = conn.execute(query, {"last": last}).fetchall()
         for fid, text, number in rows:
             geometry = json.loads(text)
+            if geometry["type"].startswith("Multi"):
+                filled = [part for part in geometry["coordinates"] if part]
+                geometry["coordinates"] = filled
             if source != crs:
                 geometry = rasterio.warp.transform_geom(source, crs, geometry)
             yield Shape(fid, geometry, rasterio.features.bounds(geometry), number)
@@ -1314,7 +1317,7 @@ def read_tracks(
     skipped = 0
     crs = layer_crs(layer)
     for shape in read_shapes(ws, layer, crs):
-        parts = shape.geometry["coordinates"]
+        parts = shape.geometry.get("coordinates")  # collections have none
         kind = shape.geometry["type"]
         if kind == "MultiLineString" and len(parts) == 1:
             parts = parts[0]

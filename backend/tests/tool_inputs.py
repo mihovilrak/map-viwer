@@ -228,6 +228,9 @@ VARIANTS = (
 
 TABLE_VARIANTS = ("empty", "one", "empty values", "extreme values")
 
+SECOND_VARIANTS = ("empty", "nothing", "invalid", "mixed", "zm", "degrees")
+"""Difficult layers for all inputs but the first, where fewer things can go wrong."""
+
 
 def _shapes(kind: str, variant: str) -> list[str | None]:
     """Return the geometries of a layer as WKT."""

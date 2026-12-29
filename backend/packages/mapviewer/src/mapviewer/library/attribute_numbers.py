@@ -25,6 +25,7 @@ from mapviewer.library._fields import (
     SEED,
     Rows,
     as_text,
+    check_size,
     new_field,
     numbers,
     overwrite,
@@ -977,6 +978,7 @@ def natural_breaks(
         classes = len(found)
     context.progress(0.3)
     values = [v for v, _ in found]
+    check_size(values)
     limits = natural_limits(values, [n for _, n in found], classes)
     if sampled:
         # Other rows can lie in the gap, so the limit is put in its middle.

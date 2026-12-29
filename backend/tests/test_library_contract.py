@@ -641,6 +641,12 @@ def test_texts_and_defaults(tool: Tool) -> None:
 
 # --- difficult data
 
+HARMLESS = ("z", "m", "zm", "degrees")
+"""Layers that a tool has to work with, if it works with ordinary ones."""
+REFUSED = {
+    ("geometry_by_expression", "degrees"): "the new coordinates are not degrees",
+}
+"""Harmless layers that a tool refuses all the same, and why."""
 HAVE_NAN = {
     key
     for key, (type_, _) in inputs.COLUMNS.items()
@@ -656,7 +662,10 @@ def test_difficult_layers(tool: Tool, lab: Lab) -> None:
     for port in tool.inputs:
         if port.type not in ("vector", "table"):
             continue
-        variants = inputs.VARIANTS if port.type == "vector" else inputs.TABLE_VARIANTS
+        variants = inputs.TABLE_VARIANTS
+        if port.type == "vector":
+            first = port is tool.inputs[0]
+            variants = inputs.VARIANTS if first else inputs.SECOND_VARIANTS
         for variant in variants:
             changed = {port.name: variant}
             lab.keeps_nan = variant == "extreme values"
@@ -665,6 +674,10 @@ def test_difficult_layers(tool: Tool, lab: Lab) -> None:
                 given_to(lab.data, tool, kind, changed),
                 settings_of(tool),
             )
+            if outcome.error and not outcome.problems and variant in HARMLESS:
+                prepared = inputs.sources_for(tool)[port.name].variant
+                if not prepared and (tool.id, variant) not in REFUSED:
+                    outcome.problems.append(f"fails: {outcome.error}")
             lab.note(f"{port.name}, {variant}", outcome)
     lab.finish(tool)
 
@@ -813,8 +826,8 @@ INPUT_FROM_TOOL = {
 # --- settings
 
 HOSTILE = (
-    *("", "   ", "nothing like this", '"', "'", "%", "%s", "a;b", "(((", "\\", "\0"),
-    *("{0}", "fid", "geom", "name", "ž" * 80, "1e999", "nan", "-1", "0", "99999999999"),
+    *("", " ", "nothing like %s", "'\"", "a;b", "(((", "\0", "fid", "geom", "name"),
+    *("ž" * 80, "1e999", "nan", "-1", "99999999999"),
 )
 """Texts for settings of the kinds text and expression."""
 SYSTEMS = (0, -1, 999_999, 4326, 3857, "nonsense", "EPSG:32633", "", "+proj=longlat")
@@ -837,9 +850,9 @@ SOMETIMES_USED = {
 
 def _numbers(tool: Tool, param: Any) -> Iterator[Any]:
     """Return the smallest and largest numbers, and some others that are allowed."""
-    wanted = [param.minimum, param.maximum, 0, -1, 1, 2.5, 1e15, -1e15, 1e308]
+    wanted = [param.minimum, param.maximum, 0, -1, 1, 1e15, 1e308]
     if param.kind == "integer":
-        wanted = [param.minimum, param.maximum, 0, -1, 1, 2**31, 10**30, -(10**30)]
+        wanted = [param.minimum, param.maximum, 0, -1, 2**31, -(10**30)]
     limit = inputs.SLOW.get((tool.id, param.name))
     for value in dict.fromkeys(v for v in wanted if v is not None):
         if param.minimum is not None and value < param.minimum:

@@ -273,7 +273,7 @@ def single_sided_buffer(
         layer,
         f"{side} buffer",
         "line",
-        "ST_Buffer({p}, {distance}, {style})",
+        "ST_Buffer(ST_Force2D({p}), {distance}, {style})",
         result="polygon",
         metric=True,
         merge=True,
