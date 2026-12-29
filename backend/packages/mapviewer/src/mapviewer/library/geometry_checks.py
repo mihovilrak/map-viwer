@@ -25,7 +25,7 @@ TOLERANCE = Param(
 )
 
 
-def _problems(
+def store_problems(
     ws: Workspace,
     context: RunContext,
     query: sql.Composable,
@@ -59,7 +59,7 @@ def check_validity(context: RunContext, layer: Vector) -> Vector:
     problems.
     """
     ws = Workspace.of(context)
-    return _problems(
+    return store_problems(
         ws,
         context,
         sql.SQL(
@@ -90,7 +90,7 @@ def check_self_intersections(context: RunContext, layer: Vector) -> Vector:
     ws = Workspace.of(context)
     # Merging a line with itself cuts it where it meets itself. A place that has
     # more ends of the pieces than of the original parts is such a cut.
-    return _problems(
+    return store_problems(
         ws,
         context,
         sql.SQL(
@@ -128,7 +128,7 @@ def check_duplicate_geometries(context: RunContext, layer: Vector) -> Vector:
     ws = Workspace.of(context)
     layer = r.aligned(ws, context, layer, layer.srid, valid=True)
     attributes, names = ws.attributes(layer, "a")
-    return _problems(
+    return store_problems(
         ws,
         context,
         sql.SQL(
@@ -166,7 +166,7 @@ def check_duplicate_vertices(context: RunContext, layer: Vector) -> Vector:
     Only vertices at exactly the same place are found.
     """
     ws = Workspace.of(context)
-    return _problems(
+    return store_problems(
         ws,
         context,
         sql.SQL(
@@ -243,7 +243,7 @@ def check_features_not_inside(
         only=r.POLYGONS,
         what="boundary",
     )
-    return _problems(
+    return store_problems(
         ws,
         context,
         sql.SQL(
@@ -275,7 +275,7 @@ def _uncovered_points(
 ) -> Vector:
     """Find the points ``d.geom`` of a layer without a match ``o``."""
     r.require(layer, r.POINTS, what="layer")
-    return _problems(
+    return store_problems(
         ws,
         context,
         sql.SQL(
@@ -415,7 +415,7 @@ def check_dangling_line_ends(
     space = r.Space.of(ws, layer.srid)
     parts = line_parts(ws, context, layer)
     near = space.near(ws, context, parts)
-    return _problems(
+    return store_problems(
         ws,
         context,
         sql.SQL(
@@ -453,7 +453,7 @@ def check_undershoots(
     space = r.Space.of(ws, layer.srid)
     parts = line_parts(ws, context, layer)
     near = space.near(ws, context, parts)
-    return _problems(
+    return store_problems(
         ws,
         context,
         sql.SQL(
@@ -488,7 +488,7 @@ def check_pseudo_nodes(context: RunContext, layer: Vector) -> Vector:
     """
     ws = Workspace.of(context)
     parts = line_parts(ws, context, layer)
-    return _problems(
+    return store_problems(
         ws,
         context,
         sql.SQL(
@@ -519,7 +519,7 @@ def check_line_crossings_without_node(context: RunContext, layer: Vector) -> Vec
     """
     ws = Workspace.of(context)
     layer = r.aligned(ws, context, layer, layer.srid, only=r.LINES)
-    return _problems(
+    return store_problems(
         ws,
         context,
         sql.SQL(
@@ -549,7 +549,7 @@ def check_small_segments(
     """Find straight pieces between two vertices that are shorter than a length."""
     ws = Workspace.of(context)
     space = r.Space.of(ws, layer.srid)
-    return _problems(
+    return store_problems(
         ws,
         context,
         sql.SQL(
@@ -594,7 +594,7 @@ def check_overlaps(context: RunContext, layer: Vector, minimum_area: float) -> V
     ws = Workspace.of(context)
     space = r.Space.of(ws, layer.srid)
     layer = r.aligned(ws, context, layer, layer.srid, valid=True, only=r.POLYGONS)
-    return _problems(
+    return store_problems(
         ws,
         context,
         sql.SQL(
@@ -676,7 +676,7 @@ def check_gaps(
     ws = Workspace.of(context)
     space = r.Space.of(ws, layer.srid)
     layer = r.aligned(ws, context, layer, layer.srid, valid=True, only=r.POLYGONS)
-    return _problems(
+    return store_problems(
         ws,
         context,
         sql.SQL(
@@ -700,7 +700,7 @@ def _parts(
 ) -> Vector:
     """Find parts ``d.geom`` of polygons by values calculated for them, ``m``."""
     r.require(layer, r.POLYGONS, what="layer")
-    return _problems(
+    return store_problems(
         ws,
         context,
         sql.SQL(
@@ -834,7 +834,7 @@ def check_holes(
     limit = sql.SQL("true")
     if maximum_area is not None:
         limit = sql.SQL("m.area <= {}").format(sql.Literal(maximum_area))
-    return _problems(
+    return store_problems(
         ws,
         context,
         sql.SQL(
@@ -879,7 +879,7 @@ def check_polygon_coverage(
     layer = r.aligned(ws, context, layer, layer.srid, valid=True, only=r.POLYGONS)
     # An empty layer has no middle to measure in, and nothing to measure.
     metric = ws.metric_srid(layer) if r.count(ws, layer) else layer.srid
-    return _problems(
+    return store_problems(
         ws,
         context,
         sql.SQL(

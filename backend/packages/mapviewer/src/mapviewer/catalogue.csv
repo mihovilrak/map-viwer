@@ -154,12 +154,12 @@ events_from_table_to_lines,Events from table to lines,Vector geometry,Linear ref
 interpolate_measure_at_points,Interpolate measure at points,Vector geometry,Linear referencing,postgis,ST_InterpolatePoint,vector|vector,vector,new|in_place|export,3,M value of the nearest line location
 create_stationing,Create stationing,Vector geometry,Linear referencing,postgis,ST_LineInterpolatePoints|ST_Azimuth,vector,vector,new|export,1,Chainage points with labels and angles
 build_tracks_from_points,Build tracks from points,Vector geometry,Trajectories,postgis,ST_MakePointM|ST_MakeLine,vector,vector,new|export,2,"Lines with time as M, per object"
-check_trajectories,Check trajectories,Vector geometry,Trajectories,postgis,ST_IsValidTrajectory,vector,vector,new|in_place|export,3,Finds tracks whose time goes backwards
-closest_point_of_approach,Closest point of approach,Vector geometry,Trajectories,postgis,ST_ClosestPointOfApproach|ST_DistanceCPA,vector,vector,new|export,3,Where and when two tracks came closest
-tracks_within_distance,Tracks within distance,Vector geometry,Trajectories,postgis,ST_CPAWithin,vector|vector,vector,new|export,3,Track pairs that came within a distance
-track_speed_and_heading,Track speed and heading,Vector geometry,Trajectories,postgresql,lag,vector,vector,new|in_place|export,2,Speed and direction between fixes
-detect_stops,Detect stops,Vector geometry,Trajectories,postgis,ST_ClusterDBSCAN,vector,vector,new|export,2,Places where an object stayed
-split_tracks_at_gaps,Split tracks at gaps,Vector geometry,Trajectories,postgresql,lag,vector,vector,new|export,2,New track after a time or distance gap
+check_trajectories,Check trajectories,Vector geometry,Trajectories,postgis,ST_M,vector,vector,new|export,3,Finds tracks whose time goes backwards
+closest_point_of_approach,Closest point of approach,Vector geometry,Trajectories,numpy,numpy.interp,vector|vector,vector,new|export,3,Where and when two tracks came closest
+tracks_within_distance,Tracks within distance,Vector geometry,Trajectories,numpy,numpy.interp,vector|vector,vector,new|export,3,Track pairs that came within a distance
+track_speed_and_heading,Track speed and heading,Vector geometry,Trajectories,postgresql,lag|ST_Distance|ST_Azimuth,vector,vector,new|in_place|export,2,Speed and direction between fixes
+detect_stops,Detect stops,Vector geometry,Trajectories,numpy,numpy.hypot,vector,vector,new|export,2,Places where an object stayed
+split_tracks_at_gaps,Split tracks at gaps,Vector geometry,Trajectories,postgresql,lag|ST_MakeLine,vector,vector,new|export,2,New track after a time or distance gap
 clip,Clip,Vector overlay and proximity,Overlay,postgis,ST_Intersection,vector|vector,vector,new|in_place|export,1,Keeps parts inside the overlay layer
 clip_by_extent,Clip by extent,Vector overlay and proximity,Overlay,postgis,ST_ClipByBox2D,vector,vector,new|in_place|export,1,Keeps parts inside a rectangle
 intersection,Intersection,Vector overlay and proximity,Overlay,postgis,ST_Intersection,vector|vector,vector,new|export,1,Shared parts with attributes of both
