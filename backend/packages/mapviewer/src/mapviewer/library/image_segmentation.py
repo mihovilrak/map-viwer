@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from typing import Any
 
 import cv2
@@ -689,6 +689,53 @@ def grabcut_foreground(
         return write_whole(context, raster, reader, YES_NO, "foreground", found, valid)
 
 
+def segments(
+    context: RunContext,
+    reader: Reader,
+    chosen: Sequence[int],
+    size: int,
+    smoothness: float,
+) -> tuple[Cells, int]:
+    """Divide an image into segments of similar colour (SLIC).
+
+    Args:
+        context: The run.
+        reader: The image.
+        chosen: Bands to look at.
+        size: Usual width of a segment in cells.
+        smoothness: Higher values give regular segments.
+
+    Returns:
+        The number of the segment of each cell, 0 where there is no data, and how many
+        segments there are.
+    """
+    reader.grid.limit(SMALLER)
+    image, valid = filled_bytes(reader, chosen, context, SMALLER * len(chosen))
+    context.progress(0.1)
+    # OpenCV needs an image that is larger than a segment.
+    size = max(3, min(size, *valid.shape))
+    if min(valid.shape) > size:
+        with opencv():
+            finder = cv2.ximgproc.createSuperpixelSLIC(
+                np.ascontiguousarray(np.moveaxis(image, 0, -1)),
+                cv2.ximgproc.SLIC,
+                size,
+                smoothness,
+            )
+            finder.iterate(10)
+            finder.enforceLabelConnectivity(25)
+            found = finder.getLabels()
+    else:
+        found = np.zeros(valid.shape, np.int32)
+    context.progress(0.5)
+    # Gaps can cut a segment into parts.
+    labels, count = label_regions(found, valid, diagonal=False)
+    if count > 500_000:
+        raise ToolError(f"{count:,} segments are too many; choose a larger size")
+    context.log(f"{count:,} segments")
+    return labels, count
+
+
 @tools.tool(
     "superpixels",
     "Superpixels",
@@ -736,30 +783,8 @@ def superpixels(
     with open_raster(raster) as reader:
         check_amounts(reader)
         chosen = chosen_bands(reader, bands)
-        reader.grid.limit(SMALLER)
-        image, valid = filled_bytes(reader, chosen, context, SMALLER * len(chosen))
-        context.progress(0.1)
-        # OpenCV needs an image that is larger than a segment.
-        size = max(3, min(size, *valid.shape))
-        if min(valid.shape) > size:
-            with opencv():
-                finder = cv2.ximgproc.createSuperpixelSLIC(
-                    np.ascontiguousarray(np.moveaxis(image, 0, -1)),
-                    cv2.ximgproc.SLIC,
-                    size,
-                    smoothness,
-                )
-                finder.iterate(10)
-                finder.enforceLabelConnectivity(25)
-                found = finder.getLabels()
-        else:
-            found = np.zeros(valid.shape, np.int32)
-        context.progress(0.5)
-        # Gaps can cut a segment into parts.
-        labels, count = label_regions(found, valid, diagonal=False)
-        if count > 500_000:
-            raise ToolError(f"{count:,} segments are too many; choose a larger size")
-        context.log(f"{count:,} segments")
+        labels, count = segments(context, reader, chosen, size, smoothness)
+        valid = labels > 0
         numbers = labels[valid]
         cells = np.bincount(numbers, minlength=count + 1)[1:]
         areas = true_areas(labels, count, reader.grid)
