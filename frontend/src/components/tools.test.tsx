@@ -383,6 +383,18 @@ describe("ToolDialog", () => {
     });
   });
 
+  it("takes only model files as models", async () => {
+    await openDialog({
+      ...bufferTool,
+      inputs: [toolPort("model", "model")],
+      params: [],
+    });
+    expect(screen.getByLabelText("File for Model")).toHaveAttribute(
+      "accept",
+      ".mvmodel",
+    );
+  });
+
   it("refuses files that do not fit or cannot be sent", async () => {
     await openDialog();
     axiosSpies.post.mockResolvedValueOnce({

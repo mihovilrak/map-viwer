@@ -91,7 +91,7 @@ def test_delivery_fits_the_output(tools: list[dict[str, str]]) -> None:
         else:
             expected = {
                 "file": {"export"},
-                "model": {"new", "export"},
+                "model": {"export"},
                 "report": {"report", "export"},
                 "selection": {"selection"},
             }

@@ -53,6 +53,9 @@ _DRIVERS: dict[str, tuple[str, ...]] = {
 }
 """GDAL drivers by file extension."""
 
+MODEL_SUFFIX = ".mvmodel"
+"""Extension of model files, which the machine learning tools make and read."""
+
 ZIP_DATASETS = (".shp", ".gpkg", ".fgb", ".geojson", ".json", ".kml", ".gml")
 ZIP_DATASETS += (".gpx", ".dxf")
 """Vector files that are looked for in a zip archive, the best first."""
