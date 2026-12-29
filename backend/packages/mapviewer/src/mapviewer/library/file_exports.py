@@ -396,14 +396,26 @@ _ENCODINGS = {
             maximum=15,
             help="Of the coordinates; 7 for degrees and 3 for metres if empty",
         ),
-        Param("delimiter", "choice", "comma", choices=tuple(_DELIMITERS)),
+        Param(
+            "delimiter",
+            "choice",
+            "comma",
+            choices=tuple(_DELIMITERS),
+            help="Character between the columns",
+        ),
         Param(
             "decimal_comma",
             "boolean",
             False,
             help="Write 1,5 and not 1.5; choose the semicolon as delimiter too",
         ),
-        Param("encoding", "choice", "UTF-8 for Excel", choices=tuple(_ENCODINGS)),
+        Param(
+            "encoding",
+            "choice",
+            "UTF-8 for Excel",
+            choices=tuple(_ENCODINGS),
+            help="How letters such as č are stored; Excel needs a mark for UTF-8",
+        ),
     ],
 )
 def export_to_csv(

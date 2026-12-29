@@ -926,8 +926,8 @@ class Data:
         """Return a raster.
 
         Args:
-            kind: ``heights``, ``four bands``, ``classes``, ``picture``, or ``@`` and the
-                name of an input of the hydrology tools.
+            kind: ``heights``, ``four bands``, ``classes``, ``picture``, or ``@`` and
+                the name of an input of the hydrology tools.
             variant: One of :data:`RASTER_VARIANTS`; an ordinary raster if empty.
         """
         if kind.startswith("@"):

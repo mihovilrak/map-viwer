@@ -107,7 +107,13 @@ def _picture_bands(reader: Reader) -> list[int]:
     inputs=[RASTER],
     outputs=[Port("result", "file")],
     params=[
-        Param("format", "choice", "GeoTIFF", choices=tuple(FORMATS)),
+        Param(
+            "format",
+            "choice",
+            "GeoTIFF",
+            choices=tuple(FORMATS),
+            help="Format of the new file",
+        ),
         Param(
             "quality",
             "integer",

@@ -205,7 +205,13 @@ def _points_in_polygons(
             minimum=0,
             help="Number of points, for each polygon or each square kilometre",
         ),
-        Param("per", "choice", "polygon", choices=("polygon", "square kilometre")),
+        Param(
+            "per",
+            "choice",
+            "polygon",
+            choices=("polygon", "square kilometre"),
+            help="What the number of points is for",
+        ),
         Param(
             "count_field",
             "field",

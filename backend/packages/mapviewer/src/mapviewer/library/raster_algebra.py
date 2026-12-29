@@ -343,7 +343,13 @@ COMPARISONS = {
     outputs=[RESULT],
     params=[
         BAND,
-        Param("comparison", "choice", "greater than", choices=tuple(COMPARISONS)),
+        Param(
+            "comparison",
+            "choice",
+            "greater than",
+            choices=tuple(COMPARISONS),
+            help="What the cells have to be to get a 1",
+        ),
         Param("value", "number", help="Value to compare the cells with"),
     ],
 )

@@ -95,7 +95,13 @@ def collect_to_multipart(
     inputs=[LAYER],
     outputs=[RESULT],
     params=[
-        Param("keep", "choice", "polygons", choices=("points", "lines", "polygons"))
+        Param(
+            "keep",
+            "choice",
+            "polygons",
+            choices=("points", "lines", "polygons"),
+            help="Kind of parts to keep",
+        )
     ],
 )
 def extract_geometry_type(context: RunContext, layer: Vector, keep: str) -> Vector:

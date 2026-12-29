@@ -24,7 +24,7 @@ from mapviewer.postgis import Workspace
 from mapviewer.text_tables import MAX_COLUMNS, inspect_csv, to_csv
 from mapviewer.tools import Param, Port
 
-FILE = Port("file", "file")
+FILE = Port("file", "file", help="Uploaded file to read")
 
 VECTOR_FILES = (*ZIP_DATASETS, ".kmz")
 RASTER_FILES = (".tif", ".tiff", ".geotiff", ".img", ".jp2", ".asc", ".hgt")

@@ -106,7 +106,13 @@ ALGORITHM = Param(
     outputs=[RESULT],
     params=[
         BAND,
-        Param("unit", "choice", "degrees", choices=("degrees", "percent")),
+        Param(
+            "unit",
+            "choice",
+            "degrees",
+            choices=("degrees", "percent"),
+            help="100 percent is 45 degrees",
+        ),
         FACTOR,
         ALGORITHM,
     ],

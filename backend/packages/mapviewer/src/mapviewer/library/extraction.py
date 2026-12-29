@@ -190,7 +190,14 @@ def extract_selected_features(context: RunContext, layer: Vector) -> Vector:
     "Extract by geometry type",
     inputs=[LAYER],
     outputs=[r.RESULT],
-    params=[Param("geometry_type", "choice", choices=("points", "lines", "polygons"))],
+    params=[
+        Param(
+            "geometry_type",
+            "choice",
+            choices=("points", "lines", "polygons"),
+            help="Kind of features to extract",
+        )
+    ],
 )
 def extract_by_geometry_type(
     context: RunContext, layer: Vector, geometry_type: str
@@ -277,7 +284,13 @@ def _sort_order(ws: Workspace, layer: Vector, field: str, down: bool) -> sql.Com
     params=[
         Param("group_field", "field", help="One feature for each value"),
         Param("order_field", "field", None, help="Sort by it; by the id if empty"),
-        Param("keep", "choice", "first", choices=("first", "last")),
+        Param(
+            "keep",
+            "choice",
+            "first",
+            choices=("first", "last"),
+            help="Which feature of each group to keep",
+        ),
     ],
 )
 def extract_first_or_last_per_group(

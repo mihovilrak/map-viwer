@@ -545,7 +545,9 @@ def clouds(
             help="For other quality bands: values or bits (from 0) to hide, separated"
             " by commas",
         ),
-        Param("hide_water", "boolean", False),
+        Param(
+            "hide_water", "boolean", False, help="Water, if the quality band marks it"
+        ),
         Param("hide_snow", "boolean", False, help="Snow and ice"),
     ],
 )

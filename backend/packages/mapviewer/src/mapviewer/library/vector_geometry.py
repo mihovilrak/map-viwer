@@ -47,8 +47,20 @@ SEGMENTS = Param(
     params=[
         Param("distance", "number", help="Metres; negative values shrink polygons"),
         SEGMENTS,
-        Param("cap", "choice", "round", choices=("round", "flat", "square")),
-        Param("join", "choice", "round", choices=("round", "mitre", "bevel")),
+        Param(
+            "cap",
+            "choice",
+            "round",
+            choices=("round", "flat", "square"),
+            help="Shape of the ends of lines, and of buffers of points",
+        ),
+        Param(
+            "join",
+            "choice",
+            "round",
+            choices=("round", "mitre", "bevel"),
+            help="Shape of the corners",
+        ),
         Param("dissolve", "boolean", False, help="Merge all buffers into one"),
     ],
 )
@@ -234,7 +246,13 @@ def multi_ring_buffer(
             help="Seen in the direction of the line",
         ),
         SEGMENTS,
-        Param("join", "choice", "round", choices=("round", "mitre", "bevel")),
+        Param(
+            "join",
+            "choice",
+            "round",
+            choices=("round", "mitre", "bevel"),
+            help="Shape of the corners",
+        ),
     ],
 )
 def single_sided_buffer(

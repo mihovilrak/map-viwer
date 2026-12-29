@@ -64,7 +64,13 @@ _MANY_VALUES = 1_000_000
     inputs=[Port("rasters", "raster", many=True, help="The first one sets the cells")],
     outputs=[Port("result", "raster")],
     params=[
-        Param("statistic", "choice", "mean", choices=CELL_STATISTICS),
+        Param(
+            "statistic",
+            "choice",
+            "mean",
+            choices=CELL_STATISTICS,
+            help="What to calculate from the values at the same place",
+        ),
         BAND,
         Param(
             "skip_empty",
@@ -573,6 +579,7 @@ def cross_tabulate_rasters(
             "choice",
             "square metres",
             choices=("square metres", "hectares", "cells"),
+            help="Unit of the areas in the table",
         ),
     ],
 )
