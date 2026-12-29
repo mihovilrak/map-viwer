@@ -167,7 +167,10 @@ class Lab:
                 outcome.outputs = tool.run(given, settings, context)
         except ToolError as exc:
             outcome.error = str(exc)
-            outcome.missing = "in the database; it has" in outcome.error
+            outcome.missing = any(
+                text in outcome.error
+                for text in ("in the database; it has", "This server cannot write")
+            )
             self._check_error(exc, outcome)
         except Exception as exc:
             outcome.error = f"{type(exc).__name__}: {exc}"
@@ -700,6 +703,7 @@ def test_odd_names(tool: Tool, lab: Lab) -> None:
 
 OWN_NAMES = {
     "copy_field": "overwrites the field, as its help says",
+    "field_calculator": "overwrites the field, as its help says",
     "extract_date_parts": "has a setting for the start of the names",
     "split_text_to_fields": "has a setting for the start of the names",
     "rename_fields": "the user chooses the names",

@@ -235,6 +235,10 @@ class TestWorkspace:
             ToolError, match=r"^GDAL stopped with an error \(gdalinfo\)"
         ):
             workspace.run_program(["gdalinfo", "/no such file"], context)
+        with pytest.raises(ToolError, match="cannot write files of the type Nope"):
+            workspace.run_program(
+                ["gdal_translate", "-of", "Nope", "/dev/null", "/dev/null"], context
+            )
 
     def test_cleanup(self, workspace: Workspace, make_vector: MakeVector) -> None:
         kept, dropped = make_vector("POINT(0 0)"), make_vector("POINT(0 0)")

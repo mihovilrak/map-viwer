@@ -325,6 +325,22 @@ def test_find_across_the_date_line(
     assert "EPSG:3460" in [row[0] for row in report.tables[0].rows]
 
 
+def test_find_in_a_large_place(make_vector: MakeVector, context: RunContext) -> None:
+    layer = make_vector("POINT(500000 5000000)", srid=3765)
+    with pytest.raises(ToolError, match="too large to tell them apart"):
+        tools.find_projection(layer, extent=(-1e30, -1e30, 1e30, 1e30), context=context)
+    lists = [
+        tools.find_projection(
+            layer, longitude=16, latitude=45, within=700, limit=limit, context=context
+        )
+        .tables[0]
+        .rows
+        for limit in (2, 100)
+    ]
+    assert len(lists[0]) == 2 < len(lists[1])
+    assert lists[1][:2] == lists[0]
+
+
 def test_find_nothing(make_vector: MakeVector, context: RunContext) -> None:
     layer = make_vector("POINT(1 90000000)", srid=3765)
     report = tools.find_projection(
