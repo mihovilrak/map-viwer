@@ -15,6 +15,9 @@ dependencies = [
     "rio-tiler>=9.6,<10",
     "sqlalchemy>=2.1",
     "uvicorn[standard]>=0.58",
+    "scipy>=1.18",
+    "scikit-learn>=1.10",
+    "opencv-contrib-python-headless>=5.1",
 ]
 
 [dependency-groups]
