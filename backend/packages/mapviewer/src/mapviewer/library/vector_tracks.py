@@ -579,22 +579,26 @@ def detect_stops(
     names = [] if object_field is None else [object_field]
     key: sql.Composable = sql.SQL("")
     if object_field is not None:
-        key = sql.SQL(", (array_agg({} ORDER BY p.n))[1] AS {}").format(
+        key = sql.SQL(", {} AS {}").format(
             identifier("a", object_field), identifier(object_field)
         )
-    time = identifier("a", time_field)
     context.log(f"{len(first)} stops")
     return ws.create_vector(
         sql.SQL(
-            "SELECT {place} AS geom {key} {fields} FROM ({fixes}) AS p"
+            "SELECT {place} AS geom {key} {fields} FROM (SELECT s.first,"
+            " (array_agg(p.fid ORDER BY p.n))[1] AS fid, avg(ST_X(p.geom)) AS x,"
+            " avg(ST_Y(p.geom)) AS y, min({time}) AS start, max({time}) AS last,"
+            " max(p.t) - min(p.t) AS seconds, count(*)::integer AS points"
+            " FROM ({fixes}) AS p"
             " JOIN unnest(%(first)s::bigint[], %(last)s::bigint[]) AS s(first, last)"
             " ON p.n BETWEEN s.first AND s.last JOIN {layer} AS a ON a.fid = p.fid"
-            " GROUP BY s.first ORDER BY s.first"
+            " GROUP BY s.first) AS q JOIN {layer} AS a ON a.fid = q.fid"
+            " ORDER BY q.first"
         ).format(
             place=transformed(
-                sql.SQL(
-                    "ST_SetSRID(ST_MakePoint(avg(ST_X(p.geom)), avg(ST_Y(p.geom))), {})"
-                ).format(sql.Literal(metric)),
+                sql.SQL("ST_SetSRID(ST_MakePoint(q.x, q.y), {})").format(
+                    sql.Literal(metric)
+                ),
                 metric,
                 layer.srid,
             ),
@@ -602,13 +606,14 @@ def detect_stops(
             fields=added_fields(
                 names,
                 {
-                    "start_time": "min({time})",
-                    "end_time": "max({time})",
-                    "minutes": "(max(p.t) - min(p.t)) / 60",
-                    "points": "count(*)::integer",
+                    "start_time": "q.start",
+                    "end_time": "q.last",
+                    "minutes": "q.seconds / 60",
+                    "points": "q.points",
                 },
-                {"time": time},
+                {},
             ),
+            time=identifier("a", time_field),
             fixes=fixes,
             layer=ws.relation(layer),
         ),

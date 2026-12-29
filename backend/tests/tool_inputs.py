@@ -956,7 +956,7 @@ UNITS_OF_THE_LAYER: dict[str, str] = {
     "assign_points_to_facilities": "several assignments are as good",
     "isochrone_contours": "the cells are at other places",
     **dict.fromkeys(
-        ("split_with_lines", "node_lines"),
+        ("split_with_lines", "node_lines", "constrained_triangulation"),
         "places on a line are a tiny bit beside it in another system",
     ),
     **dict.fromkeys(

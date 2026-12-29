@@ -94,13 +94,13 @@ force_counter_clockwise_outer_rings,Force counter-clockwise outer rings,Vector g
 force_clockwise_outer_rings,Force clockwise outer rings,Vector geometry,Polygons,postgis,ST_ForcePolygonCW,vector,vector,new|in_place|export,2,Orients rings clockwise
 convex_partition,Convex partition,Vector geometry,Polygons,numpy,ST_TriangulatePolygon|numpy.unique,vector,vector,new|export,3,Splits a polygon into convex parts
 monotone_partition,Monotone partition,Vector geometry,Polygons,numpy,ST_TriangulatePolygon|numpy.unique,vector,vector,new|export,3,Splits a polygon into monotone parts
-alpha_shape,Alpha shape,Vector geometry,Polygons,sfcgal,CG_AlphaShape,vector,vector,new|export,2,Hull controlled by an alpha value
-optimal_alpha_shape,Optimal alpha shape,Vector geometry,Polygons,sfcgal,CG_OptimalAlphaShape,vector,vector,new|export,2,Hull with an automatic alpha value
+alpha_shape,Alpha shape,Vector geometry,Polygons,scipy,scipy.spatial.Delaunay|ST_BuildArea,vector,vector,new|export,2,Hull whose detail is a radius in metres
+optimal_alpha_shape,Optimal alpha shape,Vector geometry,Polygons,scipy,scipy.spatial.Delaunay|ST_BuildArea,vector,vector,new|export,2,Closest hull in one piece with all points
 minkowski_sum,Minkowski sum,Vector geometry,Polygons,numpy,ST_TriangulatePolygon|ST_ConvexHull|ST_UnaryUnion,vector|vector,vector,new|export,3,Sweeps one shape along another
 voronoi_polygons,Voronoi polygons,Vector geometry,Tessellation,postgis,ST_VoronoiPolygons,vector,vector,new|export,1,Area closest to each point
 voronoi_lines,Voronoi lines,Vector geometry,Tessellation,postgis,ST_VoronoiLines,vector,vector,new|export,2,Edges between Voronoi cells
 delaunay_triangulation,Delaunay triangulation,Vector geometry,Tessellation,postgis,ST_DelaunayTriangles,vector,vector,new|export,1,Triangles between points
-constrained_triangulation,Constrained triangulation,Vector geometry,Tessellation,sfcgal,CG_ConstrainedDelaunayTriangles,vector,vector,new|export,3,Triangles that keep the input edges
+constrained_triangulation,Constrained triangulation,Vector geometry,Tessellation,scipy,scipy.spatial.Delaunay|ST_UnaryUnion,vector,vector,new|export,3,Triangles that keep the input edges
 triangulate_polygons,Triangulate polygons,Vector geometry,Tessellation,postgis,ST_TriangulatePolygon,vector,vector,new|export,2,Fills polygons with triangles
 multipart_to_singleparts,Multipart to singleparts,Vector geometry,Geometry type and dimensions,postgis,ST_Dump,vector,vector,new|export,1,One feature per part
 collect_to_multipart,Collect to multipart,Vector geometry,Geometry type and dimensions,postgis,ST_Collect,vector,vector,new|export,1,Groups features into multipart features

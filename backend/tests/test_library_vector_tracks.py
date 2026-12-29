@@ -199,7 +199,7 @@ def test_closest_point_of_approach(
     pair = "(SELECT ST_GeometryN(o.geom, 1) FROM {} AS o WHERE o.fid = {})"
     for one, other, _, time, distance, *_ in rows:
         a, b = (
-            sql.SQL(pair).format(workspace.relation(layer), sql.Literal(n))  # ty: ignore[invalid-argument-type]
+            sql.SQL(pair).format(workspace.relation(layer), sql.Literal(n))
             for n in (one, other)
         )
         query = sql.SQL(
@@ -409,6 +409,21 @@ def test_detect_stops(
     assert read_rows(workspace, short, "minutes") == [(8,), (2,), (7,)]
     narrow = tools.detect_stops(layer, distance=12, context=context, **settings)
     assert read_rows(workspace, narrow, "who") == [("b",)]
+    # The name can be anything, such as an empty list.
+    listed = workspace.create_vector(
+        sql.SQL("SELECT *, '{{}}'::text[] AS names FROM {}").format(
+            workspace.relation(
+                tools.extract_by_expression(
+                    layer, expression="who = 'a'", context=context
+                )
+            )
+        ),
+        srid=layer.srid,
+    )
+    stops = tools.detect_stops(
+        listed, time_field="at %", object_field="names", context=context
+    )
+    assert read_rows(workspace, stops, "names, points") == [([], 3)]
     # Without the object, the positions of both are one track.
     mixed = tools.detect_stops(layer, time_field="at %", context=context)
     assert read_rows(workspace, mixed, "fid") == []
