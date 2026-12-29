@@ -474,7 +474,7 @@ def mean_shift_filter(
 
     One to three bands can be used. The result has values from 0 to 255; other types
     than 8 bit are first stretched from the lowest to the highest value. Cells that are
-    empty in one of the bands stay empty; those around them see the nearest colour there.
+    empty in one band stay empty; those around them see the nearest colour there.
     """
     with open_raster(raster) as reader:
         check_amounts(reader)

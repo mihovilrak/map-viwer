@@ -43,14 +43,28 @@ AMOUNTS: list[tuple[str, dict[str, Any]]] = [
     ("remove_stripes", {"direction": "columns"}),
     ("inpaint_gaps", {}),
     ("haze_removal", {"radius": 1}),
+    ("morphological_gradient", {}),
+    ("top_hat", {"radius": 2}),
+    ("black_hat", {"radius": 2, "shape": "circle"}),
 ]
 """Tools for brightness, that refuse classes, with settings for small images."""
 
-MASKS: list[tuple[str, dict[str, Any]]] = []
+MASKS: list[tuple[str, dict[str, Any]]] = [
+    ("erode", {}),
+    ("dilate", {"radius": 3, "shape": "circle"}),
+    ("open", {"radius": 2}),
+    ("close", {"radius": 1, "shape": "cross"}),
+    ("fill_mask_holes", {}),
+    ("remove_small_objects", {}),
+    ("skeletonize", {}),
+]
 """Tools that also work on masks and classes."""
 
-FILLING = {"inpaint_gaps"}
+FILLING = {"inpaint_gaps", "fill_mask_holes"}
 """Tools that may put values into empty cells."""
+
+SHAPES = {"skeletonize"}
+"""Tools that draw something new inside of an even area."""
 
 ALL = AMOUNTS + MASKS
 
@@ -175,7 +189,7 @@ def test_constant_images(
     result = attempt(id_, raster, params, run)
     if isinstance(result, str):
         assert "same value" in result
-    else:
+    elif id_ not in SHAPES:
         # Nothing changes in the image, so nothing may appear in the result.
         assert np.ptp(bands(result), axis=(1, 2)).max() < 1e-9
 

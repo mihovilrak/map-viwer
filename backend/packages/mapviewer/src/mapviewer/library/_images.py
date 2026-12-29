@@ -37,6 +37,7 @@ from mapviewer.context import RunContext
 from mapviewer.data import Raster
 from mapviewer.errors import ToolError
 from mapviewer.library._raster import (
+    IN_MEMORY,
     NAN,
     Grid,
     Layout,
@@ -189,6 +190,50 @@ def read_whole(
     if not valid.any():
         raise ToolError(f"{reader.name} has no cells with data")
     return cells, valid
+
+
+def read_mask(reader: Reader, band: int, limit: int = IN_MEMORY) -> tuple[Cells, Cells]:
+    """Read a mask.
+
+    Returns:
+        Which cells belong to objects (another value than 0), and which have data.
+    """
+    reader.check_band(band)
+    reader.grid.limit(limit)
+    data, valid = reader.raw(reader.grid.window, [band])
+    if not valid.any():
+        raise ToolError(f"{reader.name} has no cells with data")
+    return (data[0] != 0) & valid[0], valid[0]
+
+
+def components(mask: Cells, diagonal: bool) -> tuple[Cells, Cells]:
+    """Number the connected groups of cells in a mask.
+
+    Args:
+        mask: Which cells to number.
+        diagonal: Whether cells that touch at a corner are connected.
+
+    Returns:
+        The numbers from 1, 0 elsewhere, in the order of the first cell by rows; and
+        for each group its first column, first row, width, height and cells.
+    """
+    with opencv():
+        count, labels, stats, _ = cv2.connectedComponentsWithStats(
+            mask.astype(np.uint8), connectivity=8 if diagonal else 4, ltype=cv2.CV_32S
+        )
+    if count < 2:
+        return labels, np.zeros((0, 5), np.int32)
+    # OpenCV's order depends on its method.
+    top = stats[1:, cv2.CC_STAT_TOP]
+    first = np.full(count, mask.size, np.int64)
+    rows, columns = np.nonzero(mask)
+    found = labels[rows, columns]
+    starts = rows == stats[found, cv2.CC_STAT_TOP]
+    np.minimum.at(first, found[starts], columns[starts])
+    order = np.lexsort((first[1:], top))
+    numbers = np.zeros(count, np.int32)
+    numbers[order + 1] = np.arange(1, count)
+    return numbers[labels], stats[1:][order]
 
 
 def blocks(grid: Grid, context: RunContext) -> Iterator[Window]:
