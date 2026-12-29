@@ -360,7 +360,8 @@ def compare_with_value(
 
         def part(window: Window) -> tuple[Cells, Cells]:
             values = reader.read(band, window)
-            limit = values.dtype.type(value)  # 0.1 is another number in 32 bit
+            with np.errstate(over="ignore"):
+                limit = values.dtype.type(value)  # 0.1 is another number in 32 bit
             return COMPARISONS[comparison](values, limit), ~np.isnan(values)
 
         return write(

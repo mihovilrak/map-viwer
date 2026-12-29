@@ -98,6 +98,8 @@ def to_type(values: Cells, dtype: Any) -> tuple[Cells, Cells]:
     """
     dtype = np.dtype(dtype)
     if dtype.kind == "f":
+        if np.can_cast(values.dtype, dtype):
+            return values.astype(dtype), np.isinf(values)
         limit = float(np.finfo(dtype).max)
         outside = np.abs(values) > limit
         return np.clip(values, -limit, limit).astype(dtype), outside
@@ -972,6 +974,8 @@ def contour_levels(
         interval: Height of a band.
         base: A limit to count from.
     """
+    # Only the rest counts. A base far away would leave no digits for the interval.
+    base = math.fmod(base, interval)
     first = math.floor((minimum - base) / interval)
     while base + first * interval > minimum:
         first -= 1

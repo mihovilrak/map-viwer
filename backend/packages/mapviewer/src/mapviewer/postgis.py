@@ -262,14 +262,14 @@ class Workspace:
         except psycopg.errors.QueryCanceled:
             raise ToolError("The operation took too long") from None
         except (
-            psycopg.errors.DataError,
+            psycopg.DataError,
             psycopg.errors.IntegrityError,
             psycopg.errors.InternalError_,
             psycopg.errors.UndefinedColumn,
             psycopg.errors.UndefinedFunction,
             psycopg.errors.DatatypeMismatch,
         ) as exc:
-            raise ToolError(exc.diag.message_primary or str(exc)) from exc
+            raise ToolError(_message(exc)) from exc
 
     def relation(self, data: Table) -> sql.Composable:
         """Return the rows of a table for a ``FROM`` clause, without alias.
@@ -508,10 +508,14 @@ class Workspace:
                 ).rowcount
             kinds = conn.execute(
                 sql.SQL(
-                    "SELECT DISTINCT GeometryType(geom), ST_NDims(geom), ST_HasM(geom)"
-                    " FROM {} WHERE geom IS NOT NULL"
+                    "SELECT GeometryType(geom), ST_NDims(geom), ST_HasM(geom), bool_or("
+                    "'Infinity' IN (ST_XMax(geom), ST_YMax(geom),"
+                    " -ST_XMin(geom), -ST_YMin(geom)))"
+                    " FROM {} WHERE geom IS NOT NULL GROUP BY 1, 2, 3"
                 ).format(target)
             ).fetchall()
+            if any(row[3] for row in kinds):
+                raise ToolError("The result has coordinates that are too large")
             geom_type = _common_type([row[0] for row in kinds])
             dimensions = {(row[1], row[2]) for row in kinds}
             suffix = ""
@@ -835,6 +839,42 @@ class Workspace:
                         )
                     )
             self._tables.clear()
+
+
+def _message(exc: psycopg.Error) -> str:
+    """Say in plain words what is wrong with the data or the settings.
+
+    The message of the database itself is only used if there is no better one; it stays
+    available as the cause of the error.
+    """
+    text = exc.diag.message_primary or str(exc)
+    if isinstance(exc, psycopg.errors.InvalidRegularExpression):
+        reason = text.partition(": ")[2] or text
+        return f"The pattern is not a valid regular expression: {reason}"
+    if isinstance(exc, psycopg.errors.DivisionByZero):
+        return "The calculation divides by zero"
+    if (
+        isinstance(
+            exc,
+            psycopg.errors.DatetimeFieldOverflow | psycopg.errors.IntervalFieldOverflow,
+        )
+        or "year 1" in text
+        or text.startswith(("timestamp out of", "date out of", "interval out of"))
+    ):
+        return "A date is out of range; only the years 1 to 9999 can be used"
+    if isinstance(exc, psycopg.errors.NumericValueOutOfRange):
+        return "A number in the data or the settings is too large to calculate with"
+    if isinstance(exc, psycopg.errors.InternalError_):
+        # Errors of PostGIS and its libraries do not have codes of their own.
+        if text.startswith(("transform", "Geohash", "Coordinate values")):
+            return "Some coordinates are outside of the area of the coordinate system"
+        if text.startswith("parse error"):
+            return "A text is not a valid geometry"
+        return (
+            "Some geometries are not valid, so the calculation failed; repair them with"
+            ' "Fix geometries" first'
+        )
+    return text
 
 
 def _common_type(types: Sequence[str]) -> str:

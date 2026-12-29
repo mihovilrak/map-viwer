@@ -352,6 +352,8 @@ def lattice(
     only_at_features: bool,
 ) -> Vector:
     """Create points at a spacing, up to the edge of the area minus the inset."""
+    if start[0] > area.east - inset or start[1] > area.north - inset:
+        raise ToolError("The area is too small for this spacing")
     columns = math.floor((area.east - inset - start[0]) / spacing[0] + 1e-9)
     rows = math.floor((area.north - inset - start[1]) / spacing[1] + 1e-9)
     if columns < 0 or rows < 0:

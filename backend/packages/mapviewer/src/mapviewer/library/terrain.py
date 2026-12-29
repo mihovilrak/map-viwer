@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import math
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -44,6 +45,8 @@ FACTOR = Param(
     "height_factor",
     "number",
     1,
+    minimum=-1e6,
+    maximum=1e6,
     help="Turns heights into metres: 0.3048 if they are in feet; larger numbers"
     " exaggerate the relief",
 )
@@ -525,7 +528,8 @@ def contour_lines(
     from the base, get a line. Noisy height models give ragged lines: smooth them first.
     """
     _limits(context, heights, band, interval)
-    options = ["-i", repr(interval), "-off", repr(base), "-a", "height"]
+    offset = math.fmod(base, interval)
+    options = ["-i", repr(interval), "-off", repr(offset), "-a", "height"]
     rows = _contours(context, heights, band, options)
     with open_raster(heights) as reader:
         crs = reader.grid.crs
@@ -749,6 +753,7 @@ TARGET = Param(
             "number",
             10_000,
             minimum=1,
+            maximum=1e8,
             help="How far to look, in metres",
         ),
     ],
@@ -778,6 +783,9 @@ def viewshed(
         raise ToolError(f"{len(found.fids)} points are too many; select up to 100")
     seen = np.zeros((grid.height, grid.width), bool)
     used = 0
+    # The program reserves memory for the whole distance.
+    diagonal = math.hypot(grid.width * grid.size[0], grid.height * grid.size[1])
+    reach = min(maximum_distance, diagonal + 2 * max(grid.size))
     with open_raster(source) as reader:
         for number, cell in enumerate(found.cells(grid).tolist()):
             context.progress(0.3 + 0.6 * number / len(found.fids))
@@ -804,7 +812,7 @@ def viewshed(
                     "-tz",
                     repr(target_height),
                     "-md",
-                    repr(maximum_distance),
+                    repr(reach),
                     "-vv",
                     "1",
                     "-iv",

@@ -688,8 +688,22 @@ def _plain(value: float | None) -> float | None:
             "band", "integer", None, minimum=1, help="Number of the band; empty for all"
         ),
         Param("classes", "integer", 50, minimum=2, maximum=1000, help="Number of bars"),
-        Param("minimum", "number", None, help="Empty for the lowest value"),
-        Param("maximum", "number", None, help="Empty for the highest value"),
+        Param(
+            "minimum",
+            "number",
+            None,
+            minimum=-1e300,
+            maximum=1e300,
+            help="Empty for the lowest value",
+        ),
+        Param(
+            "maximum",
+            "number",
+            None,
+            minimum=-1e300,
+            maximum=1e300,
+            help="Empty for the highest value",
+        ),
     ],
 )
 def raster_histogram(
@@ -831,7 +845,17 @@ def count_values(
     "Raster surface volume",
     inputs=[Port("raster", "raster", help="Heights in metres")],
     outputs=[REPORT],
-    params=[BAND, Param("level", "number", 0, help="Height of the level, in metres")],
+    params=[
+        BAND,
+        Param(
+            "level",
+            "number",
+            0,
+            minimum=-1e9,
+            maximum=1e9,
+            help="Height of the level, in metres",
+        ),
+    ],
 )
 def raster_surface_volume(
     context: RunContext, raster: Raster, band: int, level: float

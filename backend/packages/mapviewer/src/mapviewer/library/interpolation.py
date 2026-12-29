@@ -33,7 +33,7 @@ from mapviewer.tools import Param, Port, tools
 POINTS = Port("points", "vector", help="Points with a measured value")
 RESULT = Port("result", "raster")
 FIELD = Param("field", "field", help="Number field of the points to interpolate")
-CELL_SIZE = Param("cell_size", "number", 10, minimum=1e-6, help="Metres")
+CELL_SIZE = Param("cell_size", "number", 10, minimum=1e-6, maximum=1e7, help="Metres")
 MARGIN = Param(
     "margin",
     "number",

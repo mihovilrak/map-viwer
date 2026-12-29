@@ -113,6 +113,7 @@ def _add_clusters(
             "integer",
             5,
             minimum=1,
+            maximum=1_000_000,
             help="Features needed within the distance, including the feature itself",
         ),
     ],

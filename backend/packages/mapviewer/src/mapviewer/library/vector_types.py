@@ -267,7 +267,14 @@ def remove_null_geometries(context: RunContext, layer: Vector) -> Vector:
             0.0,
             help="Height for vertices outside the raster or where it has no data",
         ),
-        Param("factor", "number", 1.0, help="Raster values are multiplied by it"),
+        Param(
+            "factor",
+            "number",
+            1.0,
+            minimum=-1e6,
+            maximum=1e6,
+            help="Raster values are multiplied by it",
+        ),
     ],
 )
 def drape_on_raster(

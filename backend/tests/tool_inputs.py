@@ -9,7 +9,7 @@ by :data:`FIELDS`. Add to one of these tables if a tool needs more:
   :data:`COLUMNS`), ``{num:q}`` the same in double quotes, for lists and expressions.
 * :data:`INPUTS`: which test data an input gets, such as ``lines`` or ``classes``.
 * :data:`TOGETHER`: settings that a choice needs, such as x and y for "point".
-* :data:`SLOW`: the largest value to try, if the maximum of a setting takes too long.
+* :data:`SLOW`: values to try for a setting that takes too long with extreme ones.
 """
 
 from __future__ import annotations
@@ -575,11 +575,39 @@ TOGETHER: dict[tuple[str, str, Any], dict[str, Any]] = {
     ("rotate", "around", "point"): {"x": X, "y": Y},
     ("scale", "around", "point"): {"x": X, "y": Y},
     ("fill_empty_values", "fill_with", "other field"): {"other_field": "{whole}"},
+    ("change_field_type", "type", "date"): {"fields": "{day:q}"},
+    ("change_field_type", "type", "datetime"): {"fields": "{until:q}"},
+    ("number_to_text", "thousands_separator", "point"): {"decimal_separator": "comma"},
+    ("time_series_chart", "period", "minute"): {"date_field": "{until}"},
+    ("export_to_csv", "decimal_comma", True): {"delimiter": "semicolon"},
+    ("compress_raster", "method", "JPEG"): {},
+    ("import_from_url", "format", "Shapefile (zip)"): {"url": "/towns.zip"},
+    ("import_from_url", "format", "CSV"): {"url": "/points.csv"},
+    ("import_from_url", "format", "GPX"): {"url": "/trip.gpx"},
+    ("global_morans_i", "neighbourhood", "within distance"): {"distance": 200},
+    ("local_morans_i", "neighbourhood", "within distance"): {"distance": 200},
+    ("hot_spot_analysis_gi_star", "neighbourhood", "within distance"): {
+        "distance": 200
+    },
+    ("cloud_mask_from_quality_band", "kind", "other: list of values"): {
+        "numbers": "1, 2"
+    },
+    ("cloud_mask_from_quality_band", "kind", "other: list of bits"): {"numbers": "1"},
 }
 """Settings that a choice of another setting needs."""
 
-SLOW: dict[tuple[str, str], float] = {}
-"""The largest value to try, for settings whose maximum takes too long."""
+SLOW: dict[tuple[str, str], tuple[float, float]] = {
+    ("find_projection", "within"): (0, 100),
+    ("random_points_in_extent", "count"): (1, 10_000),
+    ("rectangular_grid", "width"): (2, 1e308),
+    ("rectangular_grid", "height"): (2, 1e308),
+    ("point_grid", "width"): (2, 1e308),
+    ("point_grid", "height"): (2, 1e308),
+    ("line_grid", "width"): (2, 1e308),
+    ("line_grid", "height"): (2, 1e308),
+}
+"""The range of values to try, for settings that take too long with others. The smallest
+value that is allowed is always tried: tools have to refuse too much work at once."""
 
 
 class Name(str):

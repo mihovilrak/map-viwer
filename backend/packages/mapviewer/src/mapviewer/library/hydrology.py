@@ -619,7 +619,13 @@ def topographic_wetness_index(
     outputs=[Port("result", "vector")],
     params=[
         BAND,
-        Param("level", "number", help="Water level, in the unit of the heights"),
+        Param(
+            "level",
+            "number",
+            minimum=-1e9,
+            maximum=1e9,
+            help="Water level, in the unit of the heights",
+        ),
         Param(
             "diagonal",
             "boolean",

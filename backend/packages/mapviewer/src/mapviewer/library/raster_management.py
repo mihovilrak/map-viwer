@@ -1034,15 +1034,17 @@ def values_to_nodata(
         raise ToolError("Enter values, a minimum or a maximum")
 
     def change(data: Cells, valid: Cells) -> tuple[Cells, Cells]:
-        if single:
-            wanted = np.array(single)
-            if data.dtype.kind == "f":
-                wanted = wanted.astype(data.dtype)
-            valid = valid & ~np.isin(data, wanted)
-        if minimum is not None:
-            valid = valid & (data >= minimum)
-        if maximum is not None:
-            valid = valid & (data <= maximum)
+        # Limits that are too large for the type become infinite, which is right here.
+        with np.errstate(over="ignore"):
+            if single:
+                wanted = np.array(single)
+                if data.dtype.kind == "f":
+                    wanted = wanted.astype(data.dtype)
+                valid = valid & ~np.isin(data, wanted)
+            if minimum is not None:
+                valid = valid & (data >= minimum)
+            if maximum is not None:
+                valid = valid & (data <= maximum)
         return data, valid
 
     return _change(context, raster, "without values", change, gaps=True)
@@ -1282,7 +1284,7 @@ def remove_small_patches(
         values = data[0].astype(np.int32)
         result = rasterio.features.sieve(
             values,
-            size=size,
+            size=min(size, values.size),
             mask=valid[0].astype(np.uint8),
             connectivity=8 if diagonal else 4,
         ).reshape(values.shape)
@@ -1428,7 +1430,7 @@ def burn_features_into_raster(
     outputs=[RESULT],
     params=[
         Param("value", "number", 1, help="Value of all cells"),
-        Param("cell_size", "number", 10, minimum=1e-6, help="Metres"),
+        Param("cell_size", "number", 10, minimum=1e-6, maximum=1e7, help="Metres"),
     ],
 )
 def constant_raster(

@@ -18,6 +18,7 @@ from rasterio.errors import RasterioError
 from mapviewer.context import RunContext
 from mapviewer.data import File, Raster, Report, ReportTable, Table, Vector
 from mapviewer.errors import ToolError
+from mapviewer.library._fields import check_name
 from mapviewer.library._raster import (
     BAND,
     IN_MEMORY,
@@ -487,6 +488,7 @@ def raster_to_polygons(
     every cell: classify them first. At most one million polygons are created.
     """
     ws = Workspace.of(context)
+    check_name(field)
     with open_raster(raster) as reader:
         reader.check_band(band)
         reader.grid.limit(IN_MEMORY)
@@ -537,7 +539,7 @@ def raster_to_polygons(
     inputs=[Port("layer", "vector", help="Features to draw")],
     outputs=[Port("result", "raster")],
     params=[
-        Param("cell_size", "number", 10, minimum=1e-6, help="Metres"),
+        Param("cell_size", "number", 10, minimum=1e-6, maximum=1e7, help="Metres"),
         Param(
             "field",
             "field",
@@ -594,8 +596,10 @@ def rasterize_vector(
             dtype, nodata = kind, spare
             break
     else:
-        if all(float(np.float32(v)) == v for v in every):
-            dtype = "float32"
+        # Numbers that are too large become infinite, which is not the same number.
+        with np.errstate(over="ignore"):
+            if all(float(np.float32(v)) == v for v in every):
+                dtype = "float32"
 
     def part(window: Window) -> Cells:
         drawn = burn(marks, grid.part(window), dtype="int32", all_touched=all_touched)

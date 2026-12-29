@@ -209,7 +209,8 @@ class Lab:
             if name and not self._exists(name[1]):
                 outcome.missing = True
                 return
-        if isinstance(cause, psycopg.Error):
+        raw = cause.diag.message_primary if isinstance(cause, psycopg.Error) else ""
+        if isinstance(cause, psycopg.Error) and (raw or str(cause)) in text:
             outcome.problems.append(f"message of the database: {text[:300]}")
         elif not text.strip() or RAW.search(text) or "\n" in text:
             outcome.problems.append(f"message that a user cannot read: {text[:300]}")
@@ -810,6 +811,13 @@ EXTENTS = (
 )
 
 
+SOMETIMES_USED = {
+    ("fill_empty_values", "other_field"),
+    ("fill_empty_values", "group_field"),
+}
+"""Fields that only matter with another choice than the usual one."""
+
+
 def _numbers(tool: Tool, param: Any) -> Iterator[Any]:
     """Return the smallest and largest numbers, and some others that are allowed."""
     wanted = [param.minimum, param.maximum, 0, -1, 1, 2.5, 1e15, -1e15, 1e308]
@@ -821,7 +829,7 @@ def _numbers(tool: Tool, param: Any) -> Iterator[Any]:
             continue
         if param.maximum is not None and value > param.maximum:
             continue
-        if limit is not None and value > limit:
+        if limit and value != param.minimum and not limit[0] <= value <= limit[1]:
             continue
         yield value
 
@@ -884,6 +892,11 @@ def test_extreme_settings(tool: Tool, lab: Lab) -> None:
         for value in values:
             outcome = lab.run(tool, given, _with(tool, param.name, value, settings))
             lab.note(f"{param.name} = {str(value)[:30]!r}", outcome)
-            if param.kind == "field" and value == "no such field" and outcome.worked:
+            if (
+                value == "no such field"
+                and param.kind == "field"
+                and outcome.worked
+                and (tool.id, param.name) not in SOMETIMES_USED
+            ):
                 lab.problems.append(f"{param.name}: a field that is not there is used")
     lab.finish(tool)
