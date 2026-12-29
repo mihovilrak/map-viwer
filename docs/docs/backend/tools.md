@@ -95,6 +95,9 @@ The `README.md` of the package has examples.
   the layer in the meantime. This cannot be undone.
 - **Features without a geometry** are left out of results that have new shapes, and
   kept by tools that change attributes.
+- **Heights.** New points, such as where two lines cross, get a height between those of
+  their neighbours. If only some features of a result have heights, all heights are left
+  out, and the log says so.
 - **Rasters beyond 180°.** Rasters in degrees may cross the 180th meridian or go from
   0° to 360°. Tools find the same places in them as in rasters and layers from -180° to
   180°. An extent can only cut out one piece, so if it covers both ends of such a

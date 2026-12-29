@@ -232,6 +232,24 @@ def test_archives(context: RunContext, workspace: Workspace, folder: Path) -> No
         tools.list_layers_in_file(File(path), context=context)
 
 
+def test_unknown_heights_in_a_file(
+    workspace: Workspace, context: RunContext, folder: Path
+) -> None:
+    """QGIS writes NaN for them, and such points would not be found on the map."""
+    source = _write(
+        folder / "a.csv",
+        'WKT\n"LINESTRING Z (459000 5074000 nan, 459100 5074000 5)"\n',
+    )
+    path = folder / "a.gpkg"
+    options = ("-a_srs", "EPSG:3765", "-oo", "GEOM_POSSIBLE_NAMES=WKT")
+    _ogr("-f", "GPKG", path, source.path, *options, "-nlt", "LINESTRINGZ")
+    layer = tools.import_vector_file(File(path), context=context)
+    columns = "ST_ZMin(geom), ST_ZMax(geom), ST_XMin(ST_Transform(geom, 3857))"
+    assert read_rows(workspace, layer, columns) == [
+        (5, 5, pytest.approx(1778052, abs=1))
+    ]
+
+
 def test_empty_and_long_names(
     workspace: Workspace, context: RunContext, folder: Path
 ) -> None:
