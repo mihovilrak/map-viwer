@@ -417,6 +417,31 @@ class TestTerrain:
         with pytest.raises(ToolError, match="contours"):
             tools.contour_lines(heights, interval=0.0001, context=context)
 
+    @pytest.mark.parametrize(
+        ("low", "high", "expected"),
+        [
+            (3, 20, {(3, 10), (10, 20), (20, 20)}),  # the summit is on a limit
+            (3, 25, {(3, 10), (10, 20), (20, 25)}),
+            (-25, -5, {(-25, -20), (-20, -10), (-10, -5)}),
+            (5, 5, {(5, 5)}),  # completely flat
+        ],
+    )
+    def test_contour_polygons_of_a_flat_summit(
+        self,
+        workspace: Workspace,
+        make: MakeRaster,
+        context: RunContext,
+        low: float,
+        high: float,
+        expected: set[tuple[float, float]],
+    ) -> None:
+        values = np.full((10, 20), low)
+        values[3:7, 5:12] = high
+        bands = tools.contour_polygons(make(values), interval=10, context=context)
+        rows = read_rows(workspace, bands, "lower, upper, ST_Area(geom)")
+        assert {row[:2] for row in rows} == expected
+        assert sum(row[2] for row in rows) == pytest.approx(20_000, rel=1e-3)
+
     def test_profile_and_line_of_sight(
         self,
         workspace: Workspace,

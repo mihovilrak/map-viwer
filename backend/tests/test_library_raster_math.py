@@ -314,3 +314,33 @@ def test_windows_cover_everything() -> None:
     for top, bottom, left, right in rm.windows(5, 7, 3):
         seen[top:bottom, left:right] += 1
     assert (seen == 1).all()
+
+
+@pytest.mark.parametrize(
+    ("minimum", "maximum", "interval", "base", "expected"),
+    [
+        (0, 19, 10, 0, [0, 10, 20]),
+        (0, 20, 10, 0, [0, 10, 20, 30]),  # the maximum is a limit
+        (-25, -5, 10, 0, [-30, -20, -10, 0]),
+        (5, 5, 10, 0, [0, 10]),
+        (3, 12, 5, 2.5, [2.5, 7.5, 12.5]),
+    ],
+)
+def test_contour_levels(
+    minimum: float,
+    maximum: float,
+    interval: float,
+    base: float,
+    expected: list[float],
+) -> None:
+    assert rm.contour_levels(minimum, maximum, interval, base) == expected
+
+
+def test_contour_levels_hold_every_value() -> None:
+    random = np.random.default_rng(1)
+    for _ in range(5000):
+        low, high = sorted(random.normal(0, 1000, 2).round(int(random.integers(4))))
+        interval = float(random.choice([0.1, 0.3, 1, 2.5, 7, 100]))
+        levels = rm.contour_levels(low, high, interval, float(random.normal()))
+        assert levels[0] <= low < levels[1]
+        assert levels[-2] <= high < levels[-1]

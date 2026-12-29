@@ -941,3 +941,27 @@ def add_kernels(
         inside = 1 - (down * down)[:, None] - across * across
         np.maximum(inside, 0, out=inside)
         grid[top:bottom, left:right] += weight * factor * inside * inside
+
+
+def contour_levels(
+    minimum: float, maximum: float, interval: float, base: float
+) -> list[float]:
+    """Return the limits of contour bands that hold every value.
+
+    A band holds the values from its lower limit up to, but not including, its upper
+    limit. So the last limit is above the maximum: cells with exactly that value,
+    such as a flat summit, would be in no band otherwise.
+
+    Args:
+        minimum: Lowest value.
+        maximum: Highest value.
+        interval: Height of a band.
+        base: A limit to count from.
+    """
+    first = math.floor((minimum - base) / interval)
+    while base + first * interval > minimum:
+        first -= 1
+    last = math.floor((maximum - base) / interval) + 1
+    while base + last * interval <= maximum:
+        last += 1
+    return [base + number * interval for number in range(first, last + 1)]

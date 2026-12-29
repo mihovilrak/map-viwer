@@ -29,6 +29,7 @@ from mapviewer.library._raster import (
 from mapviewer.library._raster_math import (
     Cells,
     Window,
+    contour_levels,
     parse_number,
     split_list,
     visible,
@@ -460,10 +461,10 @@ BASE = Param("base", "number", 0, help="Height of a contour from which to count"
 _MAX_LEVELS = 5000
 
 
-def _contours(
-    context: RunContext, raster: Raster, band: int, options: list[str], interval: float
-) -> Iterator[dict[str, str]]:
-    """Run ``gdal_contour`` and return its rows, with the geometry as WKT."""
+def _limits(
+    context: RunContext, raster: Raster, band: int, interval: float
+) -> tuple[float, float]:
+    """Return the lowest and highest value, if there are not too many contours."""
     with open_raster(raster) as reader:
         totals = reader.totals(reader.check_band(band), context)
     if not totals.count:
@@ -473,6 +474,13 @@ def _contours(
             f"The values go from {totals.minimum:g} to {totals.maximum:g}: the interval"
             f" would give more than {_MAX_LEVELS} contours"
         )
+    return totals.minimum, totals.maximum
+
+
+def _contours(
+    context: RunContext, raster: Raster, band: int, options: list[str]
+) -> Iterator[dict[str, str]]:
+    """Run ``gdal_contour`` and return its rows, with the geometry as WKT."""
     ws = Workspace.of(context)
     source, _ = plain_band(ws, _part(context, 0.4), raster, band)
     path = ws.new_file(".csv")
@@ -484,8 +492,6 @@ def _contours(
             "CSV",
             "-lco",
             "GEOMETRY=AS_WKT",
-            "-i",
-            repr(interval),
             *options,
             str(source.path),
             str(path),
@@ -518,9 +524,9 @@ def contour_lines(
     The height is in the field "height". Heights at a multiple of the interval, counted
     from the base, get a line. Noisy height models give ragged lines: smooth them first.
     """
-    rows = _contours(
-        context, heights, band, ["-off", repr(base), "-a", "height"], interval
-    )
+    _limits(context, heights, band, interval)
+    options = ["-i", repr(interval), "-off", repr(base), "-a", "height"]
+    rows = _contours(context, heights, band, options)
     with open_raster(heights) as reader:
         crs = reader.grid.crs
     return store_shapes(
@@ -548,8 +554,12 @@ def contour_polygons(
     The fields "lower" and "upper" hold the limits of each band. The lowest and highest
     band end at the lowest and highest value of the raster.
     """
-    options = ["-p", "-off", repr(base), "-amin", "lower", "-amax", "upper"]
-    rows = _contours(context, heights, band, options, interval)
+    lowest, highest = _limits(context, heights, band, interval)
+    levels = contour_levels(lowest, highest, interval, base)
+    # Not "-i": the last band would then end at the highest value and leave out the
+    # cells that have it. "-fl" takes all numbers up to the next option.
+    options = ["-fl", *map(repr, levels), "-p", "-amin", "lower", "-amax", "upper"]
+    rows = _contours(context, heights, band, options)
     with open_raster(heights) as reader:
         crs = reader.grid.crs
     return store_shapes(
@@ -558,7 +568,11 @@ def contour_polygons(
         crs,
         [("lower", "double precision"), ("upper", "double precision")],
         (
-            (row["WKT"], float(row["lower"]), float(row["upper"]))
+            (
+                row["WKT"],
+                max(float(row["lower"]), lowest),
+                min(float(row["upper"]), highest),
+            )
             for row in rows
             if row["WKT"]
         ),
