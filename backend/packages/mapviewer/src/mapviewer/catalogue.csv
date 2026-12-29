@@ -636,7 +636,7 @@ zonal_histogram,Zonal histogram,Raster analysis,Zonal,numpy,numpy.bincount,vecto
 zonal_statistics_by_raster_zones,Zonal statistics by raster zones,Raster analysis,Zonal,numpy,numpy.bincount|numpy.lexsort,raster|raster,table,new|export,2,Statistics per raster class
 zonal_minimum_and_maximum_points,Zonal minimum and maximum points,Raster analysis,Zonal,numpy,numpy.nanmin|numpy.nanmax,vector|raster,vector,new|export,2,Where the extremes are
 zonal_majority,Zonal majority,Raster analysis,Zonal,numpy,numpy.bincount,vector|raster,vector,new|in_place|export,1,Dominant class per polygon
-zonal_fill,Zonal fill,Raster analysis,Zonal,numpy,numpy.minimum.at,raster|raster,raster,new|export,3,Lowest edge value of each zone
+zonal_fill,Zonal fill,Raster analysis,Zonal,numpy,numpy.minimum.at,raster|raster,raster,new|export,3,Lowest value on the border of each zone
 cross_tabulate_rasters,Cross-tabulate rasters,Raster analysis,Zonal,numpy,numpy.histogram2d,raster|raster,table,new|export,1,Area for each class pair
 change_matrix,Change matrix,Raster analysis,Zonal,numpy,numpy.histogram2d,raster|raster,table,new|export,1,From and to classes between dates
 raster_statistics,Raster statistics,Raster analysis,Statistics and reports,numpy,numpy.nanstd,raster,report,report|export,1,"Minimum, maximum, mean and deviation"
@@ -650,17 +650,17 @@ raster_sampling,Raster sampling,Raster analysis,Statistics and reports,numpy,num
 proximity,Proximity,Raster analysis,Distance and cost,gdal,gdal_proximity,raster,raster,new|export,1,Distance to the nearest target pixel
 euclidean_distance,Euclidean distance,Raster analysis,Distance and cost,scipy,scipy.ndimage.distance_transform_edt,vector,raster,new|export,1,Distance from features
 euclidean_allocation,Euclidean allocation,Raster analysis,Distance and cost,scipy,scipy.ndimage.distance_transform_edt,vector,raster,new|export,1,Nearest feature for each pixel
-euclidean_direction,Euclidean direction,Raster analysis,Distance and cost,scipy,scipy.ndimage.distance_transform_edt,vector,raster,new|export,3,Direction to the nearest feature
+euclidean_direction,Euclidean direction,Raster analysis,Distance and cost,numpy,numpy.arctan2,vector,raster,new|export,3,Direction to the nearest feature
 cost_distance,Cost distance,Raster analysis,Distance and cost,scipy,scipy.sparse.csgraph.dijkstra,vector|raster,raster,new|export,1,Least cost to reach a source
-cost_allocation,Cost allocation,Raster analysis,Distance and cost,scipy,scipy.sparse.csgraph.dijkstra,vector|raster,raster,new|export,2,Cheapest source for each pixel
+cost_allocation,Cost allocation,Raster analysis,Distance and cost,python,heapq.heappop,vector|raster,raster,new|export,2,Cheapest source for each pixel
 least_cost_path,Least cost path,Raster analysis,Distance and cost,scipy,scipy.sparse.csgraph.dijkstra,vector|raster,vector,new|export,1,Cheapest route over a surface
-least_cost_corridor,Least cost corridor,Raster analysis,Distance and cost,scipy,scipy.sparse.csgraph.dijkstra,vector|raster,raster,new|export,2,Zone of nearly cheapest routes
+least_cost_corridor,Least cost corridor,Raster analysis,Distance and cost,python,heapq.heappop,vector|vector|raster,raster,new|export,2,Zone of nearly cheapest routes
 group_regions,Group regions,Raster analysis,Regions and landscape,scipy,scipy.ndimage.label,raster,raster,new|export,1,Numbers connected pixel groups
 patch_area,Patch area,Raster analysis,Regions and landscape,scipy,scipy.ndimage.sum_labels,raster,table,new|export,1,Area of each group
-expand_regions,Expand regions,Raster analysis,Regions and landscape,scipy,scipy.ndimage.grey_dilation,raster,raster,new|export,2,Grows classes by pixels
-shrink_regions,Shrink regions,Raster analysis,Regions and landscape,scipy,scipy.ndimage.grey_erosion,raster,raster,new|export,2,Shrinks classes by pixels
+expand_regions,Expand regions,Raster analysis,Regions and landscape,scipy,scipy.ndimage.distance_transform_edt|scipy.ndimage.distance_transform_cdt,raster,raster,new|export,2,Grows classes by pixels
+shrink_regions,Shrink regions,Raster analysis,Regions and landscape,scipy,scipy.ndimage.distance_transform_edt|scipy.ndimage.distance_transform_cdt,raster,raster,new|export,2,Shrinks classes by pixels
 nibble,Nibble,Raster analysis,Regions and landscape,scipy,scipy.ndimage.distance_transform_edt,raster|raster,raster,new|export,2,Fills masked pixels with the nearest value
-boundary_clean,Boundary clean,Raster analysis,Regions and landscape,scipy,scipy.ndimage.binary_opening,raster,raster,new|export,2,Smooths class edges
+boundary_clean,Boundary clean,Raster analysis,Regions and landscape,scipy,scipy.ndimage.maximum_filter|scipy.ndimage.minimum_filter,raster,raster,new|export,2,Smooths class edges
 thin_raster_lines,Thin raster lines,Raster analysis,Regions and landscape,opencv,cv2.ximgproc.thinning,raster,raster,new|export,2,Lines one pixel wide
 patch_density,Patch density,Raster analysis,Regions and landscape,scipy,scipy.ndimage.label,raster,table,new|export,3,Patches per area
 edge_density,Edge density,Raster analysis,Regions and landscape,numpy,numpy.diff,raster,table,new|export,3,Edge length per area

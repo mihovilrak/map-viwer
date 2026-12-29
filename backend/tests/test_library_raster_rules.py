@@ -93,6 +93,12 @@ CASES = [
     Case("custom_kernel", {"weights": "1 0 -1 2 0; 3 1 0 0 1; 1 1 1 1 1"}),
     Case("custom_kernel", {"weights": "2"}),
     Case("zonal_fill", inputs=(0, 0)),
+    Case("expand_regions", {"classes": "1", "cells": 2}),
+    Case("expand_regions", {"classes": "1", "cells": 3, "shape": "square"}),
+    Case("shrink_regions", {"classes": "1"}),
+    Case("nibble", inputs=(0, 0)),
+    Case("boundary_clean"),
+    Case("boundary_clean", {"priority": "lower value", "both_ways": True}),
 ]
 
 
