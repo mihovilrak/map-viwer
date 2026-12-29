@@ -3,9 +3,9 @@ buffer,Buffer,Vector geometry,Shape and outline,postgis,ST_Buffer,vector,vector,
 variable_buffer_by_field,Variable buffer by field,Vector geometry,Shape and outline,postgis,ST_Buffer,vector,vector,new|in_place|export,1,Buffer distance read from a field
 multi_ring_buffer,Multi-ring buffer,Vector geometry,Shape and outline,postgis,ST_Buffer|ST_Difference,vector,vector,new|export,1,Concentric rings at set distances
 single_sided_buffer,Single-sided buffer,Vector geometry,Shape and outline,postgis,ST_Buffer,vector,vector,new|in_place|export,1,Buffer on the left or right of lines
-tapered_buffer,Tapered buffer,Vector geometry,Shape and outline,postgis,ST_Buffer|ST_LineInterpolatePoint|ST_ConvexHull,vector,vector,new|export,3,Line buffer that changes width from start to end
+tapered_buffer,Tapered buffer,Vector geometry,Shape and outline,postgis,ST_Buffer|ST_ConvexHull|ST_UnaryUnion,vector,vector,new|export,3,Line buffer that changes width from start to end
 wedge_buffer,Wedge buffer,Vector geometry,Shape and outline,postgis,ST_Project|ST_MakePolygon,vector,vector,new|export,2,Pie-shaped sectors around points
-variable_width_buffer_by_m,Variable width buffer by M,Vector geometry,Shape and outline,postgis,ST_DumpPoints|ST_Buffer|ST_M,vector,vector,new|export,3,Line buffer whose width follows M values
+variable_width_buffer_by_m,Variable width buffer by M,Vector geometry,Shape and outline,postgis,ST_M|ST_Buffer|ST_ConvexHull,vector,vector,new|export,3,Line buffer whose width follows M values
 convex_hull,Convex hull,Vector geometry,Shape and outline,postgis,ST_ConvexHull,vector,vector,new|in_place|export,1,Smallest convex polygon around each feature
 convex_hull_of_layer,Convex hull of layer,Vector geometry,Shape and outline,postgis,ST_ConvexHull|ST_Collect,vector,vector,new|export,1,One convex hull for all or grouped features
 concave_hull,Concave hull,Vector geometry,Shape and outline,postgis,ST_ConcaveHull,vector,vector,new|in_place|export,1,Tighter hull that may be concave

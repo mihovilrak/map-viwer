@@ -638,6 +638,7 @@ INPUTS: dict[str, dict[str, str]] = {
     "orthogonalize": {"layer": "lines"},
     "3d_slope_of_lines": {"layer": "lines:z"},
     "extract_m_values": {"layer": "routes:m"},
+    "variable_width_buffer_by_m": {"layer": "routes:m"},
     "filter_vertices_by_m": {"layer": "routes:m"},
     "filter_vertices_by_z": {"layer": "routes:z"},
     "homogenize_collections": {"layer": "polygons:mixed"},
