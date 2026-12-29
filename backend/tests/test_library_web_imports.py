@@ -160,12 +160,10 @@ def test_every_format(
     format_: str,
 ) -> None:
     options, ending, type_ = FORMATS[format_]
-    point = _feature(1, 16.5, 45.25)
-    point["properties"] = {"name": "Šćž"}
+    fields: dict[str, Any] = {} if format_ == "DXF" else {"name": "Šćž"}
     if format_ == "Excel":
-        point["properties"] |= {"x": 16.5, "y": 45.25}
-    if format_ == "DXF":
-        point["properties"] = {}
+        fields |= {"x": 16.5, "y": 45.25}
+    point = _feature(1, 16.5, 45.25, properties=fields)
     source = tmp_path / "source.geojson"
     source.write_text(json.dumps({"type": "FeatureCollection", "features": [point]}))
     path = tmp_path / f"a{ending}"

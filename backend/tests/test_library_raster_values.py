@@ -8,7 +8,7 @@ import itertools
 import math
 import subprocess
 import zipfile
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from pathlib import Path
 from typing import Any, cast
 
@@ -983,7 +983,7 @@ class TestInterpolationValues:
 
 
 @contextlib.contextmanager
-def opened(file: File) -> Iterator[rasterio.DatasetReader]:
+def opened(file: File) -> Generator[rasterio.DatasetReader]:
     """Open an exported raster, also in a zip file with others next to it."""
     path = str(file.path)
     if path.endswith(".zip"):
@@ -1111,8 +1111,8 @@ def test_smaller_copies(make: Maker, run: RunContext, method: str) -> None:
         else:
             # A mix of the cells, in the same place.
             assert not np.isin(small, values).all()
-            average = smaller(values, "average")
-            assert np.corrcoef(small.ravel(), np.ravel(average))[0, 1] > 0.5
+            average = np.asarray(smaller(values, "average"))
+            assert np.corrcoef(small.ravel(), average.ravel())[0, 1] > 0.5
 
 
 @requires_gdal
