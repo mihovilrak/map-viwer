@@ -828,6 +828,44 @@ INPUT_FROM_TOOL = {
 }
 
 
+WITH_BANDS = [
+    pytest.param(tool, param.name, id=f"{tool.id}-{param.name}")
+    for tool in tools.values()
+    for param in tool.params
+    if param.name.endswith("band") and param.kind == "integer"
+    if any(p.type == "raster" for p in tool.inputs)
+]
+
+
+@pytest.mark.parametrize(("tool", "setting"), WITH_BANDS)
+def test_the_chosen_band_is_used(tool: Tool, setting: str, lab: Lab) -> None:
+    """The second band of a raster gives the same as a raster with that band only."""
+    settings = settings_of(tool)
+    if setting in settings or {tool.id, (tool.id, setting)} & set(
+        inputs.BANDS_OF_AN_IMAGE
+    ):
+        return
+    ports = [p for p in tool.inputs if p.type == "raster"]
+    named = [p for p in ports if setting.startswith(p.name)]
+    port = ports[0] if setting == "band" else (named or ports[1:])[0]
+    given = given_to(lab.data, tool, kind_for(lab, tool))
+    single = given[port.name][0] if port.many else given[port.name]
+    alone = lab.data.with_other_bands(single, before=0)
+    second = lab.data.with_other_bands(single, before=1)
+    if port.many:
+        alone, second = [alone, alone], [second, second]
+    one = lab.run(tool, {**given, port.name: alone}, settings)
+    other = lab.run(tool, {**given, port.name: second}, {**settings, setting: 2})
+    lab.note("one band", one)
+    lab.note("second band", other)
+    if not _same(lab, one, other):
+        lab.problems.append(f"another result: {one.error}, {other.error}")
+    first = lab.run(tool, {**given, port.name: second}, settings)
+    if one.worked and _same(lab, one, first):
+        lab.problems.append("the band has no effect with the test data")
+    lab.finish(tool)
+
+
 # --- settings
 
 HOSTILE = (
@@ -998,6 +1036,7 @@ def test_extreme_settings(tool: Tool, lab: Lab) -> None:
     kind = kind_for(lab, tool)
     settings = settings_of(tool)
     given = given_to(lab.data, tool, kind)
+    usual = lab.run(tool, given, settings)
     for param in tool.params:
         values: Sequence[Any] = ()
         match param.kind:
@@ -1011,9 +1050,11 @@ def test_extreme_settings(tool: Tool, lab: Lab) -> None:
                 values = EXTENTS
             case "field":
                 values = ("no such field", "", "fid", "geom", "name", "list", "day")
+        changes = not values
         for value in values:
             outcome = lab.run(tool, given, _with(tool, param.name, value, settings))
             lab.note(f"{param.name} = {str(value)[:30]!r}", outcome)
+            changes = changes or not _same(lab, usual, outcome, files=True)
             if (
                 value == "no such field"
                 and param.kind == "field"
@@ -1021,4 +1062,6 @@ def test_extreme_settings(tool: Tool, lab: Lab) -> None:
                 and (tool.id, param.name) not in SOMETIMES_USED
             ):
                 lab.problems.append(f"{param.name}: a field that is not there is used")
+        if not changes and (tool.id, param.name) not in inputs.NO_EFFECT:
+            lab.problems.append(f"{param.name} has no effect with the test data")
     lab.finish(tool)

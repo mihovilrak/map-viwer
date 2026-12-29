@@ -771,3 +771,117 @@ def test_selected_lines_only(workspace: Workspace, context: RunContext) -> None:
     result = tools.critical_links(layer, context=context)
     assert read_rows(workspace, result, "name") == [("r1",), ("r5",)]
     assert network_structure.SAMPLE.default == 1000
+
+
+def test_lines_with_measures(
+    workspace: Workspace, make_vector: MakeVector, context: RunContext
+) -> None:
+    layer = make_vector("LINESTRING M (0 0 1, 9 0 2)", "LINESTRING M (9 0 1, 9 9 2)")
+    result = tools.build_network(layer, context=context)
+    assert len(read_rows(workspace, result["nodes"], "fid")) == 3
+
+
+# --- the settings that all tools share
+
+
+@pytest.mark.parametrize(
+    ("shapes", "apart", "joined"),
+    [
+        # Two lines that cross in the middle, like a bridge.
+        (
+            ["LINESTRING(0 0, 100 0)", "LINESTRING(50 -50, 50 50)"],
+            {"connect": "line ends"},
+            {"connect": "crossing"},
+        ),
+        # Ends that nearly meet; the second line begins 1 m beside the first.
+        (
+            ["LINESTRING(0 0, 50 0)", "LINESTRING(50 1, 50 50)"],
+            {"tolerance": 0.5},
+            {"tolerance": 1.5},
+        ),
+    ],
+)
+def test_joined_lines_in_all_tools(
+    workspace: Workspace,
+    context: RunContext,
+    make_vector: Callable[..., Vector],
+    shapes: list[str],
+    apart: dict[str, Any],
+    joined: dict[str, Any],
+) -> None:
+    layer = make_lines(workspace, *shapes)
+    ends = make_vector("POINT(0 0)", "POINT(50 50)")
+    crossing = "connect" in joined
+
+    def count(tool: str, settings: dict[str, Any]) -> int:
+        result = tools[tool](layer, context=context, **settings)
+        return len(read_rows(workspace, result, "fid"))
+
+    pieces = 4 if crossing else 2
+    assert (count("node_degree", apart), count("node_degree", joined)) == (
+        4,
+        5 if crossing else 3,
+    )
+    for tool in ("critical_links", "minimum_spanning_network"):
+        assert (count(tool, apart), count(tool, joined)) == (2, pieces)
+
+    with pytest.raises(ToolError, match=r"route|reach"):
+        tools.shortest_path_between_points(layer, ends, context=context, **apart)
+    route = tools.shortest_path_between_points(layer, ends, context=context, **joined)
+    [(cost, length)] = read_rows(workspace, route, "cost, ST_Length(geom)")
+    assert (cost, length) == pytest.approx((100, 100), abs=1.5)
+
+    with pytest.raises(ToolError, match=r"route|reach"):
+        tools.origin_and_destination_matrix(layer, ends, context=context, **apart)
+    matrix = tools.origin_and_destination_matrix(layer, ends, context=context, **joined)
+    costs = read_rows(workspace, matrix, "cost")
+    assert costs == [(pytest.approx(100, abs=1.5),)] * 2
+
+
+def test_minutes_in_all_tools(
+    workspace: Workspace, context: RunContext, make_vector: Callable[..., Vector]
+) -> None:
+    """The short way is slow; a line without a speed is closed, or has the default."""
+    layer = make_lines(
+        workspace,
+        ("LINESTRING(0 0, 100 0)", 6),
+        ("LINESTRING(0 0, 0 50, 100 50, 100 0)", 60),
+        "LINESTRING(100 0, 200 0)",
+    )
+    settings: dict[str, Any] = {
+        "cost": "time",
+        "cost_field": "speed",
+        "context": context,
+    }
+    near = make_vector("POINT(0 0)", "POINT(100 0)")
+    far = make_vector("POINT(0 0)", "POINT(200 0)")
+    for speed in (None, 12):
+        # 200 m at 60 km/h are 0.2 minutes, and 100 m at 12 km/h half a minute.
+        for ends, minutes in ((near, 0.2), (far, 0.7)):
+            if ends is far and speed is None:
+                with pytest.raises(ToolError):
+                    tools.shortest_path_between_points(
+                        layer, ends, snap_distance=9, **settings
+                    )
+                with pytest.raises(ToolError):
+                    tools.origin_and_destination_matrix(
+                        layer, ends, snap_distance=9, **settings
+                    )
+                continue
+            route = tools.shortest_path_between_points(
+                layer, ends, default_speed=speed, **settings
+            )
+            assert read_rows(workspace, route, "cost") == [(pytest.approx(minutes),)]
+            matrix = tools.origin_and_destination_matrix(
+                layer, ends, default_speed=speed, **settings
+            )
+            costs = read_rows(workspace, matrix, "cost")
+            assert costs == [(pytest.approx(minutes),)] * 2
+        tree = tools.minimum_spanning_network(layer, default_speed=speed, **settings)
+        kept = sorted(read_rows(workspace, tree, "name, cost"))
+        assert (
+            kept
+            == [("r2", pytest.approx(0.2)), ("r3", pytest.approx(0.5))][
+                : 1 if speed is None else 2
+            ]
+        )

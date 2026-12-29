@@ -384,6 +384,7 @@ EXTENT = (1_836_828.0, 5_643_641.0, 1_837_111.0, 5_643_783.0)
 """200 by 100 m, 40 m from the south-west corner of the layers, in EPSG:3857."""
 _POINT = "'POINT(' || \"{x:s}\" || ' ' || \"{y:s}\" || ')'"
 
+AROUND = {"around": "point", "x": X, "y": Y}
 ONE_WAY = {"direction_field": "{oneway}"}
 NAMES = {"field": "{name}", "other_field": "{name}"}
 
@@ -402,7 +403,7 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "fill_missing_dates": {"field": "{day}"},
     "time_bins": {"field": "{day}"},
     "combine_date_and_time": {"time_field": "{clock}"},
-    "field_calculator": {"field_name": "{num}", "expression": "{num:q} * 2"},
+    "field_calculator": {"field_name": "novo", "expression": "{num:q} * 2"},
     "drop_fields": {"fields": "{num:q}"},
     "keep_fields": {"fields": "{num:q}, {name:q}"},
     "rename_fields": {"names": "{num:q} = novo ime"},
@@ -477,14 +478,20 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "assign_raster_projection": {"crs": 32633},
     "transform_coordinate_table": {"from_crs": SRID, "to_crs": 4326},
     "near_table": {"distance": 20},
+    "export_to_csv": {"coordinates": "x and y"},
+    "export_to_excel": {"coordinates": True},
+    "convert_raster_format": {"format": "JPEG"},
+    "compress_raster": {"method": "JPEG"},
+    "moving_average_interpolation": {"radius": 300, "second_radius": 100},
+    "data_metrics_grid": {"radius": 100, "second_radius": 30},
     "join_by_nearest": {"maximum_distance": 20},
     "digital_numbers_to_reflectance": {"gain": 0.01},
     "line_substring": {"start": 10, "end": 40},
     "snap_to_layer": {"distance": 20},
     "service_areas_by_straight_distance": {"distance": 50},
     "collect_values_in_polygons": {"value_field": "{grp}"},
-    "raster_calculator": {"formula": "A * 2 + 1"},
-    "conditional_raster": {"condition": "A > 100"},
+    "raster_calculator": {"formula": "A * 2 + B"},
+    "conditional_raster": {"condition": "A > B"},
     "compare_with_value": {"value": 100},
     "weighted_sum": {"weights": "2, 1"},
     "weighted_overlay": {"weights": "60, 40"},
@@ -527,11 +534,13 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "sort_table": {"fields": "{grp:q}, {num:q} desc"},
     "create_table": {"fields": "name: text; pop: integer", "empty_rows": 2},
     "delete_rows_by_condition": {"condition": "{num:q} > 3"},
+    "remove_small_patches": {"size": 2},
     "densify_by_interval": {"interval": 20},
     "snap_points_to_grid": {"size": 25},
     "reduce_precision": {"size": 1},
     "remove_small_parts": {"width": 25, "height": 25},
-    "rotate": {"angle": 30},
+    "rotate": {"angle": 30, **AROUND},
+    "scale": AROUND,
     "array_of_translated_features": {"east": 50},
     "extend_lines": {"start": 10},
     "connect_points_by_table": {"from_field": "{id}", "to_field": "{parent}"},
@@ -588,12 +597,17 @@ MANY = {"points": "many points"}
 INPUTS: dict[str, dict[str, str]] = {
     "flow_accumulation": {"direction": "@direction"},
     "buffer": {"layer": "lines"},
+    "select_within_distance": {"other": "two points"},
+    "extract_within_distance": {"other": "two points"},
+    "distance_to_nearest_feature": {"near": "two points"},
+    "bearing_to_nearest_feature": {"near": "two points"},
+    "closest_points": {"near": "two points"},
+    "canny_edges": DRAWING,
     "fix_geometries": {"layer": "polygons:invalid"},
     "join_by_location": {"join": "points"},
     "join_by_location_summary": {"join": "points"},
     "join_by_nearest": {"join": "points"},
     "change_data_type": {"raster": "four bands"},
-    "clean_coverage": {"layer": "coverage"},
     "simplify_coverage": {"layer": "coverage"},
     "dissolve_coverage": {"layer": "coverage"},
     "locate_by_measure": {"layer": "routes:m"},
@@ -699,11 +713,12 @@ TOGETHER: dict[tuple[str | None, str, Any], dict[str, Any]] = {
         "interval": 1,
     },
     ("isochrone_contours", "cost_field", "whole"): {"cost": "field", "interval": 1},
-    ("rotate", "around", "point"): {"x": X, "y": Y},
-    ("scale", "around", "point"): {"x": X, "y": Y},
     ("fill_empty_values", "fill_with", "other field"): {"other_field": "{whole}"},
     ("change_field_type", "type", "date"): {"fields": "{day:q}"},
     ("change_field_type", "type", "datetime"): {"fields": "{until:q}"},
+    ("field_calculator", "type", "boolean"): {"expression": "{num:q} > 3"},
+    ("field_calculator", "type", "date"): {"expression": "{until:q}"},
+    ("field_calculator", "type", "datetime"): {"expression": "{day:q}"},
     ("number_to_text", "thousands_separator", "point"): {"decimal_separator": "comma"},
     ("export_to_csv", "decimal_comma", True): {"delimiter": "semicolon"},
     ("import_from_url", "format", "Shapefile (zip)"): {"url": "/towns.zip"},
@@ -733,6 +748,34 @@ for _unit, (_kind, *_) in UNITS.items():
     _same = next(u for u, (k, *_) in UNITS.items() if k == _kind and u != _unit)
     TOGETHER["unit_conversion", "from_unit", _unit] = {"to_unit": _same}
     TOGETHER["unit_conversion", "to_unit", _unit] = {"from_unit": _same}
+
+BANDS_OF_AN_IMAGE: dict[str | tuple[str, str], str] = {
+    **dict.fromkeys(
+        (
+            *("burn_features_into_raster", "align_image_to_reference"),
+            "register_by_keypoints",
+        ),
+        "the result has all bands",
+    ),
+    "template_matching": "the piece has to have the same bands",
+    "raster_histogram": "the number of the band is in the result",
+    "pansharpening": "the band is that of the second raster",
+    "fill_mask_holes": "there are no holes",
+    **dict.fromkeys(
+        ("unique_values_report", "raster_surface_volume"),
+        "the other band has the same values",
+    ),
+    **dict.fromkeys(
+        (
+            ("canopy_height_model", "ground_band"),
+            ("raster_difference", "subtract_band"),
+            ("phase_correlation_shift", "second_band"),
+            ("displacement_field", "second_band"),
+        ),
+        "with several bands, GDAL also fills empty cells that touch others",
+    ),
+}
+"""Tools for which a raster with one band cannot give the same result, and why."""
 
 NEEDS_OTHER_DATA: dict[tuple[str, str], str] = {
     ("georeference_image", "transformation"): "some need more points",
@@ -772,6 +815,31 @@ NO_EFFECT: dict[tuple[str, str], str] = {
     ("k_means_colours", "same_weight"): "the bands have about the same range",
     ("register_by_keypoints", "movement"): "the images are the same",
     ("register_by_keypoints", "resampling"): "the images are the same",
+    ("merge_rasters", "resampling"): "the second is only used at the border",
+    ("translate", "up"): "the layer has no heights",
+    ("wkt_field", "decimals"): "the coordinates are whole numbers",
+    ("import_from_ogc_api", "extent"): "the test server ignores it",
+    ("import_from_wfs", "extent"): "the test server ignores it",
+    ("check_polygon_coverage", "gap_width"): "there is no gap",
+    **dict.fromkeys(
+        (
+            ("global_morans_i", "distance"),
+            ("local_morans_i", "distance"),
+            ("hot_spot_analysis_gi_star", "distance"),
+        ),
+        "only used for one way to find neighbours",
+    ),
+    ("drape_on_raster", "missing"): "the raster covers the layer",
+    ("white_balance", "percent"): "only used with another method",
+    ("template_matching", "count"): "there is one match",
+    ("inpaint_gaps", "damaged_value"): "the raster has no such value",
+    ("register_by_keypoints", "tolerance"): "the images are the same",
+    ("displacement_field", "levels"): "the image is small",
+    ("k_means_colours", "seed"): "the same groups are always found",
+    ("grabcut_foreground", "rounds"): "one round is enough",
+    ("grabcut_foreground", "seed"): "the same area is always found",
+    ("bivariate_spline", "error"): "the surface cannot get nearer to the points",
+    ("interpolation_cross_validation", "seed"): "all points are used",
     ("merge_lines", "keep_direction"): "all lines go the same way",
 }
 """Settings that change nothing with the test data, and why. The tests of the tool have
@@ -795,6 +863,16 @@ UNITS_OF_THE_LAYER: dict[str, str] = {
     ),
     "assign_points_to_facilities": "several assignments are as good",
     "isochrone_contours": "the cells are at other places",
+    **dict.fromkeys(
+        ("split_with_lines", "node_lines"),
+        "places on a line are a tiny bit beside it in another system",
+    ),
+    **dict.fromkeys(
+        ("voronoi_polygons", "voronoi_lines", "home_range_kernel"),
+        "the rectangle around the points is another one",
+    ),
+    "hub_lines": "the point inside a polygon can be another one",
+    "snap_to_layer": "of two corners that are as near, the other one can be used",
     "create_stationing": "0 degrees can also be 359",
 }
 """Tools that measure differently in a layer in degrees, and why."""
@@ -1111,7 +1189,7 @@ class Data:
             kind: ``heights``, ``four bands``, ``drawing``, ``classes``, ``picture``,
                 or ``@`` and the name of an input of the hydrology tools.
             variant: One of :data:`RASTER_VARIANTS`; an ordinary raster if empty.
-            moved: Move the cells of an ordinary raster 4 m to the east.
+            moved: Move the cells of an ordinary raster 7 m to the east.
         """
         if kind.startswith("@"):
             return self._cached(
@@ -1122,7 +1200,7 @@ class Data:
         moved = moved and not variant
         return self._cached(
             ("raster", kind, variant, moved),
-            lambda: self._write(kind, variant, 4 if moved else 0),
+            lambda: self._write(kind, variant, 7 if moved else 0),
         )
 
     def _derived(self, kind: str, variant: str) -> Callable[[], Raster]:
@@ -1244,6 +1322,26 @@ class Data:
                 file.write_colormap(1, colours)
             file.write(cells)
         return Raster(path, "Raster")
+
+    def with_other_bands(self, raster: Raster, *, before: int) -> Raster:
+        """Return the first band of a raster, with other bands before it."""
+
+        def make() -> Raster:
+            with rasterio.open(raster.path) as source:
+                cells = source.read(1)
+                profile = {
+                    key: source.profile[key]
+                    for key in ("driver", "dtype", "nodata", "width", "height", "crs")
+                } | {"transform": source.transform}
+            path = self.folder / f"bands{len(self.made)}.tif"
+            other = np.roll(cells, (3, 5), axis=(0, 1))
+            with rasterio.open(
+                path, "w", **{**profile, "count": before + 1, "alpha": "UNSPECIFIED"}
+            ) as target:
+                target.write(np.stack([*[other] * before, cells]))
+            return Raster(path, "Bands")
+
+        return self._cached(("bands", str(raster.path), before), make)
 
     # --- files and web addresses
 

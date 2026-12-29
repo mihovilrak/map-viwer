@@ -524,3 +524,33 @@ def test_snap_polygons_with_heights(
     away = make_vector("POINT(500 500)")
     result = tools.snap_to_layer(layer, away, distance=2, context=context)
     assert read_rows(workspace, result, "ST_ZMax(geom)") == [(4,)]
+
+
+@pytest.mark.parametrize("srid", [4326, 3857, 3765])
+def test_borders_side_by_side(
+    workspace: Workspace, make_vector: MakeVector, context: RunContext, srid: int
+) -> None:
+    """On the globe, PostGIS says that such polygons touch."""
+
+    def layer(west: float, east: float, south: float, north: float) -> Vector:
+        corners = ((west, south), (west, north), (east, north), (east, south))
+        ring = ", ".join(f"{500_000 + x} {5_000_000 + y}" for x, y in corners)
+        first = f"{500_000 + west} {5_000_000 + south}"
+        plane = make_vector(f"POLYGON(({ring}, {first}))", srid=3765)
+        if srid == 3765:
+            return plane
+        return tools.reproject_vector(plane, crs=srid, context=context)
+
+    one, other = layer(80, 130, 20, 60), layer(131, 231, 17, 117)
+    distance = pytest.approx(1, abs=0.001)
+    result = tools.distance_matrix(one, other, context=context)
+    assert read_rows(workspace, result, "distance") == [(distance,)]
+    result = tools.distance_to_nearest_feature(one, other, context=context)
+    assert read_rows(workspace, result, "distance") == [(distance,)]
+    for limit, count in ((0.5, 0), (0.99, 0), (1.01, 1), (30, 1)):
+        result = tools.near_table(one, other, distance=limit, context=context)
+        assert len(read_rows(workspace, result, "fid")) == count
+        found = tools.select_within_distance(
+            one, other, distance=limit, context=context
+        )
+        assert len(found.fids) == count

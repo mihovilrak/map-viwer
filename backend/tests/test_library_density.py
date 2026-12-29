@@ -460,3 +460,12 @@ class TestKernelRange:
             tools.home_range_kernel(
                 layer, group_field=ANIMAL, width=100, context=context
             )
+
+
+def test_home_range_of_points_with_measures(
+    workspace: Workspace, make_vector: Callable[..., Vector], context: RunContext
+) -> None:
+    """PostGIS calls them POINTM, so they were not found."""
+    layer = make_vector("POINT M (0 0 1)", "POINT M (100 0 2)", "POINT M (0 100 3)")
+    result = tools.home_range_convex_polygon(layer, share=100, context=context)
+    assert read_rows(workspace, result, "points, area") == [(3, 5000)]

@@ -256,8 +256,9 @@ def export_to_kml(
 ) -> File:
     """Save a layer for Google Earth and other viewers.
 
-    Coordinates are written in EPSG:4326, as the format demands. Without a field for the
-    label, a field called name is used if there is one.
+    Coordinates are written in EPSG:4326, as the format demands. Invalid polygons are
+    repaired in the file. Without a field for the label, a field called name is used if
+    there is one.
     """
     rows = Rows(context, layer)
     chosen = rows.fields(fields)

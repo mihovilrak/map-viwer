@@ -222,22 +222,22 @@ def _all_pairs(
     space = r.Space.of(ws, layer.srid)
     exclude = r.itself(layer, near)
     near = space.near(ws, context, near, what="near")
-    shape, other = space.shape(sql.SQL(_A)), space.other(sql.SQL("o.geom"))
+    pair = sql.SQL(_A), sql.SQL("o.geom")
+    distance = space.distance(*pair)
     conditions: list[sql.Composable] = [
-        sql.SQL("ST_DWithin({}, {}, {})").format(other, shape, sql.Literal(maximum))
+        space.within(*pair, maximum)
         if maximum is not None
-        else sql.SQL("ST_Distance({}, {}) IS NOT NULL").format(other, shape)
+        else sql.SQL("{} IS NOT NULL").format(distance)
     ]
     if exclude:
         conditions.append(sql.SQL("NOT ({})").format(exclude))
     return ws.create_table(
         sql.SQL(
             "SELECT a.fid AS feature_id, o.fid AS near_id,"
-            " ST_Distance({}, {}) AS distance FROM {} AS a JOIN {} AS o ON {}"
+            " {} AS distance FROM {} AS a JOIN {} AS o ON {}"
             " ORDER BY 1, 3, 2"
         ).format(
-            other,
-            shape,
+            distance,
             ws.relation(layer),
             ws.relation(near),
             sql.SQL(" AND ").join(conditions),

@@ -69,6 +69,13 @@ def _ogr(*args: object) -> None:
 
 # --- vector files
 
+ENCODED = [
+    ("UTF-8", "utf-8", "Čakovec ж"),
+    ("Windows-1250", "cp1250", "Čakovec ž ű"),
+    ("Windows-1252", "cp1252", "Façade ÷ €"),
+    ("ISO-8859-2", "iso8859-2", "Čakovec ž ű"),
+]
+
 
 def test_values_stay_as_they_are(
     workspace: Workspace, context: RunContext, folder: Path
@@ -174,6 +181,34 @@ def test_encoding_of_shapefiles(
     assert read_rows(workspace, layer, "grad") == [("Čakovec ž",)]
     with pytest.raises(ToolError, match="only be chosen for Shapefiles"):
         tools.import_vector_file(source, **settings)
+
+
+@pytest.mark.parametrize(("encoding", "codec", "text"), ENCODED[1:])
+def test_other_encodings_of_shapefiles(
+    workspace: Workspace,
+    context: RunContext,
+    folder: Path,
+    encoding: str,
+    codec: str,
+    text: str,
+) -> None:
+    source = _geojson(folder / "p.geojson", _feature(_point(16, 45), t=text))
+    main = folder / "a.shp"
+    name = codec.upper().replace("ISO8859", "ISO-8859")
+    _ogr("-f", "ESRI Shapefile", "-lco", f"ENCODING={name}", main, source.path)
+    main.with_suffix(".cpg").unlink(missing_ok=True)
+    # The table says itself which encoding it has, at byte 29.
+    table = main.with_suffix(".dbf")
+    data = bytearray(table.read_bytes())
+    data[29] = 0
+    table.write_bytes(data)
+    assert text.encode(codec) in data
+    archive = folder / "a.zip"
+    with zipfile.ZipFile(archive, "w") as zipped:
+        for suffix in (".shp", ".shx", ".dbf", ".prj"):
+            zipped.write(main.with_suffix(suffix), f"a{suffix}")
+    layer = tools.import_vector_file(File(archive), encoding=encoding, context=context)
+    assert read_rows(workspace, layer, "t") == [(text,)]
 
 
 def test_archives(context: RunContext, workspace: Workspace, folder: Path) -> None:
@@ -342,6 +377,49 @@ def test_tables(workspace: Workspace, context: RunContext, folder: Path) -> None
         tools.import_table(file, sheet="x", context=context)
 
 
+@pytest.mark.parametrize(("encoding", "codec", "text"), ENCODED)
+def test_encodings(
+    workspace: Workspace,
+    context: RunContext,
+    folder: Path,
+    encoding: str,
+    codec: str,
+    text: str,
+) -> None:
+    file = _write(folder / "a.csv", f"x;y;t\n1;2;{text}\n", codec)
+    settings: dict[str, Any] = {"encoding": encoding, "context": context}
+    table = tools.import_table(file, **settings)
+    assert read_rows(workspace, table, "t") == [(text,)]
+    layer = tools.import_csv_with_coordinates(file, **settings)
+    assert read_rows(workspace, layer, "t") == [(text,)]
+
+
+@pytest.mark.parametrize(
+    ("delimiter", "sign"),
+    [("comma", ","), ("semicolon", ";"), ("tab", "\t"), ("vertical bar", "|")],
+)
+def test_delimiters(
+    workspace: Workspace, context: RunContext, folder: Path, delimiter: str, sign: str
+) -> None:
+    """The other signs stay part of the text, also where they are more common."""
+    others = ",;\t|".replace(sign, "")
+    rows = [["x", "y", "a"], ["1.5", "2.5", f"b{others * 3}c"]]
+    file = _write(
+        folder / "a.csv", "a note\n" + "".join(sign.join(r) + "\n" for r in rows)
+    )
+    settings: dict[str, Any] = {
+        "delimiter": delimiter,
+        "skip_lines": 1,
+        "context": context,
+    }
+    table = tools.import_table(file, **settings)
+    assert read_rows(workspace, table, "x, y, a") == [(1.5, 2.5, rows[1][2])]
+    layer = tools.import_csv_with_coordinates(file, **settings)
+    assert read_rows(workspace, layer, f"{XY}, a") == [(1.5, 2.5, rows[1][2])]
+    with pytest.raises(ToolError, match=r"empty|no rows"):
+        tools.import_table(file, delimiter=delimiter, skip_lines=9, context=context)
+
+
 def test_sheets(workspace: Workspace, context: RunContext, folder: Path) -> None:
     path = folder / "a.xlsx"
     one = _write(folder / "one.csv", "a,b\n1,x\n")
@@ -396,8 +474,42 @@ def test_dxf(workspace: Workspace, context: RunContext, folder: Path) -> None:
     ]
     with pytest.raises(ToolError, match="no layer x, but"):
         tools.import_dxf(file, crs=3765, drawing_layers="x, os", context=context)
+    points = tools.import_dxf(file, crs=3765, shapes="points", context=context)
+    assert read_rows(workspace, points, XY) == [(1, 2)]
     with pytest.raises(ToolError, match="crs"):
         tools.import_dxf(file, context=context)
+
+
+def _pairs(*values: object) -> str:
+    return "".join(f"{value}\n" for value in values)
+
+
+def test_blocks_of_a_drawing(
+    workspace: Workspace, context: RunContext, folder: Path
+) -> None:
+    """A tree, drawn once as a line of 2 m and inserted twice, once larger."""
+    text = _pairs(
+        *(0, "SECTION", 2, "HEADER", 9, "$ACADVER", 1, "AC1009"),
+        *(9, "$DWGCODEPAGE", 3, "ANSI_1250", 0, "ENDSEC"),
+        *(0, "SECTION", 2, "BLOCKS", 0, "BLOCK", 8, 0, 2, "STABLO", 70, 0),
+        *(10, 0, 20, 0, 30, 0, 0, "LINE", 8, 0, 10, 0, 20, 0, 11, 2, 21, 0),
+        *(0, "ENDBLK", 8, 0, 0, "ENDSEC", 0, "SECTION", 2, "ENTITIES"),
+        *(0, "INSERT", 8, "Drveće", 2, "STABLO", 10, 100, 20, 200),
+        *(0, "INSERT", 8, "Drveće", 2, "STABLO", 10, 300, 20, 400),
+        *(41, 3, 42, 3, 50, 90, 0, "ENDSEC", 0, "EOF"),
+    )
+    file = _write(folder / "a.dxf", text, "cp1250")
+    lines = tools.import_dxf(file, crs=3765, encoding="Windows-1250", context=context)
+    found = read_rows(workspace, lines, '"Layer", ST_AsText(ST_SnapToGrid(geom, 0.01))')
+    assert found == [
+        ("Drveće", "MULTILINESTRING((100 200,102 200))"),
+        ("Drveće", "MULTILINESTRING((300 400,300 406))"),
+    ]
+    points = tools.import_dxf(
+        file, crs=3765, blocks="points", encoding="Windows-1250", context=context
+    )
+    rows = read_rows(workspace, points, f'"BlockName", {XY}, "BlockAngle"')
+    assert rows == [("STABLO", 100, 200, 0), ("STABLO", 300, 400, 90)]
 
 
 GPX = """<?xml version="1.0"?>
@@ -430,6 +542,21 @@ def test_gpx(workspace: Workspace, context: RunContext, folder: Path) -> None:
         tools.import_gpx(file, content="routes", context=context)
 
 
+def test_routes_of_a_gps(
+    workspace: Workspace, context: RunContext, folder: Path
+) -> None:
+    text = """<gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1">
+<rte><name>Ruta</name><rtept lat="45" lon="16"><name>A</name></rtept>
+<rtept lat="46" lon="17"><name>B</name></rtept></rte></gpx>"""
+    file = _write(folder / "a.gpx", text)
+    routes = tools.import_gpx(file, content="routes", context=context)
+    assert read_rows(workspace, routes, "name, ST_AsText(ST_Force2D(geom))") == [
+        ("Ruta", "MULTILINESTRING((16 45,17 46))")
+    ]
+    points = tools.import_gpx(file, content="route points", context=context)
+    assert read_rows(workspace, points, f"name, {XY}") == [("A", 16, 45), ("B", 17, 46)]
+
+
 OSM = """<?xml version="1.0"?><osm version="0.6">
 <node id="12000000001" lat="45" lon="16" version="1"><tag k="amenity" v="school"/>
 <tag k="name" v="Škola"/><tag k="addr:street" v="Ilica"/></node>
@@ -439,7 +566,12 @@ OSM = """<?xml version="1.0"?><osm version="0.6">
 <way id="10" version="1"><nd ref="12000000001"/><nd ref="2"/><nd ref="3"/>
 <tag k="highway" v="residential"/><tag k="lanes" v="2"/></way>
 <way id="11" version="1"><nd ref="12000000001"/><nd ref="2"/><nd ref="3"/>
-<nd ref="12000000001"/><tag k="building" v="yes"/></way></osm>"""
+<nd ref="12000000001"/><tag k="building" v="yes"/></way>
+<relation id="20" version="1"><member type="way" ref="10" role=""/>
+<tag k="type" v="route"/><tag k="name" v="Linija 6"/></relation>
+<relation id="21" version="1"><member type="way" ref="10" role="from"/>
+<member type="node" ref="2" role="via"/><member type="way" ref="11" role="to"/>
+<tag k="type" v="restriction"/></relation></osm>"""
 
 
 def test_openstreetmap(workspace: Workspace, context: RunContext, folder: Path) -> None:
@@ -465,6 +597,14 @@ def test_openstreetmap(workspace: Workspace, context: RunContext, folder: Path) 
     areas = tools.import_openstreetmap_file(file, content="areas", context=context)
     assert areas.geom_type == "MultiPolygon"
     assert read_rows(workspace, areas, "building") == [("yes",)]
+    for content, number, dimensions in (
+        ("route relations", "20", 1),
+        ("other relations", "21", 2),
+    ):
+        layer = tools.import_openstreetmap_file(file, content=content, context=context)
+        assert read_rows(workspace, layer, "osm_id, ST_Dimension(geom)") == [
+            (number, dimensions)
+        ]
     with pytest.raises(ToolError, match="not a tag"):
         tools.import_openstreetmap_file(file, only_with="a=", context=context)
 

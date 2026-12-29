@@ -192,6 +192,22 @@ def test_shapefile(workspace: Workspace, context: RunContext, places: Vector) ->
     assert 'The field "Površina km2" is saved as "Povrsina_k"' in messages
 
 
+def test_fields_and_system_of_a_shapefile(
+    workspace: Workspace, context: RunContext, places: Vector
+) -> None:
+    file = tools.export_to_shapefile(
+        places, fields="kod, dan", crs=32633, context=context
+    )
+    layer = tools.import_vector_file(file, context=context)
+    assert (layer.srid, names(workspace, layer)) == (32633, ["kod", "dan"])
+    # The same place, back in the system of the layer.
+    x = "ST_X(ST_Transform(ST_GeometryN(geom, 1), 3765))"
+    assert read_rows(workspace, layer, f"kod, {x}") == [
+        ("00123", pytest.approx(459000.123, abs=0.01)),
+        ("=1+1", None),
+    ]
+
+
 def test_shapefile_with_several_shapes(
     context: RunContext, make_vector: MakeVector
 ) -> None:
@@ -232,6 +248,22 @@ def test_kml(context: RunContext, workspace: Workspace) -> None:
         tools.export_to_kml(
             layer, name_field="n", description_field="n", context=context
         )
+
+
+def test_kml_with_invalid_polygons(
+    context: RunContext, workspace: Workspace, make_vector: MakeVector
+) -> None:
+    """GDAL refuses these; a bow tie of two triangles is two polygons."""
+    layer = make_vector(
+        "POLYGON((15 45, 16 46, 16 45, 15 46, 15 45))",
+        "POLYGON((15 45, 15 45, 15 45, 15 45))",
+        srid=4326,
+    )
+    features = _features(tools.export_to_kml(layer, context=context).path)
+    assert len(features) == 2
+    [tie] = [f for f in features if f["properties"]["Name"] == "f1"]
+    assert tie["geometry"]["type"] == "MultiPolygon"
+    assert len(tie["geometry"]["coordinates"]) == 2
 
 
 def test_dxf(
@@ -278,6 +310,14 @@ def test_csv(workspace: Workspace, context: RunContext, places: Vector) -> None:
     ]
     again = tools.import_csv_with_coordinates(file, crs=3765, context=context)
     assert read_rows(workspace, again, XY) == approx([(459000.1, 5074000)])
+
+
+def test_csv_with_tabs(workspace: Workspace, context: RunContext) -> None:
+    table = workspace.create_table(sql.SQL("SELECT E'a\\tb' AS a, 'c,d' AS b"))
+    file = tools.export_to_csv(
+        table, delimiter="tab", encoding="UTF-8", context=context
+    )
+    assert file.path.read_text("utf-8") == 'fid\ta\tb\n1\t"a\tb"\tc,d\n'
 
 
 def test_csv_of_tables(workspace: Workspace, context: RunContext) -> None:
@@ -338,6 +378,33 @@ def test_several_layers(
     with zipfile.ZipFile(file.path) as archive:
         found = {tuple(name.rsplit(".", 1)) for name in archive.namelist()}
     assert found == {(name, ending) for name in ("a", "A_2") for ending in endings}
+
+
+def test_name_and_system_of_several_layers(
+    workspace: Workspace, context: RunContext, make_vector: MakeVector
+) -> None:
+    layers = [
+        make_vector(ZAGREB, name="a"),
+        make_vector("POINT(16 45)", srid=4326, name="b"),
+    ]
+    file = tools.export_selected_layers(
+        layers, crs=32633, file_name="Moji / slojevi", context=context
+    )
+    assert file.name == "Moji _ slojevi.zip"
+    for name, layer in zip("ab", layers, strict=True):
+        again = tools.import_vector_file(
+            file, layer_name=f"{name}.gpkg/{name}", context=context
+        )
+        assert again.srid == 32633
+        [(expected,)] = read_rows(
+            workspace,
+            layer,
+            "ST_X(ST_Transform(geom, 32633))".replace("geom", "ST_GeometryN(geom, 1)"),
+        )
+        [(x,)] = read_rows(workspace, again, "ST_X(ST_GeometryN(geom, 1))")
+        assert x == pytest.approx(expected, abs=0.001)
+    tools.export_selected_layers(layers, format="KML", crs=32633, context=context)
+    assert "not used for KML" in warnings(context)[-1]
 
 
 def test_lists_in_flatgeobuf(workspace: Workspace, context: RunContext) -> None:

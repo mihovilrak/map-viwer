@@ -29,7 +29,8 @@ OGR_OPTIONS: dict[str, tuple[str, ...]] = {
         *("-lco", "RFC7946=YES"),
     ),
     "shp": ("-f", "ESRI Shapefile", "-lco", "ENCODING=UTF-8"),
-    "kml": ("-f", "LIBKML", "-t_srs", "EPSG:4326"),
+    # Newer versions of GDAL refuse to write invalid polygons to KML.
+    "kml": ("-f", "LIBKML", "-t_srs", "EPSG:4326", "-makevalid"),
     # This format has no lists.
     "fgb": (
         *("-f", "FlatGeobuf", "-fieldTypeToString"),

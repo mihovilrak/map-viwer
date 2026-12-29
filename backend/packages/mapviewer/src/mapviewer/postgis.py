@@ -30,6 +30,7 @@ from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
 from mapviewer.data import GEOMETRY, ID, Table, Vector, unique_name
 from mapviewer.errors import ProgramError, ToolError
+from mapviewer.ewkb import fill_unknown
 from mapviewer.expressions import (
     Compiled,
     ExpressionError,
@@ -68,6 +69,40 @@ _OGR_ID = "ogr__fid"
 _OGR_GEOMETRY = "ogr__geom"
 _UTM_WIDTH = 12.0
 """Widest layer, in degrees, that is measured in one UTM zone."""
+
+
+def _fill_unknown(conn: psycopg.Connection, table: sql.Identifier) -> bool:
+    """Give all points of a table a height and a measure, if it has such.
+
+    Newer versions of GEOS write NaN where they know none, such as for the points of
+    a layer without heights that is joined with one that has them.
+
+    Returns:
+        ``False`` if a feature has no known height or measure at all.
+    """
+    with conn.cursor("unknown_heights") as cursor:
+        cursor.execute(
+            sql.SQL(
+                "SELECT ctid::text, ST_AsEWKB(geom) FROM {}"
+                " WHERE ST_CoordDim(geom) > 2 AND ST_AsText(geom) ~* 'nan|inf'"
+            ).format(table),
+            binary=True,
+        )
+        while rows := cursor.fetchmany(1000):
+            changes = []
+            for place, geometry in rows:
+                filled = fill_unknown(geometry)
+                if filled is None:
+                    return False
+                changes.append((filled, place))
+            with conn.cursor() as other:
+                other.executemany(
+                    sql.SQL(
+                        "UPDATE {} SET geom = ST_GeomFromEWKB(%s) WHERE ctid = %s::tid"
+                    ).format(table),
+                    changes,
+                )
+    return True
 
 
 def web_geometry(srid: int | None) -> sql.SQL:
@@ -519,6 +554,8 @@ class Workspace:
                 raise ToolError("The result has coordinates that are too large")
             geom_type = _common_type([row[0] for row in kinds])
             dimensions = {(row[1], row[2]) for row in kinds}
+            if dimensions - {(2, False)} and not _fill_unknown(conn, target):
+                dimensions.add((2, False))
             suffix = ""
             if dimensions == {(3, False)}:
                 suffix = "Z"

@@ -381,7 +381,7 @@ def home_range_convex_polygon(
         " (ST_X(g) - avg(ST_X(g)) OVER w) ^ 2 + (ST_Y(g) - avg(ST_Y(g)) OVER w) ^ 2"
         " AS d FROM (SELECT t.fid, d.path, {key} AS k, ST_Force2D(d.geom) AS g"
         " FROM {rows} AS t CROSS JOIN LATERAL ST_Dump({shape}) AS d"
-        " WHERE GeometryType(d.geom) = 'POINT' AND NOT ST_IsEmpty(d.geom)) AS a"
+        " WHERE ST_GeometryType(d.geom) = 'ST_Point' AND NOT ST_IsEmpty(d.geom)) AS a"
         " WINDOW w AS (PARTITION BY k)) AS m) AS p"
         " WHERE p.place <= ceil(p.total * {share} / 100.0 - 1e-9)"
         " GROUP BY p.k, p.total ORDER BY p.k"

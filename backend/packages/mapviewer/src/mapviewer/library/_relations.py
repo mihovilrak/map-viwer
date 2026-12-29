@@ -287,6 +287,9 @@ def chosen_attributes(
 
 # --- measuring
 
+_SIDE_BY_SIDE = 20
+"""Metres up to which distances on the globe are measured in a plane."""
+
 
 @dataclasses.dataclass(slots=True, frozen=True)
 class Space:
@@ -374,6 +377,49 @@ class Space:
         """Return the perimeter in metres; geometry of the first layer."""
         return sql.SQL("ST_Perimeter({})").format(self.shape(geometry))
 
+    def distance(
+        self, geometry: sql.Composable, other: sql.Composable
+    ) -> sql.Composable:
+        """Return the distance in metres between a pair of features.
+
+        On the globe, PostGIS says 0 for borders that run side by side about a metre
+        apart. So short distances are measured in a plane, whose scale is off by 0.04 %
+        at most.
+
+        Args:
+            geometry: Geometry of the first layer.
+            other: Geometry of a layer from :meth:`near`.
+        """
+        shape, near = self.shape(geometry), self.other(other)
+        exact = sql.SQL("ST_Distance({}, {})").format(near, shape)
+        if self.plane:
+            return exact
+        return sql.SQL(
+            "(CASE WHEN ST_DWithin({near}, {shape}, {short}) THEN ST_Distance("
+            "ST_Transform({g}, {best}), ST_Transform({o}, {best})) ELSE {exact} END)"
+        ).format(
+            near=near,
+            shape=shape,
+            short=sql.Literal(_SIDE_BY_SIDE),
+            g=geometry,
+            o=other,
+            best=sql.SQL("_ST_BestSRID({}, {})").format(shape, near),
+            exact=exact,
+        )
+
+    def within(
+        self, geometry: sql.Composable, other: sql.Composable, distance: float
+    ) -> sql.Composable:
+        """Return the condition that a pair is at most some metres apart."""
+        near = sql.SQL("ST_DWithin({}, {}, {})").format(
+            self.other(other), self.shape(geometry), sql.Literal(distance)
+        )
+        if self.plane or distance >= _SIDE_BY_SIDE:
+            return near
+        return sql.SQL("({} AND {} <= {})").format(
+            near, self.distance(geometry, other), sql.Literal(distance)
+        )
+
     def pair(
         self,
         function: LiteralString,
@@ -453,7 +499,7 @@ class Space:
         return sql.SQL(
             "(SELECT c.*, row_number() OVER (ORDER BY c._near_distance, c.fid)"
             " AS _near_rank"
-            " FROM (SELECT o.*, ST_Distance({other}, {shape}) AS _near_distance"
+            " FROM (SELECT o.*, {distance} AS _near_distance"
             " FROM {near} AS o WHERE {keep}"
             " ORDER BY {other} <-> {shape} LIMIT {candidates}) AS c"
             " WHERE c._near_distance IS NOT NULL {limit}"
@@ -461,6 +507,7 @@ class Space:
         ).format(
             other=other,
             shape=shape,
+            distance=self.distance(geometry, sql.SQL("o.geom")),
             near=ws.relation(near),
             keep=sql.SQL("NOT ({})").format(exclude) if exclude else sql.SQL("true"),
             candidates=sql.Literal(neighbours + 10),
