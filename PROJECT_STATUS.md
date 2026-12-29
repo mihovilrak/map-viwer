@@ -51,20 +51,22 @@ Last updated: 2026-12-29 (v0.2.0, unreleased).
 - [x] Tools sidebar with categories and search, and a dialog with settings, log and
       help. Results are saved as a new layer, replace the input, or are exported.
 - [x] API to run tools, batches and pipelines, with progress, log and cancelling.
-- [x] 510 GIS and table tools (365 of the 451 in stage 1): vector geometry, overlay,
+- [x] 624 GIS and table tools (400 of the 451 in stage 1): vector geometry, overlay,
       selection, geometry checks, attributes, tables, charts, rasters, terrain,
-      hydrology, spectral indices, simple interpolation, spatial statistics,
-      projections, import (files, WFS, OGC API) and export.
+      hydrology, spectral indices, interpolation, kriging, density, image processing,
+      networks, spatial statistics, projections, import (files, WFS, OGC API) and
+      export.
+- [x] One test that runs every tool on difficult inputs, new tools included.
 - [x] GDAL programs cannot reach the network, so addresses inside uploaded files are
       never loaded.
 - [x] Regenerated sample data (`tools/make_sample_data.py`).
 
 ## In progress
 
-- The other tools of the catalogue of 1,165 (`docs/docs/backend/tools.md`). In stage 1,
-  86 are left: image processing, network analysis, kriging and machine learning need
-  libraries; point clouds need a new layer type and come last; three were left out
-  on purpose.
+- The other tools of the catalogue of 1,165 (`docs/docs/backend/tools.md`). Tools that run
+  trained networks wait for a build of ONNX Runtime for Python 3.15; point clouds
+  need a new layer type and come last; three tools of stage 1 were left out on
+  purpose.
 - Later: scripting and a visual model builder, both on the `mapviewer` package.
 
 ## Possible next steps

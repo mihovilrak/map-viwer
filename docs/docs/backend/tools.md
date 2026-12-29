@@ -3,8 +3,8 @@
 The tools sidebar, the API and scripts share one Python package,
 `backend/packages/mapviewer`; the model builder will use it too. It has the
 framework to define, pipe and batch tools, a list of 1,165 planned tools
-(`catalogue.csv`), and the tools themselves (`library/`). **510 of the planned
-tools can be run**, among them 365 of the 451 most important ones (stage 1).
+(`catalogue.csv`), and the tools themselves (`library/`). **624 of the planned
+tools can be run**, among them 400 of the 451 most important ones (stage 1).
 
 In the app, the "Tools" button in the header or the `T` key opens a panel with the
 tools. Planned tools are listed there too, but cannot be opened.
@@ -29,17 +29,17 @@ because the app has nothing they could work on.
 | Raster management | 71 | 33 | 33 | 33 |
 | Raster analysis | 88 | 35 | 35 | 35 |
 | Terrain and hydrology | 65 | 25 | 25 | 25 |
-| Interpolation and density | 25 | 6 | 9 | 6 |
-| Image processing | 69 | 0 | 20 | 0 |
+| Interpolation and density | 25 | 25 | 9 | 9 |
+| Image processing | 69 | 69 | 20 | 20 |
 | Remote sensing | 67 | 15 | 20 | 15 |
-| Network analysis | 24 | 0 | 10 | 0 |
+| Network analysis | 24 | 24 | 10 | 10 |
 | Point clouds | 70 | 0 | 21 | 0 |
 | 3D | 20 | 0 | 2 | 0 |
 | Projections | 14 | 7 | 7 | 7 |
 | Import, export and web | 48 | 24 | 24 | 24 |
-| Database | 19 | 0 | 2 | 0 |
+| Database | 19 | 2 | 2 | 2 |
 | Machine learning | 76 | 0 | 20 | 0 |
-| **Total** | **1,165** | **510** | **451** | **365** |
+| **Total** | **1,165** | **624** | **451** | **400** |
 
 Stage 1 is what most users need, stage 2 is regular GIS work, stage 3 is for
 specialists.
@@ -122,9 +122,6 @@ The `README.md` of the package has examples.
 | --- | ------ |
 | `gdal` | Nothing for most tools. The image has GDAL 3.10 from Debian trixie, while CI tests with 3.12, so the tools use the classic programs; the new `gdal raster …` commands start with 3.11. |
 | `pdal` | The `pdal` program in the backend image |
-| `scipy` | `scipy` (NumPy, numexpr, rasterio and pyproj are installed already) |
-| `sklearn` | `scikit-learn` |
-| `onnxruntime` | `onnxruntime`, and trained networks: buildings, roads and trees need a model that suits the images, and its licence must allow the use |
-| `opencv` | `opencv-contrib-python-headless`; the contrib build has `ximgproc` |
+| `onnxruntime` | `onnxruntime`, which has no build for Python 3.15 yet (December 2026), and trained networks: buildings, roads and trees need a model that suits the images, and its licence must allow the use |
 | `sfcgal` | The `postgis_sfcgal` extension |
 | Comparing text | The `unaccent`, `pg_trgm`, `fuzzystrmatch` and `hstore` extensions, through a migration |
