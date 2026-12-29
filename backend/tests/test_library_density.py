@@ -162,8 +162,14 @@ class TestPointDensity:
 class TestKernelDensityEstimate:
     @pytest.mark.parametrize("weighted", [False, True])
     def test_against_scipy(
-        self, context: RunContext, make_points: MakePoints, weighted: bool
+        self,
+        context: RunContext,
+        make_points: MakePoints,
+        weighted: bool,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
+        # Block by block, with a last one that is not full.
+        monkeypatch.setattr(density, "_BLOCK", 7)
         random = np.random.default_rng(2)
         # A long cloud from south-west to north-east.
         spots = random.normal(0, 1, (40, 2)) @ [[300, 200], [0, 80]]

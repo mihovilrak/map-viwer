@@ -581,6 +581,22 @@ class TestRoutes:
         assert start == pytest.approx(16, abs=1e-7)
         assert code == srid
 
+    def test_feet_heights_and_wide_layers(
+        self, workspace: Workspace, make_vector: MakeVector, context: RunContext
+    ) -> None:
+        # New York in US survey feet: 1000 feet are 304.8 metres.
+        layer = make_lines(
+            workspace, "LINESTRING Z(985000 200000 5, 986000 200000 9)", srid=2263
+        )
+        stops = make_vector(*points((985000, 200000), (986000, 200000)), srid=2263)
+        result = tools.shortest_path_between_points(layer, stops, context=context)
+        assert read_rows(workspace, result, "length, ST_NDims(geom)") == [
+            (pytest.approx(304.8, rel=1e-3), 2)
+        ]
+        wide = make_lines(workspace, "LINESTRING(-179 10, 179 10)", srid=4326)
+        with pytest.raises(ToolError, match="too wide to measure"):
+            tools.shortest_path_between_points(wide, stops, context=context)
+
     def test_points_that_are_not_used(
         self, workspace: Workspace, make_vector: MakeVector, context: RunContext
     ) -> None:

@@ -43,6 +43,8 @@ WEIGHT = Param(
     help="Number field of the points: how much each one counts",
 )
 _CELLS = 25_000_000
+_BLOCK = 2000
+"""Points that are added up at once."""
 
 
 def _weights(found: Cells) -> None:
@@ -247,16 +249,19 @@ def kernel_density_estimate(
     a, b, c = (np.linalg.inv(kernel)[[0, 0, 1], [0, 1, 1]] / 2).tolist()
     xs, _ = grid.centres(np.zeros(grid.width), np.arange(grid.width))
     _, ys = grid.centres(np.arange(grid.height), np.zeros(grid.height))
-    across = xs[:, None] - places[:, 0]
-    first = a * across**2
-    density = np.empty((grid.height, grid.width))
+    density = np.zeros((grid.height, grid.width))
     tick = part_of(context, 0.1, 0.9)
-    for row, y in enumerate(ys.tolist()):
-        tick(row / grid.height)
-        down = y - places[:, 1]
-        density[row] = np.exp(-(first + (2 * b * down) * across + c * down**2)) @ (
-            found.values
-        )
+    for low in range(0, len(places), _BLOCK):
+        block, weights = places[low : low + _BLOCK], found.values[low : low + _BLOCK]
+        across = xs[:, None] - block[:, 0]
+        first = a * across**2
+        for row, y in enumerate(ys.tolist()):
+            if row % 50 == 0:
+                tick((low + len(block) * row / grid.height) / len(places))
+            down = y - block[:, 1]
+            density[row] += (
+                np.exp(-(first + (2 * b * down) * across + c * down**2)) @ weights
+            )
     density *= 1e6 / (2 * math.pi * math.sqrt(np.linalg.det(kernel)))
     return write_array(
         ws,
@@ -570,9 +575,9 @@ def _ranges(
     xs, _ = grid.centres(np.zeros(grid.width), np.arange(grid.width))
     _, ys = grid.centres(np.arange(grid.height), np.zeros(grid.height))
     density = np.zeros((grid.height, grid.width))
-    for low in range(0, len(places), 1000):
+    for low in range(0, len(places), _BLOCK):
         context.check_cancelled()
-        block = places[low : low + 1000]
+        block = places[low : low + _BLOCK]
         # A bell curve is the product of one along x and one along y.
         across = np.exp(-(((xs[:, None] - block[:, 0]) / width) ** 2) / 2)
         down = np.exp(-(((ys[:, None] - block[:, 1]) / width) ** 2) / 2)

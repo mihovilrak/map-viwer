@@ -905,7 +905,7 @@ service_area_lines,Service area (lines),Network analysis,Routing,scipy,scipy.spa
 service_area_polygons,Service area (polygons),Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra|ST_Buffer,vector|vector,vector,new|export,1,Area reached within a cost
 snap_points_to_network,Snap points to network,Network analysis,Routing,postgis,ST_DWithin|ST_Translate,vector|vector,vector,new|in_place|export,1,Moves points to the nearest edge
 location_allocation,Location-allocation,Network analysis,Routing,scipy,scipy.optimize.milp,vector|vector|vector,vector,new|export,3,Best places for facilities
-assign_points_to_facilities,Assign points to facilities,Network analysis,Routing,scipy,scipy.optimize.linear_sum_assignment,vector|vector,table,new|export,3,Assignment with the least cost
+assign_points_to_facilities,Assign points to facilities,Network analysis,Routing,scipy,scipy.optimize.linear_sum_assignment,vector|vector|vector,table,new|export,3,Assignment with the least cost
 network_components,Network components,Network analysis,Network structure,scipy,scipy.sparse.csgraph.connected_components,vector,vector,new|in_place|export,1,Finds separate network parts
 one_way_dead_ends,One-way dead ends,Network analysis,Network structure,scipy,scipy.sparse.csgraph.connected_components|scipy.sparse.csgraph.breadth_first_order,vector,vector,new|export,2,Parts that cannot be left or reached
 minimum_spanning_network,Minimum spanning network,Network analysis,Network structure,scipy,scipy.sparse.csgraph.minimum_spanning_tree,vector,vector,new|export,2,Cheapest network joining all nodes
