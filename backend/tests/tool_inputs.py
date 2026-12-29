@@ -351,6 +351,9 @@ FIELDS: dict[str, str] = {
     "height_field": "length",
     "amount_field": "whole",
     "count_field": "whole",
+    "label_field": "grp",
+    "text_field": "name",
+    "answer_field": "grp",
     "name_field": "csv",
     "description_field": "csv",
     "category_field": "grp",
@@ -603,6 +606,33 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "import_from_url": {"url": "/towns.geojson"},
     "import_from_ogc_api": {"url": "/ogc", "collection": "towns"},
     "import_from_wfs": {"url": "/wfs", "layer_name": "towns"},
+    "split_samples_by_area": {"size": 100, "parts": 2},
+    "encode_categories": {"fields": "{grp:q}, {flag:q}"},
+    "interaction_features": {"fields": "{num:q}, {whole:q}"},
+    "neighbourhood_features": {"fields": "{num:q}, {whole:q}"},
+    "train_random_forest_classifier": {"trees": 5},
+    "train_extra_trees_classifier": {"trees": 5},
+    "train_random_forest_regression": {"trees": 5},
+    "random_forest_classification": {"trees": 5},
+    "train_gradient_boosting_classifier": {"rounds": 5, "min_leaf": 1},
+    "train_gradient_boosting_regression": {"rounds": 5, "min_leaf": 1},
+    "train_neural_network_classifier": {"iterations": 20, "layers": "5"},
+    "train_neural_network_regression": {"iterations": 20, "layers": "5"},
+    "train_forecast_model": {"value_field": "{num}", "steps_back": 2},
+    "cross_validation": {"parts": 2},
+    "spatial_cross_validation": {"size": 50, "parts": 2},
+    "learning_curve": {"parts": 2},
+    "tune_model_settings": {"parts": 2, "tries": 2},
+    "compare_models": {"parts": 2},
+    "gaussian_mixture_clusters": {"clusters": 2, "fields": "{num:q}, {whole:q}"},
+    "hdbscan_clustering": {"smallest_cluster": 2},
+    "optics_clustering": {"minimum_features": 2, "distance": 500},
+    "regions_of_similar_neighbours": {"regions": 2, "fields": "{num:q}, {whole:q}"},
+    "factorize_into_parts": {"fields": "{whole:q}, {length:q}, {low:q}", "parts": 2},
+    "find_similar_places": {"size": 5},
+    "export_training_chips": {"size": 8},
+    "train_nearest_neighbour_classifier": {"neighbours": 2},
+    "change_detection_difference": {"limit": 0.5},
 }
 
 PICTURE, DRAWING = {"raster": "picture"}, {"raster": "drawing"}
@@ -691,6 +721,18 @@ INPUTS: dict[str, dict[str, str]] = {
     "import_gpx": {"file": "trip.gpx"},
     "import_openstreetmap_file": {"file": "town.osm"},
     "import_raster_file": {"file": "heights.tif"},
+    # Bands that say the same cannot be used, so the images must not be equal.
+    "maximum_likelihood_classification": {"images": "picture+heights"},
+    "augment_training_chips": {"file": "chips.zip"},
+    "cluster_large_rasters": {"raster": "four bands"},
+    "export_training_chips": {"image": "picture"},
+    "combine_classifiers": {"models": "classifiers"},
+    "compare_models": {"models": "classifiers"},
+    "evaluate_regression": {"model": "regression"},
+    "forecast_time_series": {"model": "forecast"},
+    "predict_to_raster": {"model": "bands"},
+    "prediction_uncertainty_raster": {"model": "bands"},
+    "area_where_the_model_applies": {"model": "bands"},
     "xyz_to_raster": {"file": "grid.xyz"},
     "reclassify_by_layer": {"raster": "classes"},
     "clean_near_black_collar": {"raster": "picture"},
@@ -740,6 +782,8 @@ PORTS: dict[tuple[str, str], str] = {
     ("raster", "streams"): "@streams",
     ("raster", "slope"): "@slope",
     ("file", "file"): "towns.geojson",
+    ("model", "model"): "classifier",
+    ("raster", "rasters"): "heights",
 }
 """Test data by the type and name of an input."""
 
@@ -829,6 +873,7 @@ NEEDS_OTHER_DATA: dict[tuple[str, str], str] = {
     ("time_series_chart", "period"): "the dates are too far apart for minutes",
     ("import_vector_file", "encoding"): "only for Shapefiles",
     ("import_csv_with_coordinates", "delimiter"): "the file has commas",
+    ("evaluate_regression", "answer_field"): "the shared field has classes",
     ("reclassify_by_layer", "to_field"): "the ranges of the test table overlap",
 }
 """Settings with choices that are refused with the test data, and why. The tests of the
@@ -886,6 +931,26 @@ NO_EFFECT: dict[tuple[str, str], str] = {
     ("bivariate_spline", "error"): "the surface cannot get nearer to the points",
     ("interpolation_cross_validation", "seed"): "all points are used",
     ("merge_lines", "keep_direction"): "all lines go the same way",
+    ("evaluate_classifier", "answer_field"): "it is the field that the model predicts",
+    ("confusion_matrix", "answer_field"): "it is the field that the model predicts",
+    ("roc_curve", "answer_field"): "it is the field that the model predicts",
+    (
+        "map_of_prediction_errors",
+        "answer_field",
+    ): "it is the field that the model predicts",
+    ("predict_to_raster", "match_by"): "the bands have the right names and order",
+    (
+        "prediction_uncertainty_raster",
+        "match_by",
+    ): "the bands have the right names and order",
+    (
+        "area_where_the_model_applies",
+        "match_by",
+    ): "the bands have the right names and order",
+    ("hdbscan_clustering", "prefer"): "there are only a few features",
+    ("reduce_to_two_dimensions", "neighbours"): "there are only a few rows",
+    ("regions_of_similar_neighbours", "nearest"): "only used with another choice",
+    ("cluster_large_rasters", "passes"): "all cells are used in the first pass",
     ("cell_statistics", "skip_empty"): "all rasters have the same gaps",
     ("cell_percentile", "skip_empty"): "all rasters have the same gaps",
     ("cell_majority", "skip_empty"): "all rasters have the same gaps",
@@ -1107,8 +1172,15 @@ class Data:
             one = self.table(variant, extra=extra, moved=number > 0, odd=odd)
             return [one, self.table(moved=True)] if port.many else one
         if port.type == "raster":
+            kind, _, second = kind.partition("+")
             one = self.raster(kind, variant, moved=number > 0 and not port.many)
-            return [one, self.raster(kind, moved=True)] if port.many else one
+            other = self.raster(second or kind, moved=True) if port.many else None
+            return [one, other] if port.many else one
+        if port.type == "model":
+            if kind == "classifiers":
+                kinds = ("classifier", "decision tree")
+                return [self.model(k, odd=odd) for k in kinds]
+            return self.model(kind, odd=odd)
         one = self.file(kind)
         return [one, self.file(f"second {kind}")] if port.many else one
 
@@ -1389,6 +1461,57 @@ class Data:
             file.write(cells)
         return Raster(path, "Raster")
 
+    # --- models
+
+    def model(self, kind: str, *, odd: bool = False) -> File:
+        """Return a trained model.
+
+        Args:
+            kind: ``classifier`` and ``decision tree`` (which find ``grp``),
+                ``regression``, ``forecast`` or ``bands`` (for two rasters).
+            odd: The fields have odd names.
+        """
+        names = field_names(odd)
+        fields = "{num:q}, {whole:q}, {flag:q}".format_map(names)
+        common: Any = {"context": self.context(), "test_share": 0, "seed": 1}
+
+        def make() -> File:
+            rows = self.table(odd=odd)
+            match kind:
+                case "classifier":
+                    return tools.train_logistic_regression(
+                        rows, class_field=names["grp"], fields=fields, **common
+                    )
+                case "decision tree":
+                    return tools.train_decision_tree(
+                        rows, class_field=names["grp"], fields=fields, **common
+                    )
+                case "regression":
+                    return tools.train_ridge_or_lasso_regression(
+                        rows, target_field=names["length"], fields=fields, **common
+                    )
+                case "forecast":
+                    return tools.train_forecast_model(
+                        rows,
+                        time_field=names["day"],
+                        value_field=names["num"],
+                        steps_back=2,
+                        method="straight",
+                        **common,
+                    )
+            pixels = tools.extract_training_pixels(
+                [self.raster("heights")] * 2,
+                self.vector("polygons"),
+                label_field="grp",
+                context=self.context(),
+                seed=1,
+            )
+            return tools.train_random_forest_classifier(
+                pixels, class_field="grp", trees=5, **common
+            )
+
+        return self._cached(("model", kind, odd), make)
+
     def with_other_bands(self, raster: Raster, *, before: int) -> Raster:
         """Return the first band of a raster, with other bands before it."""
 
@@ -1439,6 +1562,15 @@ class Data:
                 target.write(cells)
         elif name == "heights.tif":
             path.write_bytes(self.raster("heights").path.read_bytes())
+        elif name == "chips.zip":
+            made = tools.export_training_chips(
+                self.raster("picture"),
+                self.vector("polygons"),
+                class_field="grp",
+                size=16,
+                context=self.context(),
+            )
+            path.write_bytes(made.path.read_bytes())
         elif name == "towns.zip":
             with zipfile.ZipFile(path, "w") as archive:
                 archive.writestr("towns.geojson", TOWNS)

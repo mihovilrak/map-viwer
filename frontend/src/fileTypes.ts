@@ -29,3 +29,6 @@ export const RASTER_EXTENSIONS = [".tif", ".tiff", ".geotiff", ".img", ".jp2"];
 
 /** Tables without geometry. */
 export const TABLE_EXTENSIONS = [".csv", ".xlsx", ".ods", ".dbf"];
+
+/** Models from the training tools. Keep in sync with mapviewer/files.py. */
+export const MODEL_EXTENSIONS = [".mvmodel"];

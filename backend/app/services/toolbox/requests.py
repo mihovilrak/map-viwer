@@ -7,6 +7,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any, Literal
 
 from mapviewer import Port, Tool, ToolError
+from mapviewer.files import MODEL_SUFFIX
 from mapviewer.tools import accepts
 
 from app.core.config import Settings
@@ -176,6 +177,11 @@ class RequestChecker:
             if upload is None:
                 raise RequestError(
                     f"{port.name}: the uploaded file does not exist any more"
+                )
+            if port.type == "model" and upload.path.suffix.lower() != MODEL_SUFFIX:
+                raise RequestError(
+                    f"{port.name}: needs a model file ({MODEL_SUFFIX}), which"
+                    f" {upload.filename} is not"
                 )
             type_ = "file" if port.type in FILE_TYPES else upload.type
             if port.type not in FILE_TYPES and not accepts(port.type, type_):

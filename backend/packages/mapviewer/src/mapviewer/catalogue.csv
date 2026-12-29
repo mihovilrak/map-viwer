@@ -877,13 +877,13 @@ principal_components,Principal components,Remote sensing,Transform and classify,
 minimum_noise_fraction,Minimum noise fraction,Remote sensing,Transform and classify,scipy,scipy.linalg.eigh,raster,raster,new|export,3,Orders bands by noise
 independent_components,Independent components,Remote sensing,Transform and classify,numpy,numpy.linalg.svd,raster,raster,new|export,3,Separates mixed signals
 tasseled_cap,Tasseled cap,Remote sensing,Transform and classify,numpy,numpy.tensordot,raster,raster,new|export,2,"Brightness, greenness and wetness"
-unsupervised_classification,Unsupervised classification,Remote sensing,Transform and classify,scipy,scipy.cluster.vq.kmeans2,raster,raster,new|export,1,K-means classes
+unsupervised_classification,Unsupervised classification,Remote sensing,Transform and classify,sklearn,sklearn.cluster.KMeans,raster,raster,new|export,1,K-means classes
 training_signatures,Training signatures,Remote sensing,Transform and classify,numpy,numpy.cov,raster|vector,table,new|export,2,Class statistics from samples
-maximum_likelihood_classification,Maximum likelihood classification,Remote sensing,Transform and classify,numpy,numpy.linalg.inv,raster|vector,raster,new|export,1,Classes by probability
+maximum_likelihood_classification,Maximum likelihood classification,Remote sensing,Transform and classify,numpy,numpy.linalg.cholesky,raster+|vector,raster,new|export,1,Classes by probability
 minimum_distance_classification,Minimum distance classification,Remote sensing,Transform and classify,scipy,scipy.spatial.distance.cdist,raster|vector,raster,new|export,2,Closest class average
 mahalanobis_classification,Mahalanobis classification,Remote sensing,Transform and classify,scipy,scipy.spatial.distance.cdist,raster|vector,raster,new|export,3,Distance scaled by spread
 spectral_angle_mapper,Spectral angle mapper,Remote sensing,Transform and classify,numpy,numpy.arccos,raster|vector,raster,new|export,2,Classes by spectral shape
-random_forest_classification,Random forest classification,Remote sensing,Transform and classify,sklearn,sklearn.ensemble.RandomForestClassifier,raster|vector,raster,new|export,1,Many decision trees
+random_forest_classification,Random forest classification,Remote sensing,Transform and classify,sklearn,sklearn.ensemble.RandomForestClassifier,raster+|vector,raster,new|export,1,Many decision trees
 support_vector_classification,Support vector classification,Remote sensing,Transform and classify,sklearn,sklearn.svm.SVC,raster|vector,raster,new|export,2,Best separating margin
 k_nearest_classification,K nearest classification,Remote sensing,Transform and classify,sklearn,sklearn.neighbors.KNeighborsClassifier,raster|vector,raster,new|export,2,Vote of similar samples
 neural_network_classification,Neural network classification,Remote sensing,Transform and classify,sklearn,sklearn.neural_network.MLPClassifier,raster|vector,raster,new|export,3,Small neural network
@@ -1088,65 +1088,65 @@ refresh_stored_view,Refresh stored view,Database,Constraints and views,postgresq
 back_up_layer,Back up layer,Database,Constraints and views,postgresql,pg_dump,table,file,export,2,Restorable copy of one layer
 duplicate_layer,Duplicate layer,Database,Constraints and views,postgresql,CREATE TABLE AS,table,table,new|export,1,Copy on the server
 add_change_history,Add change history,Database,Constraints and views,postgresql,CREATE TRIGGER,table,table,in_place,3,Records who changed what
-split_training_and_test_data,Split training and test data,Machine learning,Prepare data,sklearn,sklearn.model_selection.train_test_split,table,table+,new|export,1,Random or balanced split of samples
-split_samples_by_area,Split samples by area,Machine learning,Prepare data,sklearn,sklearn.model_selection.GroupKFold,vector,vector,new|in_place|export,2,Keeps nearby samples in the same part
-extract_training_pixels,Extract training pixels,Machine learning,Prepare data,rasterio,rasterio.sample.sample_gen,raster+|vector,table,new|export,1,Band values under labelled features
-balance_classes,Balance classes,Machine learning,Prepare data,sklearn,sklearn.utils.resample,table,table,new|export,2,Equal number of samples per class
-scale_features,Scale features,Machine learning,Prepare data,sklearn,sklearn.preprocessing.StandardScaler,table,table,new|in_place|export,2,Same range or spread for all fields
-encode_categories,Encode categories,Machine learning,Prepare data,sklearn,sklearn.preprocessing.OrdinalEncoder,table,table,new|in_place|export,2,Numbers for text categories
-impute_missing_values,Impute missing values,Machine learning,Prepare data,sklearn,sklearn.impute.KNNImputer,table,table,new|in_place|export,2,Fills gaps from similar rows
-select_important_features,Select important features,Machine learning,Prepare data,sklearn,sklearn.feature_selection.mutual_info_classif,table,table,new|export,2,Keeps fields that help to predict
-interaction_features,Interaction features,Machine learning,Prepare data,sklearn,sklearn.preprocessing.PolynomialFeatures,table,table,new|export,3,Products and powers of fields
+split_training_and_test_data,Split training and test data,Machine learning,Prepare data,postgresql,row_number|md5,table,table+,new|export,1,Random or balanced split of samples
+split_samples_by_area,Split samples by area,Machine learning,Prepare data,numpy,ST_Centroid|numpy.lexsort,vector,vector,new|in_place|export,2,Keeps nearby samples in the same part
+extract_training_pixels,Extract training pixels,Machine learning,Prepare data,rasterio,rasterio.features.rasterize,raster+|vector,table,new|export,1,Band values under labelled features
+balance_classes,Balance classes,Machine learning,Prepare data,postgresql,row_number|generate_series,table,table,new|export,2,Equal number of samples per class
+scale_features,Scale features,Machine learning,Prepare data,postgresql,stddev_pop|percentile_cont,table|table,table,new|in_place|export,2,Same range or spread for all fields
+encode_categories,Encode categories,Machine learning,Prepare data,postgresql,array_position,table,table,new|in_place|export,2,Numbers for text categories
+impute_missing_values,Impute missing values,Machine learning,Prepare data,sklearn,sklearn.metrics.pairwise.nan_euclidean_distances,table,table,new|in_place|export,2,Fills gaps from similar rows
+select_important_features,Select important features,Machine learning,Prepare data,sklearn,sklearn.feature_selection.mutual_info_classif|sklearn.feature_selection.mutual_info_regression,table,table,new|export,2,Keeps fields that help to predict
+interaction_features,Interaction features,Machine learning,Prepare data,postgresql,float8mul,table,table,new|export,3,Products and powers of fields
 neighbourhood_features,Neighbourhood features,Machine learning,Prepare data,scipy,scipy.spatial.cKDTree,vector,vector,new|in_place|export,2,Statistics of nearby features as fields
-raster_window_features,Raster window features,Machine learning,Prepare data,scipy,scipy.ndimage.generic_filter,raster,raster,new|export,2,"Mean, spread and texture as bands"
-export_training_chips,Export training chips,Machine learning,Prepare data,gdal,gdal_translate,raster|vector,file,export,2,Image tiles with labels for deep learning
+raster_window_features,Raster window features,Machine learning,Prepare data,numpy,numpy.cumsum,raster,raster,new|export,2,"Mean, spread and texture as bands"
+export_training_chips,Export training chips,Machine learning,Prepare data,rasterio,rasterio.features.rasterize,raster|vector,file,export,2,Image tiles with labels for deep learning
 augment_training_chips,Augment training chips,Machine learning,Prepare data,opencv,cv2.warpAffine,file,file,export,3,"Rotated, flipped and recoloured copies"
-train_random_forest_classifier,Train random forest classifier,Machine learning,Train a classifier,sklearn,sklearn.ensemble.RandomForestClassifier,table,model,new|export,1,Robust choice for most data
-train_gradient_boosting_classifier,Train gradient boosting classifier,Machine learning,Train a classifier,sklearn,sklearn.ensemble.HistGradientBoostingClassifier,table,model,new|export,1,Accurate and fast on large tables
-train_extra_trees_classifier,Train extra trees classifier,Machine learning,Train a classifier,sklearn,sklearn.ensemble.ExtraTreesClassifier,table,model,new|export,3,"Faster, more random forest"
-train_decision_tree,Train decision tree,Machine learning,Train a classifier,sklearn,sklearn.tree.DecisionTreeClassifier,table,model,new|export,2,Rules that people can read
-train_support_vector_classifier,Train support vector classifier,Machine learning,Train a classifier,sklearn,sklearn.svm.SVC,table,model,new|export,2,Good with few samples
-train_nearest_neighbour_classifier,Train nearest neighbour classifier,Machine learning,Train a classifier,sklearn,sklearn.neighbors.KNeighborsClassifier,table,model,new|export,2,Vote of the most similar samples
-train_logistic_regression,Train logistic regression,Machine learning,Train a classifier,sklearn,sklearn.linear_model.LogisticRegression,table,model,new|export,1,Simple model with probabilities
-train_naive_bayes_classifier,Train naive Bayes classifier,Machine learning,Train a classifier,sklearn,sklearn.naive_bayes.GaussianNB,table,model,new|export,3,Very fast baseline
-train_neural_network_classifier,Train neural network classifier,Machine learning,Train a classifier,sklearn,sklearn.neural_network.MLPClassifier,table,model,new|export,2,Small neural network for tables
-train_text_classifier,Train text classifier,Machine learning,Train a classifier,sklearn,sklearn.feature_extraction.text.TfidfVectorizer,table,model,new|export,3,Categories from names or descriptions
-combine_classifiers,Combine classifiers,Machine learning,Train a classifier,sklearn,sklearn.ensemble.VotingClassifier,model+,model,new|export,3,Vote of several models
-train_random_forest_regression,Train random forest regression,Machine learning,Train a regression,sklearn,sklearn.ensemble.RandomForestRegressor,table,model,new|export,1,Predicts numbers with many trees
-train_gradient_boosting_regression,Train gradient boosting regression,Machine learning,Train a regression,sklearn,sklearn.ensemble.HistGradientBoostingRegressor,table,model,new|export,1,Accurate prediction of numbers
-train_ridge_or_lasso_regression,Train ridge or lasso regression,Machine learning,Train a regression,sklearn,sklearn.linear_model.ElasticNet,table,model,new|export,2,Linear model for related fields
-train_support_vector_regression,Train support vector regression,Machine learning,Train a regression,sklearn,sklearn.svm.SVR,table,model,new|export,3,Smooth prediction from few samples
-train_neural_network_regression,Train neural network regression,Machine learning,Train a regression,sklearn,sklearn.neural_network.MLPRegressor,table,model,new|export,3,Neural network that predicts numbers
-train_gaussian_process,Train Gaussian process,Machine learning,Train a regression,sklearn,sklearn.gaussian_process.GaussianProcessRegressor,table,model,new|export,3,Prediction with its uncertainty
-train_quantile_regression,Train quantile regression,Machine learning,Train a regression,sklearn,sklearn.linear_model.QuantileRegressor,table,model,new|export,3,"Predicts a range, not only a mean"
-train_forecast_model,Train forecast model,Machine learning,Train a regression,sklearn,sklearn.ensemble.HistGradientBoostingRegressor,table,model,new|export,2,Next values of a time series
+train_random_forest_classifier,Train random forest classifier,Machine learning,Train a classifier,sklearn,sklearn.ensemble.RandomForestClassifier,table,model,export,1,Robust choice for most data
+train_gradient_boosting_classifier,Train gradient boosting classifier,Machine learning,Train a classifier,sklearn,sklearn.ensemble.HistGradientBoostingClassifier,table,model,export,1,Accurate and fast on large tables
+train_extra_trees_classifier,Train extra trees classifier,Machine learning,Train a classifier,sklearn,sklearn.ensemble.ExtraTreesClassifier,table,model,export,3,"Faster, more random forest"
+train_decision_tree,Train decision tree,Machine learning,Train a classifier,sklearn,sklearn.tree.DecisionTreeClassifier,table,model,export,2,Rules that people can read
+train_support_vector_classifier,Train support vector classifier,Machine learning,Train a classifier,sklearn,sklearn.svm.SVC,table,model,export,2,Good with few samples
+train_nearest_neighbour_classifier,Train nearest neighbour classifier,Machine learning,Train a classifier,sklearn,sklearn.neighbors.KNeighborsClassifier,table,model,export,2,Vote of the most similar samples
+train_logistic_regression,Train logistic regression,Machine learning,Train a classifier,sklearn,sklearn.linear_model.LogisticRegression,table,model,export,1,Simple model with probabilities
+train_naive_bayes_classifier,Train naive Bayes classifier,Machine learning,Train a classifier,sklearn,sklearn.naive_bayes.GaussianNB,table,model,export,3,Very fast baseline
+train_neural_network_classifier,Train neural network classifier,Machine learning,Train a classifier,sklearn,sklearn.neural_network.MLPClassifier,table,model,export,2,Small neural network for tables
+train_text_classifier,Train text classifier,Machine learning,Train a classifier,sklearn,sklearn.feature_extraction.text.TfidfVectorizer,table,model,export,3,Categories from names or descriptions
+combine_classifiers,Combine classifiers,Machine learning,Train a classifier,sklearn,sklearn.ensemble.VotingClassifier,model+,model,export,3,Vote of several models
+train_random_forest_regression,Train random forest regression,Machine learning,Train a regression,sklearn,sklearn.ensemble.RandomForestRegressor,table,model,export,1,Predicts numbers with many trees
+train_gradient_boosting_regression,Train gradient boosting regression,Machine learning,Train a regression,sklearn,sklearn.ensemble.HistGradientBoostingRegressor,table,model,export,1,Accurate prediction of numbers
+train_ridge_or_lasso_regression,Train ridge or lasso regression,Machine learning,Train a regression,sklearn,sklearn.linear_model.Ridge|sklearn.linear_model.Lasso|sklearn.linear_model.ElasticNet,table,model,export,2,Linear model for related fields
+train_support_vector_regression,Train support vector regression,Machine learning,Train a regression,sklearn,sklearn.svm.SVR,table,model,export,3,Smooth prediction from few samples
+train_neural_network_regression,Train neural network regression,Machine learning,Train a regression,sklearn,sklearn.neural_network.MLPRegressor,table,model,export,3,Neural network that predicts numbers
+train_gaussian_process,Train Gaussian process,Machine learning,Train a regression,sklearn,sklearn.gaussian_process.GaussianProcessRegressor,table,model,export,3,Prediction with its uncertainty
+train_quantile_regression,Train quantile regression,Machine learning,Train a regression,sklearn,sklearn.linear_model.QuantileRegressor,table,model,export,3,"Predicts a range, not only a mean"
+train_forecast_model,Train forecast model,Machine learning,Train a regression,sklearn,sklearn.ensemble.HistGradientBoostingRegressor,table,model,export,2,Next values of a time series
 predict_to_layer_or_table,Predict to layer or table,Machine learning,Predict,sklearn,sklearn.pipeline.Pipeline.predict,table|model,table,new|in_place|export,1,Writes predictions to a field
 predict_to_raster,Predict to raster,Machine learning,Predict,sklearn,sklearn.pipeline.Pipeline.predict,raster+|model,raster,new|export,1,Prediction for each pixel
 predict_class_probabilities,Predict class probabilities,Machine learning,Predict,sklearn,sklearn.pipeline.Pipeline.predict_proba,table|model,table,new|in_place|export,2,Probability of each class
 prediction_uncertainty_raster,Prediction uncertainty raster,Machine learning,Predict,sklearn,sklearn.pipeline.Pipeline.predict_proba,raster+|model,raster,new|export,3,Where the model is not sure
 forecast_time_series,Forecast time series,Machine learning,Predict,sklearn,sklearn.pipeline.Pipeline.predict,table|model,table,new|export,2,Future values with a trained model
-area_where_the_model_applies,Area where the model applies,Machine learning,Predict,sklearn,sklearn.neighbors.NearestNeighbors,raster+|table,raster,new|export,3,Pixels similar to the training data
-evaluate_classifier,Evaluate classifier,Machine learning,Evaluate and explain,sklearn,sklearn.metrics.classification_report,table|model,report,report|export,1,"Accuracy, precision and recall per class"
-confusion_matrix,Confusion matrix,Machine learning,Evaluate and explain,sklearn,sklearn.metrics.confusion_matrix,table|model,report,report|export,1,Which classes are mixed up
-evaluate_regression,Evaluate regression,Machine learning,Evaluate and explain,sklearn,sklearn.metrics.root_mean_squared_error,table|model,report,report|export,1,Error and explained variance
-roc_curve,ROC curve,Machine learning,Evaluate and explain,sklearn,sklearn.metrics.roc_curve,table|model,report,report|export,2,Quality at every threshold
-cross_validation,Cross-validation,Machine learning,Evaluate and explain,sklearn,sklearn.model_selection.cross_validate,table|model,report,report|export,1,Quality on several splits
-spatial_cross_validation,Spatial cross-validation,Machine learning,Evaluate and explain,sklearn,sklearn.model_selection.GroupKFold,vector|model,report,report|export,2,Honest quality for data in space
-feature_importance,Feature importance,Machine learning,Evaluate and explain,sklearn,sklearn.inspection.permutation_importance,table|model,report,report|export,1,Which fields matter most
-partial_dependence,Partial dependence,Machine learning,Evaluate and explain,sklearn,sklearn.inspection.partial_dependence,table|model,report,report|export,3,Effect of one field on the result
-learning_curve,Learning curve,Machine learning,Evaluate and explain,sklearn,sklearn.model_selection.learning_curve,table|model,report,report|export,3,Whether more samples would help
-tune_model_settings,Tune model settings,Machine learning,Evaluate and explain,sklearn,sklearn.model_selection.RandomizedSearchCV,table|model,model,new|export,2,Searches the best settings
-compare_models,Compare models,Machine learning,Evaluate and explain,sklearn,sklearn.model_selection.cross_val_score,table|model+,report,report|export,2,The same test for several models
-map_of_prediction_errors,Map of prediction errors,Machine learning,Evaluate and explain,numpy,numpy.subtract,vector|model,vector,new|export,2,Where the model is wrong
+area_where_the_model_applies,Area where the model applies,Machine learning,Predict,scipy,scipy.spatial.cKDTree,raster+|model,raster,new|export,3,Cells similar to the training samples
+evaluate_classifier,Evaluate classifier,Machine learning,Evaluate and explain,sklearn,sklearn.pipeline.Pipeline.predict|numpy.bincount,table|model,report,report|export,1,"Accuracy, precision and recall per class"
+confusion_matrix,Confusion matrix,Machine learning,Evaluate and explain,sklearn,sklearn.pipeline.Pipeline.predict|numpy.bincount,table|model,report,report|export,1,Which classes are mixed up
+evaluate_regression,Evaluate regression,Machine learning,Evaluate and explain,sklearn,sklearn.pipeline.Pipeline.predict|numpy.mean,table|model,report,report|export,1,Error and explained variance
+roc_curve,ROC curve,Machine learning,Evaluate and explain,sklearn,sklearn.pipeline.Pipeline.predict_proba|numpy.cumsum,table|model,report,report|export,2,Quality at every threshold
+cross_validation,Cross-validation,Machine learning,Evaluate and explain,sklearn,sklearn.model_selection.StratifiedKFold|sklearn.pipeline.Pipeline.fit,table|model,report,report|export,1,Quality on several splits
+spatial_cross_validation,Spatial cross-validation,Machine learning,Evaluate and explain,sklearn,ST_Centroid|sklearn.pipeline.Pipeline.fit,vector|model,report,report|export,2,Honest quality for data in space
+feature_importance,Feature importance,Machine learning,Evaluate and explain,sklearn,sklearn.pipeline.Pipeline.predict|numpy.random.Generator.permutation,table|model,report,report|export,1,Which fields matter most
+partial_dependence,Partial dependence,Machine learning,Evaluate and explain,sklearn,sklearn.pipeline.Pipeline.predict_proba,table|model,report,report|export,3,Effect of one field on the result
+learning_curve,Learning curve,Machine learning,Evaluate and explain,sklearn,sklearn.model_selection.StratifiedKFold|sklearn.pipeline.Pipeline.fit,table|model,report,report|export,3,Whether more samples would help
+tune_model_settings,Tune model settings,Machine learning,Evaluate and explain,sklearn,sklearn.model_selection.StratifiedKFold|sklearn.pipeline.Pipeline.fit,table|model,model,export,2,Searches the best settings
+compare_models,Compare models,Machine learning,Evaluate and explain,sklearn,sklearn.model_selection.StratifiedKFold|sklearn.pipeline.Pipeline.fit,table|model+,report,report|export,2,The same test for several models
+map_of_prediction_errors,Map of prediction errors,Machine learning,Evaluate and explain,sklearn,sklearn.pipeline.Pipeline.predict,vector|model,vector,new|export,2,Where the model is wrong
 gaussian_mixture_clusters,Gaussian mixture clusters,Machine learning,Groups and anomalies,sklearn,sklearn.mixture.GaussianMixture,table,table,new|in_place|export,2,Overlapping groups with probabilities
 hdbscan_clustering,HDBSCAN clustering,Machine learning,Groups and anomalies,sklearn,sklearn.cluster.HDBSCAN,vector,vector,new|in_place|export,1,Clusters of different density
 optics_clustering,OPTICS clustering,Machine learning,Groups and anomalies,sklearn,sklearn.cluster.OPTICS,vector,vector,new|in_place|export,3,Clusters by reachability
-regions_of_similar_neighbours,Regions of similar neighbours,Machine learning,Groups and anomalies,sklearn,sklearn.cluster.AgglomerativeClustering,vector,vector,new|in_place|export,2,Connected regions with similar values
+regions_of_similar_neighbours,Regions of similar neighbours,Machine learning,Groups and anomalies,numpy,heapq.heappop|scipy.spatial.cKDTree,vector,vector,new|in_place|export,2,Connected regions with similar values
 cluster_large_rasters,Cluster large rasters,Machine learning,Groups and anomalies,sklearn,sklearn.cluster.MiniBatchKMeans,raster,raster,new|export,2,K-means in small portions
-find_number_of_clusters,Find number of clusters,Machine learning,Groups and anomalies,sklearn,sklearn.metrics.silhouette_score,table,report,report|export,2,Compares several cluster counts
+find_number_of_clusters,Find number of clusters,Machine learning,Groups and anomalies,sklearn,sklearn.cluster.KMeans|sklearn.metrics.silhouette_score,table,report,report|export,2,Compares several cluster counts
 detect_anomalies,Detect anomalies,Machine learning,Groups and anomalies,sklearn,sklearn.ensemble.IsolationForest,table,table,new|in_place|export,1,Unusual rows across many fields
 detect_local_outliers,Detect local outliers,Machine learning,Groups and anomalies,sklearn,sklearn.neighbors.LocalOutlierFactor,table,table,new|in_place|export,2,Rows unlike their neighbours
-detect_raster_anomalies,Detect raster anomalies,Machine learning,Groups and anomalies,sklearn,sklearn.covariance.EllipticEnvelope,raster,raster,new|export,3,Pixels unlike the background
+detect_raster_anomalies,Detect raster anomalies,Machine learning,Groups and anomalies,sklearn,sklearn.covariance.MinCovDet,raster,raster,new|export,3,Pixels unlike the background
 reduce_to_two_dimensions,Reduce to two dimensions,Machine learning,Groups and anomalies,sklearn,sklearn.manifold.TSNE,table,table,new|export,3,Similar rows close together in a plot
 factorize_into_parts,Factorize into parts,Machine learning,Groups and anomalies,sklearn,sklearn.decomposition.NMF,table,table,new|export,3,Additive components of positive values
 segment_image,Segment image,Machine learning,Deep learning on images,onnxruntime,onnxruntime.InferenceSession,raster|model,raster,new|export,1,A class for each pixel
@@ -1159,8 +1159,8 @@ detect_changes_with_a_network,Detect changes with a network,Machine learning,Dee
 classify_image_chips,Classify image chips,Machine learning,Deep learning on images,onnxruntime,onnxruntime.InferenceSession,raster|vector|model,vector,new|in_place|export,2,A class for each polygon or tile
 increase_image_resolution,Increase image resolution,Machine learning,Deep learning on images,onnxruntime,onnxruntime.InferenceSession,raster|model,raster,new|export,3,Sharper image; details are estimated
 image_embeddings,Image embeddings,Machine learning,Deep learning on images,onnxruntime,onnxruntime.InferenceSession,raster|model,raster,new|export,3,Features for other models
-find_similar_places,Find similar places,Machine learning,Deep learning on images,sklearn,sklearn.neighbors.NearestNeighbors,raster|vector,vector,new|export,3,Areas that look like an example
+find_similar_places,Find similar places,Machine learning,Deep learning on images,scipy,scipy.spatial.cKDTree,raster|vector,vector,new|export,3,Areas that look like an example
 classify_point_cloud,Classify point cloud,Machine learning,Deep learning on images,onnxruntime,onnxruntime.InferenceSession,point_cloud|model,point_cloud,new|export,3,A class for each point
-import_onnx_model,Import ONNX model,Machine learning,Models,onnxruntime,onnxruntime.InferenceSession,file,model,new|export,1,Model trained in another program
-model_information,Model information,Machine learning,Models,onnxruntime,onnxruntime.InferenceSession,model,report,report|export,1,"Inputs, classes and training details"
+import_onnx_model,Import ONNX model,Machine learning,Models,onnxruntime,onnxruntime.InferenceSession,file,model,export,1,Model trained in another program
+model_information,Model information,Machine learning,Models,python,json.loads,model,report,report|export,1,"Inputs, classes and training details"
 export_model,Export model,Machine learning,Models,python,json.dumps,model,file,export,2,File to use elsewhere

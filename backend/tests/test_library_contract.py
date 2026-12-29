@@ -243,6 +243,7 @@ class Lab:
         wanted = {
             "vector": Vector,
             "table": Table,
+            "model": File,
             "raster": Raster,
             "file": File,
             "report": Report,
