@@ -135,12 +135,15 @@ def corner_detection(
         reader.check_band(band)
         cells, valid = read_whole(reader, [band])
         shades = scale_of(reader, [band], context).apply(cells[0])
+        # OpenCV divides the image into squares of this size. Larger numbers than it can
+        # hold end the whole program instead of giving an error.
+        apart = min(distance, math.hypot(*shades.shape) + 1)
         with opencv():
             corners, strengths = cv2.goodFeaturesToTrackWithQuality(
                 fill_nearest(shades, valid).astype(np.float32),
                 count,
                 quality,
-                distance,
+                apart,
                 _inner(valid, size // 2 + 2) if not valid.all() else None,
                 blockSize=size,
                 useHarrisDetector=method == "Harris",
@@ -284,20 +287,20 @@ def blob_detection(
             image = 255 - image
         options = cv2.SimpleBlobDetector_Params()
         options.minThreshold, options.maxThreshold, options.thresholdStep = 5, 256, 10
-        options.minRepeatability = 2
         options.minDistBetweenBlobs = max(1, smallest / 2)
         options.filterByColor, options.blobColor = True, 255
         # Only a first choice, because OpenCV's outlines are half a cell too small.
         options.filterByArea = True
         options.minArea = 0.2 * smallest**2
-        options.maxArea = largest**2
+        options.maxArea = min(largest, 2 * math.hypot(*image.shape)) ** 2
         options.filterByCircularity = False
         options.filterByConvexity = options.filterByInertia = False
         options.collectContours = True
         with opencv():
-            finder = cv2.SimpleBlobDetector_create(options)
-            points = finder.detect(image)
-            sizes = [_size_of(outline) for outline in finder.getBlobContours()]
+            options.minRepeatability = 2
+            points = cv2.SimpleBlobDetector_create(options).detect(image)
+            outlines = _outlines(options, image, points)
+        sizes = [_size_of(outline) for outline in outlines]
         context.progress(0.8)
         xs, ys = to_map(
             reader.grid, [p.pt[0] for p in points], [p.pt[1] for p in points]
@@ -320,6 +323,24 @@ def blob_detection(
             rows,
             name=named(raster, "spots"),
         )
+
+
+def _outlines(options: Any, image: Cells, points: Any) -> list[Cells]:
+    """Return the outline of each blob.
+
+    OpenCV also returns the outlines of spots that are there at one level only, without
+    saying which. So all spots are looked for once more, and found again by their place.
+    """
+    options.minRepeatability = 1
+    finder = cv2.SimpleBlobDetector_create(options)
+    every = finder.detect(image)
+    outlines = finder.getBlobContours()
+    if len(every) != len(outlines):
+        raise ToolError("The size of the spots cannot be measured")
+    places = {
+        (*p.pt, p.size): outline for p, outline in zip(every, outlines, strict=True)
+    }
+    return [places[*p.pt, p.size] for p in points]
 
 
 def _size_of(outline: Cells) -> tuple[float, float]:
@@ -615,10 +636,12 @@ def contours_to_polygons(
         if minimum is not None or maximum is not None:
             values = reader.read_all(band)
             objects = valid.copy()
-            if minimum is not None:
-                objects &= values >= minimum
-            if maximum is not None:
-                objects &= values <= maximum
+            # Limits beyond the type of the cells become infinite, which is right here.
+            with np.errstate(over="ignore", invalid="ignore"):
+                if minimum is not None:
+                    objects &= values >= minimum
+                if maximum is not None:
+                    objects &= values <= maximum
         if fill_holes:
             labels, boxes = components(~objects, True)
             left, top, width, height = boxes[:, :4].T
@@ -888,7 +911,7 @@ def find_text_areas(
         [image], valid = filled_bytes(reader, [band], context)
         if min(image.shape) < 3:
             raise ToolError("No text was found: the image is too small")
-        most = min(image.size - 1, int(largest * largest * 2))
+        most = int(min(image.size - 1, largest * largest * 2))
         with opencv():
             finder = cv2.MSER_create(delta=5, min_area=5, max_area=max(6, most))
             _, boxes = finder.detectRegions(image)

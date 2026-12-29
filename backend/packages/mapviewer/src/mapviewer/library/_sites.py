@@ -17,6 +17,7 @@ from scipy.spatial import Delaunay, KDTree
 from mapviewer.context import RunContext
 from mapviewer.data import Raster, Vector
 from mapviewer.errors import ToolError
+from mapviewer.library._fields import check_size
 from mapviewer.library._raster import (
     Grid,
     Layout,
@@ -62,6 +63,7 @@ class Sites:
         raw = np.column_stack([found.xs, found.ys])
         if not np.isfinite(raw).all():
             raise ToolError("Some points are outside of the coordinate system")
+        check_size(found.values)
         middle = (raw.min(axis=0) + raw.max(axis=0)) / 2
         _, first, member = np.unique(
             raw.round(3), axis=0, return_index=True, return_inverse=True

@@ -152,7 +152,8 @@ def _gradient(
         east = change_filter(cells, kernel)
         if output == "strength":
             return np.hypot(east, north)
-        flat = np.hypot(east, north) < 1e-9 * max(1.0, np.nanmax(np.abs(cells)))
+        largest = np.fmax.reduce(np.abs(cells), axis=None)
+        flat = np.hypot(east, north) < 1e-9 * max(1.0, largest)
         return np.where(flat, np.nan, np.degrees(np.arctan2(east, north)) % 360)
 
     return filter_band(context, raster, band, 1, f"gradient {output}", function)

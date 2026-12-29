@@ -972,6 +972,8 @@ def _coefficient(name: str, what: str) -> Param:
             "centre_column",
             "number",
             None,
+            minimum=-1e9,
+            maximum=1e9,
             help="Where the axis of the lens meets the image, in cells from its left"
             " side; the middle if empty",
         ),
@@ -979,6 +981,8 @@ def _coefficient(name: str, what: str) -> Param:
             "centre_row",
             "number",
             None,
+            minimum=-1e9,
+            maximum=1e9,
             help="The same, in cells from the upper side; the middle if empty",
         ),
         METHOD,

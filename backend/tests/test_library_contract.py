@@ -526,7 +526,7 @@ def given_to(
         tool: The tool.
         kind: Kind of layer for the first input.
         changed: Variant of the data by input.
-        extra: More text fields for the first input.
+        extra: More text fields for all layers and tables.
         odd: Give the fields odd names.
     """
     try:
@@ -538,9 +538,7 @@ def given_to(
         source = sources[port.name]
         if changed and port.name in changed:
             source = Source(source.kind, changed[port.name])
-        given[port.name] = data.get(
-            port, source, extra if number == 0 else (), number, odd=odd
-        )
+        given[port.name] = data.get(port, source, extra, number, odd=odd)
     return given
 
 
@@ -600,28 +598,32 @@ def _near(one: Sequence[float], other: Sequence[float], margin: float = 0.05) ->
     )
 
 
-def _content(lab: Lab, value: Any) -> Any:
-    """Return a result as something that can be compared."""
+def _content(lab: Lab, value: Any, files: bool) -> Any:
+    """Return a result as something that can be compared.
+
+    Files can have the time in them, so their content is only read if this is wanted.
+    """
     match value:
         case list() | tuple():
-            return [_content(lab, part) for part in value]
+            return [_content(lab, part, files) for part in value]
         case Table():
             rows = lab.rows(value)
-            return value.name, rows.names, repr(rows.rows)
+            types = [column.type for column in lab.ws.columns(value)]
+            return value.name, rows.names, types, repr(rows.rows)
         case Raster():
             with rasterio.open(value.path) as file:
                 return str(file.profile), file.read().tobytes()
         case File():
-            return value.name, value.path.suffix
+            return value.name, value.path.read_bytes() if files else None
         case _:
             return repr(value)
 
 
-def _same(lab: Lab, one: Outcome, other: Outcome) -> bool:
+def _same(lab: Lab, one: Outcome, other: Outcome, *, files: bool = False) -> bool:
     return one.error == other.error and (
         one.outputs.keys() == other.outputs.keys()
         and all(
-            _content(lab, value) == _content(lab, other.outputs[name])
+            _content(lab, value, files) == _content(lab, other.outputs[name], files)
             for name, value in one.outputs.items()
         )
     )
@@ -872,7 +874,8 @@ def _with(
     tool: Tool, name: str, value: Any, settings: Mapping[str, Any]
 ) -> dict[str, Any]:
     names = inputs.field_names()
-    more = inputs.TOGETHER.get((tool.id, name, value), {})
+    together = inputs.TOGETHER
+    more = together.get((tool.id, name, value)) or together.get((None, name, value), {})
     return {
         **settings,
         name: value,
@@ -882,10 +885,11 @@ def _with(
 
 @pytest.mark.parametrize("tool", WITH_SETTINGS)
 def test_choices(tool: Tool, lab: Lab) -> None:
-    """Every choice works, and so does every optional field."""
+    """Every choice and every optional field works, and each setting has an effect."""
     kind = kind_for(lab, tool)
     settings = settings_of(tool)
     given = given_to(lab.data, tool, kind)
+    usual = lab.run(tool, given, settings)
     for param in tool.params:
         values: Sequence[Any] = ()
         if param.kind == "choice":
@@ -896,6 +900,8 @@ def test_choices(tool: Tool, lab: Lab) -> None:
             if param.default is REQUIRED:
                 continue
             values = (inputs.filled(inputs.field_for(param), inputs.field_names()),)
+        # There may be nothing else to choose.
+        changes = all(settings.get(param.name, param.default) == v for v in values)
         for value in values:
             if settings.get(param.name, param.default) == value:
                 continue
@@ -904,7 +910,86 @@ def test_choices(tool: Tool, lab: Lab) -> None:
             if outcome.error and not (outcome.missing or outcome.problems or refused):
                 outcome.problems.append(f"fails: {outcome.error}")
             lab.note(f"{param.name} = {value}", outcome)
+            changes = changes or not _same(lab, usual, outcome, files=True)
+        if not changes and (tool.id, param.name) not in inputs.NO_EFFECT:
+            lab.problems.append(f"{param.name} has no effect with the test data")
     lab.finish(tool)
+
+
+@pytest.mark.parametrize("tool", WITH_LAYERS)
+def test_degrees_give_the_same_measures(tool: Tool, lab: Lab) -> None:
+    """Lengths, areas and counts do not depend on the coordinate system of a layer."""
+    kind = kind_for(lab, tool)
+    variants = {
+        p.name: s.variant
+        for p, s in zip(
+            tool.inputs, inputs.sources_for(tool, kind).values(), strict=True
+        )
+    }
+    layers = [p.name for p in tool.inputs if p.type == "vector"]
+    if not layers or any(variants.values()) or tool.id in inputs.UNITS_OF_THE_LAYER:
+        return
+    settings = settings_of(tool)
+    one, other = (
+        lab.run(tool, given_to(lab.data, tool, kind, changed), settings)
+        for changed in ({}, dict.fromkeys(layers, "degrees"))
+    )
+    lab.note("degrees", other)
+    if not one.worked or not other.worked:
+        lab.finish(tool)
+        return
+    for name, value in one.outputs.items():
+        measured = [_measures(lab, v) for v in (value, other.outputs[name])]
+        if measured[0].keys() != measured[1].keys():
+            lab.problems.append(f"other rows: {sorted(measured[0])[:9]}")
+            continue
+        for key, numbers in measured[0].items():
+            pairs = zip(sorted(numbers), sorted(measured[1][key]), strict=False)
+            if len(numbers) != len(measured[1][key]):
+                lab.problems.append(f"{key}: another number of values in degrees")
+            elif wrong := [p for p in pairs if not _about(*p)]:
+                x, y = wrong[0]
+                lab.problems.append(f"{key}: {x} in metres, {y} in degrees")
+    lab.finish(tool)
+
+
+def _about(x: float, y: float) -> bool:
+    """Whether two measures are the same, but for the scale of the projections."""
+    return abs(x - y) <= 0.003 * max(abs(x), abs(y)) + 0.5
+
+
+def _measures(lab: Lab, value: Any) -> dict[str, list[float]]:
+    """Return the numbers in a result, and the size of its shapes in metres."""
+    if isinstance(value, list):
+        parts = [_measures(lab, part) for part in value]
+        return {f"{i} {k}": v for i, p in enumerate(parts) for k, v in p.items()}
+    if isinstance(value, Selection):
+        return {"fids": list(value.fids)}
+    found: dict[str, list[Any]] = {}
+    if isinstance(value, Report):
+        found["values"] = list(value.values.values())
+        for table in value.tables:
+            found[table.title] = [cell for row in table.rows for cell in row]
+    if isinstance(value, Table):
+        content = lab.rows(value)
+        found = {
+            name: content.column(name)
+            for name in content.names
+            if name != "geom" and re.sub(r"_\d+$", "", name) not in inputs.COLUMNS
+        }
+    if isinstance(value, Vector):
+        query = sql.SQL(
+            "SELECT ST_Area(g), ST_Length(g) FROM (SELECT"
+            " ST_Transform(geom, {}) AS g FROM {} AS t) AS s LIMIT 3000"
+        ).format(sql.Literal(inputs.SRID), lab.ws.relation(value))
+        with lab.ws.connection() as conn:
+            sizes = conn.execute(query).fetchall()
+        for name, place in (("areas", 0), ("lengths", 1)):
+            found[f"{name} of the shapes"] = [row[place] for row in sizes]
+    return {
+        name: [float(v) for v in values if isinstance(v, int | float | decimal.Decimal)]
+        for name, values in found.items()
+    }
 
 
 @pytest.mark.slow
