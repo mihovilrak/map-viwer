@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import colorsys
 import contextlib
 import itertools
 import math
@@ -17,6 +18,7 @@ import rasterio
 from mapviewer import File, RunContext, ToolError, Vector, library, tools
 from mapviewer.library import _raster
 from mapviewer.postgis import Workspace
+from rasterio.warp import transform
 from scipy import ndimage
 from test_library_rasters import Maker, cells, plane, same
 
@@ -699,6 +701,64 @@ class TestWithLayers:
         rows = read_rows(workspace, table, "from_class, to_1, to_3, total")
         assert rows == [(1, 1, 1, 2), (2, 0, 2, 2)]
 
+    @pytest.mark.parametrize("diagonal", [True, False])
+    @pytest.mark.parametrize("skip_zero", [True, False])
+    def test_areas_of_patches(
+        self,
+        workspace: Workspace,
+        context: RunContext,
+        make: Maker,
+        diagonal: bool,
+        skip_zero: bool,
+    ) -> None:
+        values = np.random.default_rng(8).integers(0, 3, (12, 14))
+        table = tools.patch_area(
+            make(values, "uint8", size=5),
+            diagonal=diagonal,
+            skip_zero=skip_zero,
+            context=context,
+        )
+        expected = []
+        for value in (1, 2) if skip_zero else (0, 1, 2):
+            found, count = ndimage.label(
+                values == value, np.ones((3, 3)) if diagonal else None
+            )
+            sizes = [int((found == i).sum()) for i in range(1, count + 1)]
+            expected += [(value, size, 25 * size) for size in sizes]
+        rows = read_rows(workspace, table, "value, cells, area")
+        # In UTM, areas are up to 0.08 % too small or large.
+        assert sorted(rows) == [
+            (value, count, pytest.approx(area, rel=0.002))
+            for value, count, area in sorted(expected)
+        ]
+
+    @pytest.mark.parametrize("size", [5, 20])
+    def test_distance_to_points(
+        self,
+        workspace: Workspace,
+        context: RunContext,
+        make_vector: MakeVector,
+        size: float,
+    ) -> None:
+        spots = [(3, 4), (190, 60), (120, 170)]
+        layer = make_vector(*(f"POINT({x} {y})" for x, y in spots), srid=32633)
+        distance = tools.euclidean_distance(layer, cell_size=size, context=context)
+        nearest = tools.euclidean_allocation(layer, cell_size=size, context=context)
+        with rasterio.open(distance.path) as source:
+            assert source.res == (size, size)
+            place = source.transform
+        found, owner = cells(distance), cells(nearest)
+        assert found.shape == owner.shape
+        row, column = np.indices(found.shape)
+        x, y = place @ (column + 0.5, row + 0.5)
+        away = np.array([np.hypot(x - a, y - b) for a, b in spots])
+        # The middle of the cell of a point is up to half a diagonal beside it.
+        np.testing.assert_allclose(found, away.min(axis=0), atol=size * 0.71)
+        two, one = np.sort(away, axis=0)[1], away.min(axis=0)
+        sure = two - one > 1.5 * size
+        assert (owner == away.argmin(axis=0) + 1)[sure].all()
+        assert sure.mean() > 0.5
+
     def test_burn_and_clip_touched_cells(
         self, context: RunContext, make: Maker, make_vector: MakeVector
     ) -> None:
@@ -1069,3 +1129,96 @@ def test_compression_of_cloud_optimized(
         assert (found.value.upper() if found else "NONE") == compression
         np.testing.assert_array_equal(source.read(1), values)
         assert source.tags(ns="IMAGE_STRUCTURE")["LAYOUT"] == "COG"
+
+
+# --- grids that do not match
+
+
+@pytest.mark.parametrize("resampling", ["nearest", "bilinear", "cubic", "average"])
+def test_tools_read_other_grids_alike(
+    make: Maker, run: RunContext, resampling: str
+) -> None:
+    """The second raster has smaller cells, which begin at another place."""
+    rng = np.random.default_rng(9)
+    one = rng.uniform(1, 9, (6, 8)).round(1)
+    first = make(one, "float64")
+    second = make(
+        rng.uniform(1, 9, (18, 24)).round(1), "float64", size=4, corner=(X, Y)
+    )
+    options: dict[str, Any] = {"resampling": resampling, "context": run}
+    _, moved = tools.align_rasters([first, second], **options)
+    two = cells(moved)
+    assert two.shape == one.shape
+    if resampling == "nearest":
+        assert np.isin(two[~np.isnan(two)], cells(second)).all()
+    pair = [first, second]
+    formula = tools.raster_calculator(pair, formula="A + 2 * B", **options)
+    same(formula, one + 2 * two, atol=1e-5)
+    chosen = tools.conditional_raster(
+        pair, condition="B > A", if_true="B", if_false="A", **options
+    )
+    same(chosen, np.where(np.isnan(two), NAN, np.fmax(one, two)), atol=1e-5)
+    same(tools.raster_difference(first, second, **options), one - two, atol=1e-5)
+    weighted = tools.weighted_sum(pair, weights="1, 0.5", **options)
+    same(weighted, one + two / 2, atol=1e-5)
+    middle = np.nanmedian(np.stack([one, two]), axis=0)
+    same(tools.median_composite(pair, **options), middle, atol=1e-5)
+    mean = np.nanmean(np.stack([one, two]), axis=0)
+    same(tools.cell_statistics(pair, statistic="mean", **options), mean, atol=1e-5)
+
+
+@requires_gdal
+@pytest.mark.parametrize(
+    ("method", "tolerance"),
+    [
+        ("nearest", 3.6),
+        *((name, 0.15) for name in ("bilinear", "cubic", "cubic_spline", "lanczos")),
+        ("average", 1.5),
+        ("mode", 7.1),  # of as many equal ones, any
+    ],
+)
+def test_reprojected_plane(
+    make: Maker, run: RunContext, method: str, tolerance: float
+) -> None:
+    """Each cell has the height that the plane has at its place in the old system."""
+    rows, columns = np.indices((60, 60))
+    values = 100 + 3 * columns + 4 * rows
+    raster = make(values, "float64")
+    result = tools.reproject_raster(raster, crs=3765, method=method, context=run)
+    with rasterio.open(result.path) as source:
+        found = source.read(1, masked=True)
+        row, column = np.indices(found.shape)
+        x, y = source.transform @ (column + 0.5, row + 0.5)
+        west, north = transform(source.crs, "EPSG:32633", x.ravel(), y.ravel())
+    column = (np.array(west) - X).reshape(found.shape) / 10 - 0.5
+    row = (Y - np.array(north)).reshape(found.shape) / 10 - 0.5
+    inner = (row > 5) & (row < 54) & (column > 5) & (column < 54)
+    assert not found.mask[inner].any()
+    expected = 100 + 3 * column + 4 * row
+    np.testing.assert_allclose(found[inner], expected[inner], atol=tolerance)
+    if method in ("nearest", "mode"):
+        assert np.isin(found.compressed(), values).all()
+
+
+# --- colours
+
+
+def test_colours_there_and_back(make: Maker, run: RunContext) -> None:
+    rng = np.random.default_rng(10)
+    image = rng.integers(0, 256, (3, 9, 11))
+    image[:, 0, 0], image[:, 0, 1] = (0, 0, 0), (255, 255, 255)
+    raster = make(image, "uint8")
+    hsv = tools.colour_space_conversion(raster, context=run)
+    found = np.stack([cells(hsv, band) for band in (1, 2, 3)])
+    for row, column in np.ndindex(9, 11):
+        red, green, blue = (image[:, row, column] / 255).tolist()
+        hue, saturation, value = colorsys.rgb_to_hsv(red, green, blue)
+        assert found[1:, row, column] == pytest.approx((saturation, value), abs=1e-4)
+        turn = (found[0, row, column] - hue * 360 + 180) % 360 - 180
+        assert turn == pytest.approx(0, abs=0.01)
+    lab = tools.colour_space_conversion(raster, conversion="RGB to Lab", context=run)
+    assert cells(lab)[0, :2] == pytest.approx([0, 100], abs=0.05)
+    for other, conversion in ((hsv, "HSV to RGB"), (lab, "Lab to RGB")):
+        back = tools.colour_space_conversion(other, conversion=conversion, context=run)
+        for band in (1, 2, 3):
+            np.testing.assert_allclose(cells(back, band), image[band - 1], atol=1)

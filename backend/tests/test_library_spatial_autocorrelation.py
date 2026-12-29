@@ -117,6 +117,15 @@ def test_all_tools_against_full_matrices(
     assert values["P-value"] == pytest.approx(math.erfc(abs(z) / math.sqrt(2)))
     assert values["Features without neighbours"] == (~some).sum()
 
+    normal = tools.global_morans_i(
+        layer, field="v", assumption="normality", context=context, **settings
+    ).values
+    variance = (n**2 * s1 - n * s2 + 3 * s0**2) / (s0**2 * (n**2 - 1)) - 1 / (
+        n - 1
+    ) ** 2
+    assert normal["Moran's I"] == values["Moran's I"]
+    assert normal["Variance"] == pytest.approx(variance)
+
     # The same formula as in the literature for the conditional variance
     result = tools.local_morans_i(layer, field="v", context=context, **settings)
     rows = read_rows(workspace, result, "local_i, z_score, p_value, neighbours")
@@ -151,6 +160,24 @@ def test_all_tools_against_full_matrices(
         assert score == pytest.approx((w @ x - x.mean() * w.sum()) / below)
 
 
+def test_significance(workspace: Workspace, context: RunContext) -> None:
+    xy, x, _ = random_points()
+    layer = make_layer(
+        workspace,
+        [(f"POINT({a!r} {b!r})", v) for (a, b), v in zip(xy.tolist(), x, strict=True)],
+    )
+    counts = []
+    for limit in (0.001, 0.1, 0.5):
+        result = tools.local_morans_i(
+            layer, field="v", significance=limit, context=context
+        )
+        rows = read_rows(workspace, result, "p_value, cluster_type")
+        for p, kind in rows:
+            assert (kind != "not significant") == (p <= limit)
+        counts.append(sum(p <= limit for p, _ in rows))
+    assert counts[0] < counts[1] < counts[2] < 60
+
+
 class TestNeighbours:
     @pytest.mark.parametrize(
         ("neighbourhood", "corner", "side", "middle"),
@@ -172,11 +199,16 @@ class TestNeighbours:
             layer, field="v", neighbourhood=neighbourhood, context=context
         )
         found = [n for (n,) in read_rows(workspace, result, "neighbours")]
-        assert found == [
+        counts = [
             *(corner, side, corner),
             *(side, middle, side),
             *(corner, side, corner),
         ]
+        assert found == counts
+        hot = tools.hot_spot_analysis_gi_star(
+            layer, field="v", neighbourhood=neighbourhood, context=context
+        )
+        assert [n for (n,) in read_rows(workspace, hot, "neighbours")] == counts
 
     def test_chessboard(self, workspace: Workspace, context: RunContext) -> None:
         """All neighbours are different, so the index is -1."""
