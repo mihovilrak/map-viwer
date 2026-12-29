@@ -655,6 +655,9 @@ def open_raster(
                             resampling=Resampling[resampling],
                             add_alpha=dataset.nodata is None
                             and ColorInterp.alpha not in kinds,
+                            # A cell can be empty in one band only. Otherwise its
+                            # nodata value would be used like a measured one.
+                            UNIFIED_SRC_NODATA="NO",
                             **(_THOROUGH if len(shifts) > 1 else {}),
                         )
                     )

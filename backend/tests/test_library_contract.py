@@ -841,7 +841,9 @@ WITH_BANDS = [
 def test_the_chosen_band_is_used(tool: Tool, setting: str, lab: Lab) -> None:
     """The second band of a raster gives the same as a raster with that band only."""
     settings = settings_of(tool)
-    if setting in settings or tool.id in inputs.BANDS_OF_AN_IMAGE:
+    if setting in settings or {tool.id, (tool.id, setting)} & set(
+        inputs.BANDS_OF_AN_IMAGE
+    ):
         return
     ports = [p for p in tool.inputs if p.type == "raster"]
     named = [p for p in ports if setting.startswith(p.name)]
