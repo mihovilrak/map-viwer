@@ -942,6 +942,7 @@ UNITS_OF_THE_LAYER: dict[str, str] = {
     "feature_extent_fields": "writes the coordinates of the layer",
     "reduce_precision": "rounds the coordinates of the layer",
     "quantize_coordinates": "rounds the coordinates of the layer",
+    "monotone_partition": "level sides are not level in degrees",
     "main_orientation": "squares have two directions that are as good",
     "concave_hull_of_layer": "chooses among triangles that are as good",
     **dict.fromkeys(
@@ -970,6 +971,7 @@ UNITS_OF_THE_LAYER: dict[str, str] = {
 
 SLOW: dict[tuple[str, str], tuple[float, float]] = {
     ("find_projection", "within"): (0, 100),
+    ("split_into_equal_areas", "area"): (200, 1e308),
     ("random_points_in_extent", "count"): (1, 10_000),
     ("rectangular_grid", "width"): (2, 1e308),
     ("rectangular_grid", "height"): (2, 1e308),

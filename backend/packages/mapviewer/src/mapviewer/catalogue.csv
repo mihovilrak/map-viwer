@@ -88,15 +88,15 @@ fill_holes,Fill holes,Vector geometry,Polygons,postgis,ST_RemoveHoles,vector,vec
 extract_holes,Extract holes,Vector geometry,Polygons,postgis,ST_DumpRings,vector,vector,new|export,2,Holes as separate polygons
 keep_n_biggest_parts,Keep N biggest parts,Vector geometry,Polygons,postgis,ST_Dump|ST_Area,vector,vector,new|in_place|export,2,Keeps only the largest parts
 subdivide,Subdivide,Vector geometry,Polygons,postgis,ST_Subdivide,vector,vector,new|export,1,Splits complex features by vertex count
-split_into_equal_areas,Split into equal areas,Vector geometry,Polygons,postgis,ST_GeneratePoints|ST_ClusterKMeans|ST_VoronoiPolygons,vector,vector,new|export,2,Divides polygons into similar-sized parts
+split_into_equal_areas,Split into equal areas,Vector geometry,Polygons,numpy,numpy.linalg.eigh|ST_Intersection,vector,vector,new|export,2,Divides polygons into parts of the same size
 eliminate_small_polygons,Eliminate small polygons,Vector geometry,Polygons,postgis,ST_Union|ST_Length,vector,vector,new|export,1,Merges slivers into a neighbour
 force_counter_clockwise_outer_rings,Force counter-clockwise outer rings,Vector geometry,Polygons,postgis,ST_ForcePolygonCCW,vector,vector,new|in_place|export,2,Orients polygon rings
 force_clockwise_outer_rings,Force clockwise outer rings,Vector geometry,Polygons,postgis,ST_ForcePolygonCW,vector,vector,new|in_place|export,2,Orients rings clockwise
-convex_partition,Convex partition,Vector geometry,Polygons,sfcgal,CG_OptimalConvexPartition,vector,vector,new|export,3,Splits a polygon into convex parts
-monotone_partition,Monotone partition,Vector geometry,Polygons,sfcgal,CG_YMonotonePartition,vector,vector,new|export,3,Splits a polygon into monotone parts
+convex_partition,Convex partition,Vector geometry,Polygons,numpy,ST_TriangulatePolygon|numpy.unique,vector,vector,new|export,3,Splits a polygon into convex parts
+monotone_partition,Monotone partition,Vector geometry,Polygons,numpy,ST_TriangulatePolygon|numpy.unique,vector,vector,new|export,3,Splits a polygon into monotone parts
 alpha_shape,Alpha shape,Vector geometry,Polygons,sfcgal,CG_AlphaShape,vector,vector,new|export,2,Hull controlled by an alpha value
 optimal_alpha_shape,Optimal alpha shape,Vector geometry,Polygons,sfcgal,CG_OptimalAlphaShape,vector,vector,new|export,2,Hull with an automatic alpha value
-minkowski_sum,Minkowski sum,Vector geometry,Polygons,sfcgal,CG_MinkowskiSum,vector|vector,vector,new|export,3,Sweeps one shape along another
+minkowski_sum,Minkowski sum,Vector geometry,Polygons,numpy,ST_TriangulatePolygon|ST_ConvexHull|ST_UnaryUnion,vector|vector,vector,new|export,3,Sweeps one shape along another
 voronoi_polygons,Voronoi polygons,Vector geometry,Tessellation,postgis,ST_VoronoiPolygons,vector,vector,new|export,1,Area closest to each point
 voronoi_lines,Voronoi lines,Vector geometry,Tessellation,postgis,ST_VoronoiLines,vector,vector,new|export,2,Edges between Voronoi cells
 delaunay_triangulation,Delaunay triangulation,Vector geometry,Tessellation,postgis,ST_DelaunayTriangles,vector,vector,new|export,1,Triangles between points
