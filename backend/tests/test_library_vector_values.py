@@ -766,3 +766,234 @@ def test_wrong_overlays(make_vector: MakeVector, context: RunContext) -> None:
     for tool in ("union", "symmetrical_difference", "tabulate_intersection"):
         with pytest.raises(ToolError, match="expected polygons"):
             tools[tool](square, line, context=context)
+
+
+# --- sizes, places and groups
+
+
+def test_shapes_with_sizes_from_fields(
+    workspace: Workspace, context: RunContext
+) -> None:
+    layer = workspace.create_vector(
+        sql.SQL(
+            "SELECT i AS fid, ST_SetSRID(ST_MakePoint(100 * i, 0), 3765) AS geom,"
+            " w, h, turn FROM (VALUES (1, 10, 4, 0), (2, 10, 4, 90), (3, 6, 8, 45),"
+            " (4, 10, 0, 0), (5, 10, NULL, 0)) AS s(i, w, h, turn)"
+        ),
+        srid=3765,
+    )
+    result = tools.rectangles_ovals_and_diamonds(
+        layer,
+        width_field="w",
+        height_field="h",
+        rotation_field="turn",
+        context=context,
+    )
+    size = "ST_XMax(geom) - ST_XMin(geom), ST_YMax(geom) - ST_YMin(geom)"
+    both = (6 + 8) * math.sqrt(0.5)
+    assert read_rows(workspace, result, f"fid, ST_Area(geom), {size}") == approx(
+        [(1, 40, 10, 4), (2, 40, 4, 10), (3, 48, both, both)]
+    )
+
+
+def test_rotation_is_clockwise(
+    workspace: Workspace, make_vector: MakeVector, context: RunContext
+) -> None:
+    result = tools.rectangles_ovals_and_diamonds(
+        make_vector("POINT(0 0)"), width=100, height=2, rotation=30, context=context
+    )
+    x, y = 49 * math.cos(math.radians(30)), 49 * math.sin(math.radians(30))
+    here = "ST_Covers(geom, ST_SetSRID(ST_MakePoint({}, {}), 3765))"
+    columns = f"{here.format(x, -y)}, {here.format(x, y)}"
+    assert read_rows(workspace, result, columns) == [(True, False)]
+
+
+def test_points_with_bearings_from_a_field(
+    workspace: Workspace, context: RunContext
+) -> None:
+    layer = workspace.create_vector(
+        sql.SQL(
+            "SELECT i AS fid, ST_SetSRID(ST_MakePoint(0, 0), 3765) AS geom, turn"
+            " FROM (VALUES (1, 30), (2, 270), (3, NULL)) AS s(i, turn)"
+        ),
+        srid=3765,
+    )
+    result = tools.project_points(
+        layer, distance=10, bearing=45, bearing_field="turn", context=context
+    )
+    place = "fid, ST_X(ST_GeometryN(geom, 1)), ST_Y(ST_GeometryN(geom, 1))"
+    assert read_rows(workspace, result, place) == approx(
+        [(1, 5, 10 * math.cos(math.radians(30))), (2, -10, 0)]
+    )
+
+
+@pytest.mark.parametrize(
+    ("join", "corner"), [("mitre", 4), ("bevel", math.sqrt(8)), ("round", math.pi)]
+)
+def test_corners_of_parallel_lines(
+    workspace: Workspace,
+    make_vector: MakeVector,
+    context: RunContext,
+    join: str,
+    corner: float,
+) -> None:
+    """Outside of a right angle, a line at 2 m has a corner; inside it is shorter."""
+    layer = make_vector("LINESTRING(0 0, 10 0, 10 10)")
+    result = tools.array_of_offset_lines(
+        layer, count=1, spacing=2, join=join, context=context
+    )
+    found = dict(read_rows(workspace, result, '"offset", ST_Length(geom)'))
+    assert found == {
+        2: pytest.approx(16),
+        -2: pytest.approx(20 + corner, abs=0.01),
+    }
+
+
+def test_groups_and_tolerances(
+    workspace: Workspace, make_vector: MakeVector, context: RunContext
+) -> None:
+    # "name" is f1, f2 and so on, and "value" the number.
+    cross = make_vector("LINESTRING(0 0, 10 0)", "LINESTRING(5 -5, 5 5)")
+    for field, count in ((None, 4), ("name", 2)):
+        result = tools.node_lines(cross, field=field, context=context)
+        assert len(read_rows(workspace, result, "fid")) == count
+
+    near = make_vector("POINT(4 2)", "POINT(8 0.5)")
+    line = make_vector("LINESTRING(0 0, 10 0)")
+    for tolerance, lengths in ((0.4, [10]), (1, [8, 2]), (3, [4, 4, 2])):
+        result = tools.split_lines_at_points(
+            line, near, tolerance=tolerance, context=context
+        )
+        assert read_rows(workspace, result, "ST_Length(geom)") == approx(
+            [(length,) for length in lengths]
+        )
+
+    # The middle of four corners is where their diagonals cross.
+    corners = [(0, 0), (10, 0), (12, 14), (0, 10)]
+    layer = workspace.create_vector(
+        sql.SQL(
+            "SELECT ST_SetSRID(ST_MakePoint(x + dx, y), 3765) AS geom, dx::text AS g"
+            " FROM (VALUES (0, 0), (10, 0), (12, 14), (0, 10)) AS s(x, y),"
+            " (VALUES (0), (100)) AS t(dx)"
+        ),
+        srid=3765,
+    )
+    result = tools.geometric_median(layer, field="g", context=context)
+    # y = 14/12 x and x + y = 10.
+    x = 10 / (1 + 14 / 12)
+    assert corners[2][1] / corners[2][0] * x == pytest.approx(10 - x)
+    place = "g, ST_X(ST_GeometryN(geom, 1)), ST_Y(ST_GeometryN(geom, 1))"
+    assert sorted(read_rows(workspace, result, place)) == [
+        ("0", pytest.approx(x, abs=0.01), pytest.approx(10 - x, abs=0.01)),
+        ("100", pytest.approx(100 + x, abs=0.01), pytest.approx(10 - x, abs=0.01)),
+    ]
+
+
+@pytest.mark.parametrize("margin", [10, 50, 1000])
+def test_frame_around_voronoi_polygons(
+    workspace: Workspace, make_vector: MakeVector, context: RunContext, margin: float
+) -> None:
+    layer = make_vector("POINT(0 0)", "POINT(10 0)")
+    more = 10 * margin / 100
+    result = tools.voronoi_polygons(layer, margin=margin, context=context)
+    half = (10 + 2 * more) * 2 * more / 2
+    assert read_rows(workspace, result, "name, ST_Area(geom)") == [
+        ("f1", pytest.approx(half)),
+        ("f2", pytest.approx(half)),
+    ]
+    result = tools.voronoi_lines(layer, margin=margin, context=context)
+    assert read_rows(workspace, result, "ST_Length(geom), ST_XMin(geom)") == approx(
+        [(2 * more, 5)]
+    )
+
+
+def test_places_closest_to_each_point(
+    workspace: Workspace, make_vector: MakeVector, context: RunContext
+) -> None:
+    sites = places(25, 7)
+    result = tools.voronoi_polygons(points(make_vector, sites), context=context)
+    found = found_at(workspace, result, ["fid"])
+    for spot, rows in zip(SPOTS, found, strict=True):
+        if rows:
+            distances = [math.dist(spot, site) for site in sites]
+            assert rows == [(distances.index(min(distances)) + 1,)]
+    assert sum(map(bool, found)) > 200
+
+
+def test_layers_without_their_names(
+    workspace: Workspace, make_vector: MakeVector, context: RunContext
+) -> None:
+    layers = [make_vector("POINT(0 0)", name="a"), make_vector("POINT(1 0)", name="b")]
+    for add, fields in ((True, ["name", "value", "layer"]), (False, ["name", "value"])):
+        result = tools.merge_vector_layers(layers, add_source=add, context=context)
+        assert [c.name for c in workspace.columns(result)] == fields
+
+
+def test_heights_for_missing_values(workspace: Workspace, context: RunContext) -> None:
+    layer = workspace.create_vector(
+        sql.SQL(
+            "SELECT ST_GeomFromText('LINESTRING Z (0 0 7, 1 1 8)', 3765) AS geom, z"
+            " FROM (VALUES (5.5), (NULL)) AS s(z)"
+        ),
+        srid=3765,
+    )
+    for missing in (0, -9.5):
+        result = tools.set_z_from_field(
+            layer, z_field="z", missing=missing, context=context
+        )
+        heights = read_rows(workspace, result, "ST_ZMin(geom), ST_ZMax(geom)")
+        assert heights == [(5.5, 5.5), (missing, missing)]
+
+
+def test_kind_of_geometry(
+    workspace: Workspace, make_vector: MakeVector, context: RunContext
+) -> None:
+    layer = make_vector(
+        "GEOMETRYCOLLECTION(POINT(0 0), LINESTRING(0 0, 3 4), LINESTRING(9 9, 9 8),"
+        " POLYGON((0 0, 4 0, 4 4, 0 0)))",
+        "LINESTRING(0 0, 1 0)",
+        "POINT(5 5)",
+    )
+    measures = "name, ST_NumGeometries(geom), ST_Length(geom), ST_Area(geom)"
+    for keep, expected in (
+        ("points", [("f1", 1, 0, 0), ("f3", 1, 0, 0)]),
+        ("lines", [("f1", 2, 6, 0), ("f2", 1, 1, 0)]),
+        ("polygons", [("f1", 1, 0, 8)]),
+    ):
+        result = tools.extract_geometry_type(layer, keep=keep, context=context)
+        assert read_rows(workspace, result, measures) == approx(expected)
+
+
+def test_text_in_a_chosen_system(workspace: Workspace, context: RunContext) -> None:
+    table = workspace.create_table(
+        sql.SQL(
+            "SELECT * FROM (VALUES ('POINT(500000 5000000)'),"
+            " ('SRID=4326;POINT(15 0)'), ('x')) AS s(w)"
+        )
+    )
+    result = tools.geometry_from_wkt_column(
+        table, wkt_field="w", crs=32633, context=context
+    )
+    assert result.srid == 32633
+    # The middle of the zone is at 15 degrees east, and the equator at 0.
+    place = "ST_X(ST_GeometryN(geom, 1)), ST_Y(ST_GeometryN(geom, 1))"
+    assert read_rows(workspace, result, place) == approx(
+        [(500000, 5000000), (500000, 0)]
+    )
+
+
+def test_curves_go_through_the_old_vertices(
+    workspace: Workspace, make_vector: MakeVector, context: RunContext
+) -> None:
+    corners = [(0, 0), (10, 5), (20, -5), (30, 0), (45, 20)]
+    layer = make_vector(f"LINESTRING({', '.join(f'{x} {y}' for x, y in corners)})")
+    for segments in (2, 7):
+        result = tools.smooth_catmull_rom(layer, segments=segments, context=context)
+        vertices = (
+            "(SELECT array_agg(ARRAY[ST_X(p.geom), ST_Y(p.geom)] ORDER BY p.path)"
+        )
+        [(found,)] = read_rows(
+            workspace, result, f"{vertices} FROM ST_DumpPoints(t.geom) AS p)"
+        )
+        assert len(found) == segments * 4 + 1
+        assert found[::segments] == [pytest.approx(corner) for corner in corners]

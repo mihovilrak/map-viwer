@@ -761,3 +761,66 @@ def test_prefix_of_date_parts(workspace: Workspace, context: RunContext) -> None
     assert [int(v) for v in read_rows(workspace, result, ", ".join(names))[0]] == [
         *(2026, MOMENT.isocalendar().week, 7)
     ]
+
+
+# --- charts over time
+
+PERIODS: dict[str, tuple[str, datetime.timedelta | None]] = {
+    # Start of the period of 14:35 on Wednesday, 18 March 2026, and its length.
+    "minute": ("2026-03-18 14:35:00", datetime.timedelta(minutes=1)),
+    "hour": ("2026-03-18 14:00:00", datetime.timedelta(hours=1)),
+    "day": ("2026-03-18", datetime.timedelta(days=1)),
+    "week": ("2026-03-16", datetime.timedelta(days=7)),
+    "month": ("2026-03-01", None),
+    "quarter": ("2026-01-01", None),
+    "year": ("2026-01-01", None),
+}
+
+
+@pytest.mark.parametrize("period", list(PERIODS))
+def test_periods_of_a_chart(
+    workspace: Workspace, context: RunContext, period: str
+) -> None:
+    """Three values in two periods, with an empty one between them if it is short."""
+    start, length = PERIODS[period]
+    first = datetime.datetime.fromisoformat("2026-03-18 14:35:20")
+    later = first + 2 * length if length else first.replace(year=2028)
+    rows = table(
+        workspace,
+        "d timestamp, v float8",
+        (first, 3),
+        (first, 7),
+        (later, 5),
+        (None, 1),
+    )
+    options: dict[str, Any] = {
+        "date_field": "d",
+        "period": period,
+        "value_field": "v",
+        "context": context,
+    }
+    report = tools.time_series_chart(rows, statistic="sum", **options)
+    [chart] = report.charts
+    [values] = chart.series.values()
+    assert chart.x[0].replace("T", " ") == start
+    count = {"month": 25, "quarter": 9, "year": 3}.get(period, 3)
+    assert len(chart.x) == len(set(chart.x)) == count == report.values["Periods"]
+    assert (values[0], values[-1]) == (10, 5)
+    assert set(values[1:-1]) == {None}
+
+
+@pytest.mark.parametrize("statistic", list(STATISTICS))
+def test_statistics_over_time(
+    workspace: Workspace, context: RunContext, statistic: str
+) -> None:
+    months = {"a": "2026-01-05", "b": "2026-02-05", "c": "2026-03-05"}
+    data = [(months[g], v) for g, v in VALUES]
+    report = tools.time_series_chart(
+        table(workspace, "d date, v numeric", *data),
+        date_field="d",
+        statistic=statistic,
+        value_field="v",
+        context=context,
+    )
+    [values] = report.charts[0].series.values()
+    assert values == [close(expected(statistic, group)) for group in "abc"]

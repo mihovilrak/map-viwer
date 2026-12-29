@@ -289,3 +289,20 @@ def test_colouring(
         (3, "f3", 2),
         (4, "f4", 1),
     ]
+
+
+@pytest.mark.integration
+def test_outer_border_of_a_coverage(
+    workspace: Workspace, make_vector: MakeVector, context: RunContext
+) -> None:
+    """Details of 1 m, in the shared border and in the outer one."""
+    layer = make_vector(
+        "POLYGON((0 0, 25 -1, 50 0, 50 40, 51 50, 50 60, 50 100, 0 100, 0 0))",
+        "POLYGON((50 0, 100 0, 100 100, 50 100, 50 60, 51 50, 50 40, 50 0))",
+    )
+    for outer, corners in ((True, [5, 5]), (False, [6, 5])):
+        result = tools.simplify_coverage(
+            layer, tolerance=10, outer_border=outer, context=context
+        )
+        rows = read_rows(workspace, result, "ST_NPoints(geom)")
+        assert [row[0] for row in rows] == corners

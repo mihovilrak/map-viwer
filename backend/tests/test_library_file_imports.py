@@ -416,7 +416,7 @@ def test_delimiters(
     assert read_rows(workspace, table, "x, y, a") == [(1.5, 2.5, rows[1][2])]
     layer = tools.import_csv_with_coordinates(file, **settings)
     assert read_rows(workspace, layer, f"{XY}, a") == [(1.5, 2.5, rows[1][2])]
-    with pytest.raises(ToolError, match="empty|no rows|no lines|only"):
+    with pytest.raises(ToolError, match=r"empty|no rows"):
         tools.import_table(file, delimiter=delimiter, skip_lines=9, context=context)
 
 
