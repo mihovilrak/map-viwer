@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 
 import cv2
 import numpy as np
@@ -15,10 +16,11 @@ from mapviewer.library._images import (
     BANDS,
     RASTER,
     RESULT,
+    SMALL_BLOCK,
     blocks,
     box_mean,
     box_moments,
-    box_sum,
+    box_total,
     check_amounts,
     chosen_bands,
     extreme,
@@ -195,7 +197,14 @@ def bilateral_filter(
 
         layout = like_input(reader, context)
         return write_blocks(
-            context, raster, reader, layout, "smoothed", part, start=0.1
+            context,
+            raster,
+            reader,
+            layout,
+            "smoothed",
+            part,
+            start=0.1,
+            size=SMALL_BLOCK,
         )
 
 
@@ -257,9 +266,17 @@ def non_local_means(
                 other = cells[
                     :, top : top + middle.shape[1], left : left + middle.shape[2]
                 ]
-                sums, counts = box_sum((other - middle) ** 2, patch)
-                with np.errstate(divide="ignore", invalid="ignore"):
-                    apart = sums.sum(axis=0) / counts.sum(axis=0)
+                squares = (other - middle) ** 2
+                known = ~np.isnan(squares)
+                if known.all():
+                    # Without gaps, the sum over the bands is enough.
+                    sums = box_total(squares.sum(axis=0), patch)
+                    apart = sums / (len(cells) * (2 * patch + 1) ** 2)
+                else:
+                    sums = box_total(np.where(known, squares, 0).sum(axis=0), patch)
+                    counts = box_total(known.sum(axis=0, dtype=float), patch)
+                    with np.errstate(divide="ignore", invalid="ignore"):
+                        apart = sums / counts
                 return np.exp(-trim(apart, patch) / (limit * limit))
 
             steps = steps_in(search, "square")
@@ -267,7 +284,14 @@ def non_local_means(
 
         layout = like_input(reader, context)
         return write_blocks(
-            context, raster, reader, layout, "smoothed", part, start=0.1
+            context,
+            raster,
+            reader,
+            layout,
+            "smoothed",
+            part,
+            start=0.1,
+            size=SMALL_BLOCK,
         )
 
 
@@ -331,8 +355,13 @@ def wiener_filter(
 
 # --- speckle
 
+Speckle = Callable[[Cells, Cells, Cells], Cells]
+"""Gets cells, their mean and their relative variance; returns the new cells."""
 
-def _speckle(context: RunContext, raster: Raster, radius: int, function) -> Raster:
+
+def _speckle(
+    context: RunContext, raster: Raster, radius: int, function: Speckle
+) -> Raster:
     """Apply a filter that gets the cells and the relative variance around them."""
     with open_raster(raster) as reader:
         check_amounts(reader)
@@ -350,7 +379,13 @@ def _speckle(context: RunContext, raster: Raster, radius: int, function) -> Rast
             return function(cells, mean, relative)
 
         return write_blocks(
-            context, raster, reader, like_input(reader, context), "despeckled", part
+            context,
+            raster,
+            reader,
+            like_input(reader, context),
+            "despeckled",
+            part,
+            size=SMALL_BLOCK,
         )
 
 

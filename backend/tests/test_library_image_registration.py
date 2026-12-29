@@ -690,8 +690,8 @@ class TestPerspective:
         (
             "perspective_correction",
             {
-                "corners": f"{X + 20},{Y - 10}; {X + 250},{Y - 60}; {X + 300},{Y - 280};"
-                f" {X + 40},{Y - 200}"
+                "corners": f"{X + 20},{Y - 10}; {X + 250},{Y - 60};"
+                f" {X + 300},{Y - 280}; {X + 40},{Y - 200}"
             },
         ),
     ],

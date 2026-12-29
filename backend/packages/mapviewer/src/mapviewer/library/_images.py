@@ -70,6 +70,8 @@ cv2.ocl.setUseOpenCL(False)
 
 BLOCK = 2048
 """Cells on each side of a block."""
+SMALL_BLOCK = 256
+"""The same for :func:`weighted_mean`, which is much faster if it fits in the cache."""
 WHOLE = 25_000_000
 """Most cells, of all bands together, for tools that need the whole image."""
 _CLASSES = 65_536
@@ -552,6 +554,7 @@ def write_blocks(
     function: Callable[[Window], Cells],
     *,
     start: float = 0.0,
+    size: int | None = None,
 ) -> Raster:
     """Create a raster from a function that returns the cells of a window.
 
@@ -563,6 +566,7 @@ def write_blocks(
         what: What was done, for the name.
         function: Returns decimal numbers with NaN where empty.
         start: Progress before the first block.
+        size: Cells on each side of a block, at most :data:`BLOCK`.
     """
     return write(
         Workspace.of(context),
@@ -571,7 +575,7 @@ def write_blocks(
         layout,
         lambda window: settle(function(window), layout),
         name=named(raster, what),
-        size=BLOCK,
+        size=min(BLOCK, size or BLOCK),
         start=start,
     )
 
@@ -764,20 +768,23 @@ def _planes(function: Callable[[Cells], Cells], cells: Cells) -> Cells:
     return np.stack([function(plane) for plane in cells])
 
 
+def box_total(cells: Cells, radius: int) -> Cells:
+    """Sum the cells in a square window; there must be no empty ones."""
+    side = (2 * radius + 1, 2 * radius + 1)
+    return _planes(
+        lambda plane: cv2.boxFilter(plane, cv2.CV_64F, side, normalize=False), cells
+    )
+
+
 def box_sum(cells: Cells, radius: int) -> tuple[Cells, Cells]:
     """Sum the cells with data in a square window.
 
     Returns:
         The sums, and the number of cells with data.
     """
-    side = (2 * radius + 1, 2 * radius + 1)
     valid = ~np.isnan(cells)
-
-    def total(plane: Cells) -> Cells:
-        return cv2.boxFilter(plane, cv2.CV_64F, side, normalize=False)
-
-    sums = _planes(total, np.where(valid, cells, 0.0))
-    return sums, np.rint(_planes(total, valid.astype(np.float64)))
+    sums = box_total(np.where(valid, cells, 0.0), radius)
+    return sums, np.rint(box_total(valid.astype(np.float64), radius))
 
 
 def box_mean(cells: Cells, radius: int) -> Cells:
@@ -937,14 +944,17 @@ def weighted_mean(
     height, width = cells.shape[1] - 2 * reach, cells.shape[2] - 2 * reach
     total = np.zeros((cells.shape[0], height, width))
     weights = np.zeros(total.shape)
+    empty = np.isnan(cells)
+    gaps = bool(empty.any())
+    filled = np.where(empty, 0.0, cells) if gaps else cells
     for down, right in steps:
         context.check_cancelled()
         top, left = reach + down, reach + right
-        near = cells[:, top : top + height, left : left + width]
-        valid = ~np.isnan(near)
-        share = np.where(valid, weight(near, down, right), 0.0)
-        share[np.isnan(share)] = 0.0
-        total += np.where(valid, near, 0.0) * share
+        area = (..., slice(top, top + height), slice(left, left + width))
+        share = np.asarray(weight(cells[area], down, right))
+        if gaps:
+            share = np.where(empty[area] | np.isnan(share), 0.0, share)
+        total += filled[area] * share
         weights += share
     middle = trim(cells, reach)
     with np.errstate(divide="ignore", invalid="ignore"):
