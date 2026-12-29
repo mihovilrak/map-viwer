@@ -341,12 +341,11 @@ def test_areas_on_the_globe(
     legs = [globe.inv(*a, *b)[2] for a, b in itertools.pairwise(path)]
     assert max(legs) <= 100_001
     assert sum(legs) == pytest.approx(length, rel=1e-6)
-    # PostGIS finds the places on a sphere, up to 3 km beside the way here.
+    # PostGIS finds the places on a sphere, a bit beside the way.
     for lon, lat in path[1:-1]:
         far = globe.inv(16, 45, lon, lat)[2]
-        assert globe.fwd(16, 45, bearing, far)[:2] == pytest.approx(
-            (lon, lat), abs=0.03
-        )
+        place = globe.fwd(16, 45, bearing, far)
+        assert globe.inv(*place[:2], lon, lat)[2] < length / 1000
 
 
 def geohash(lon: float, lat: float, length: int) -> tuple[str, list[float]]:
