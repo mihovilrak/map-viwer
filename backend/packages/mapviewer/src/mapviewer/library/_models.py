@@ -1128,11 +1128,16 @@ def to_bytes(model: Model) -> bytes:
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         text = json.dumps(data, ensure_ascii=False, allow_nan=False, indent=1)
-        archive.writestr("model.json", text)
+        parts = {"model.json": text.encode()}
         for name, array in arrays.items():
             part = io.BytesIO()
             np.save(part, np.ascontiguousarray(array), allow_pickle=False)
-            archive.writestr(name, part.getvalue())
+            parts[name] = part.getvalue()
+        for name, content in parts.items():
+            # Without the time, so that the same model always gives the same file.
+            info = zipfile.ZipInfo(name)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            archive.writestr(info, content)
     return buffer.getvalue()
 
 

@@ -464,6 +464,14 @@ def saved(tmp_path: Path) -> Callable[[Model], File]:
     return _save
 
 
+def test_the_same_model_gives_the_same_file() -> None:
+    with zipfile.ZipFile(io.BytesIO(m.to_bytes(make_model()))) as archive:
+        assert {info.date_time for info in archive.infolist()} == {
+            (1980, 1, 1, 0, 0, 0)
+        }
+    assert m.to_bytes(make_model()) == m.to_bytes(make_model())
+
+
 def test_models_are_kept(saved: Any, monkeypatch: pytest.MonkeyPatch) -> None:
     m._cache.clear()
     context = RunContext()
