@@ -22,7 +22,7 @@ graph LR
     API -->|ST_AsMVT, metadata| DB
     API -->|rio-tiler| Storage
     API -->|ogr2ogr| DB
-    API -->|gdalwarp| Storage
+    API -->|GDAL| Storage
 ```
 
 In development, the Vite dev server takes nginx's place and proxies `/api`,
@@ -44,9 +44,9 @@ sequenceDiagram
     API-->>UI: 202 {job_id, upload_id, filename, status}
     API->>BG: run ingestion
     alt vector (GeoJSON, zipped Shapefile, GPKG, KML/KMZ, GML, GPX, DXF, FGB)
-        BG->>DB: ogr2ogr → layer_data.vec_<id> (EPSG:3857)
+        BG->>DB: ogr2ogr → layer_data.vec_<id>
     else raster (GeoTIFF, IMG, JP2)
-        BG->>FS: gdalwarp → cog/<id>.tif (COG, EPSG:3857)
+        BG->>FS: gdal_translate → cog/<id>.tif (COG)
     end
     BG->>DB: INSERT INTO layers
     BG->>FS: job completed / failed, delete upload
@@ -109,7 +109,7 @@ FastAPI on Python 3.15.
 
 - `app/api/` — routers for uploads/jobs, layers and tiles.
 - `app/services/` — ingestion (file-type detection, zip safety, `ogr2ogr`,
-  `gdalwarp`), the file-based job store, upload storage and MVT rendering.
+  GDAL for rasters), the file-based job store, upload storage and MVT rendering.
 - `app/db/` — `LayerRepository` protocol with PostgreSQL and in-memory
   implementations, and the psycopg connection pool.
 - Alembic owns the schema; `docker-entrypoint.sh` runs `alembic upgrade head`.
@@ -136,5 +136,7 @@ Dev ports are bound to `127.0.0.1`.
 
 ## Coordinate system
 
-Everything is stored in EPSG:3857 (Web Mercator). Reprojection happens once,
-at ingest time; tiles are never reprojected per request.
+Layers are stored in the coordinate system of their source. The map uses
+EPSG:3857 (Web Mercator): PostGIS transforms geometries for vector tiles, helped
+by an index on the transformed geometry, and rio-tiler reprojects raster tiles.
+nginx caches both. Extents and the geometry editing API also use EPSG:3857.

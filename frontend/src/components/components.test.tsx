@@ -16,7 +16,7 @@ import { RasterLegendRows, Swatch, rampGradient } from "./Swatch";
 
 const make = (
   id: string,
-  provider: "postgis" | "cog",
+  provider: LayerMetadata["provider"],
   geom_type: string | null,
 ): LayerMetadata => ({
   id,
@@ -496,5 +496,43 @@ describe("LayerTree attribute table", () => {
     expect(
       screen.queryByRole("menuitem", { name: "Open Attribute Table" }),
     ).toBeNull();
+  });
+});
+
+describe("LayerTree tables", () => {
+  const table = { ...make("people", "table", null), srid: null, bbox: null };
+  const tree = (overrides: Partial<LayerTreeProps> = {}) =>
+    renderTree({
+      layers: [table, roads],
+      styles: { people: defaultStyle(table, 0), roads: defaultStyle(roads, 1) },
+      ...overrides,
+    });
+
+  it("have no checkbox, zoom or geometry editing", () => {
+    tree({ selectedId: "people" });
+    expect(screen.queryByRole("checkbox", { name: "Show people" })).toBeNull();
+    for (const name of ["Zoom to layer", "Toggle editing"]) {
+      expect(screen.getByRole("button", { name })).toBeDisabled();
+    }
+    expect(
+      screen.getByRole("button", { name: /open attribute table/i }),
+    ).toBeEnabled();
+    fireEvent.contextMenu(row("people"));
+    const items = screen
+      .getAllByRole("menuitem")
+      .map((item) => item.textContent);
+    expect(items).toContain("Open Attribute Table");
+    expect(items).not.toContain("Zoom to Layer");
+    expect(items).not.toContain("Edit Geometry");
+  });
+
+  it("open their rows instead of the properties", () => {
+    const { props } = tree();
+    fireEvent.dblClick(row("people"));
+    fireEvent.keyDown(row("people"), { key: "Enter" });
+    fireEvent.keyDown(row("people"), { key: " " });
+    expect(props.onOpenTable).toHaveBeenCalledTimes(2);
+    expect(props.onProperties).not.toHaveBeenCalled();
+    expect(props.onToggleVisible).not.toHaveBeenCalled();
   });
 });

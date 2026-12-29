@@ -6,6 +6,14 @@ app.services package
    :show-inheritance:
    :undoc-members:
 
+Subpackages
+-----------
+
+.. toctree::
+   :maxdepth: 4
+
+   app.services.toolbox
+
 Submodules
 ----------
 
@@ -16,6 +24,7 @@ Submodules
    app.services.expressions
    app.services.geometries
    app.services.ingest_raster
+   app.services.ingest_table
    app.services.ingest_vector
    app.services.ingestion
    app.services.ingestion_job

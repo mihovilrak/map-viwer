@@ -60,9 +60,14 @@ def is_valid_id(value: str) -> bool:
 class UploadStorage:
     """Writes uploads to disk under per-upload directories."""
 
-    def __init__(self, settings: Settings) -> None:
-        """Bind the storage to the configured uploads directory."""
-        self.root = settings.uploads_dir
+    def __init__(self, settings: Settings, root: Path | None = None) -> None:
+        """Bind the storage to a directory.
+
+        Args:
+            settings: Application settings.
+            root: Where to store files; the uploads directory if left out.
+        """
+        self.root = root or settings.uploads_dir
 
     def save(
         self, stream: BinaryIO, filename: str | None, max_bytes: int

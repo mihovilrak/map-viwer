@@ -87,6 +87,20 @@ def test_delete_vector_layer_drops_table(
     assert client.delete("/api/layers/a").status_code == 404
 
 
+def test_delete_table_drops_it(
+    client: TestClient,
+    repo: InMemoryLayerRepository,
+    make_layer: Callable[..., LayerMetadata],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    dropped: list[str] = []
+    monkeypatch.setattr(ingest_vector, "drop_table", lambda _p, t: dropped.append(t))
+    repo.add(make_layer(id="a", provider="table", table_name="vec_a", bbox=None))
+    assert client.get("/api/layers/a/legend").status_code == 400
+    assert client.delete("/api/layers/a").status_code == 204
+    assert dropped == ["vec_a"]
+
+
 def test_delete_raster_layer_removes_cog(
     client: TestClient,
     repo: InMemoryLayerRepository,

@@ -45,6 +45,8 @@ def test_ensure_directories(tmp_path: Path) -> None:
     s.ensure_directories()
     assert s.uploads_dir.is_dir()
     assert s.jobs_dir.is_dir()
+    assert s.runs_dir.is_dir()
+    assert s.tool_uploads_dir.is_dir()
     assert s.raster_cache_dir.is_dir()
 
 

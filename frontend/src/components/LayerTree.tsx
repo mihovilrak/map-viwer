@@ -7,6 +7,8 @@
  * - Right-click for a context menu, double-click for properties
  * - Keyboard: arrows select, Space toggles, Enter opens properties,
  *   Delete removes
+ * - Tables without geometry have no symbol, checkbox or zoom; double-click
+ *   and Enter open their rows
  * - A basemap group with one radio button per basemap
  *
  * @module
@@ -62,7 +64,11 @@ const BASEMAP_GROUP = "__basemaps";
 /** Short description of a layer for its tooltip. */
 function describe(layer: LayerMetadata): string {
   const kind =
-    layer.provider === "cog" ? "Raster" : (layer.geom_type ?? "Vector");
+    layer.provider === "cog"
+      ? "Raster"
+      : layer.provider === "table"
+        ? "Table"
+        : (layer.geom_type ?? "Vector");
   return `${layer.name}\n${kind} · ${layer.source}`;
 }
 
@@ -123,6 +129,15 @@ export function LayerTree(props: LayerTreeProps) {
     };
   }, [menu]);
 
+  /** Rows of a table, properties of other layers. */
+  const openLayer = (layer: LayerMetadata) => {
+    if (layer.provider === "table") {
+      onOpenTable(layer.id);
+    } else {
+      onProperties(layer.id);
+    }
+  };
+
   const focusRow = (id: string) => {
     treeRef.current
       ?.querySelector<HTMLElement>(`[data-layer-id="${CSS.escape(id)}"]`)
@@ -167,10 +182,12 @@ export function LayerTree(props: LayerTreeProps) {
         }
         break;
       case " ":
-        onToggleVisible(layer.id);
+        if (layer.provider !== "table") {
+          onToggleVisible(layer.id);
+        }
         break;
       case "Enter":
-        onProperties(layer.id);
+        openLayer(layer);
         break;
       case "Delete":
         onRemove(layer.id);
@@ -207,9 +224,7 @@ export function LayerTree(props: LayerTreeProps) {
   };
 
   const menuLayer = menu ? layers.find((l) => l.id === menu.id) : undefined;
-  const canEdit = layers.some(
-    (l) => l.id === selectedId && l.provider !== "cog",
-  );
+  const selectedLayer = layers.find((l) => l.id === selectedId);
   const menuIndex = menuLayer ? layers.indexOf(menuLayer) : -1;
   const runMenu = (action: () => void) => () => {
     setMenu(null);
@@ -232,7 +247,7 @@ export function LayerTree(props: LayerTreeProps) {
         <ToolButton
           icon="zoomLayer"
           label="Zoom to layer"
-          disabled={!selectedId}
+          disabled={!selectedLayer || selectedLayer.provider === "table"}
           onClick={() => selectedId && onZoomTo(selectedId)}
         />
         <ToolButton
@@ -244,9 +259,7 @@ export function LayerTree(props: LayerTreeProps) {
         <ToolButton
           icon="table"
           label="Open attribute table (F6)"
-          disabled={
-            !layers.some((l) => l.id === selectedId && l.provider !== "cog")
-          }
+          disabled={!selectedLayer || selectedLayer.provider === "cog"}
           onClick={() => selectedId && onOpenTable(selectedId)}
         />
         <span class="toolbar-separator" />
@@ -266,7 +279,7 @@ export function LayerTree(props: LayerTreeProps) {
         <ToolButton
           icon="edit"
           label="Toggle editing"
-          disabled={!canEdit}
+          disabled={selectedLayer?.provider !== "postgis"}
           pressed={!!editingId && editingId === selectedId}
           onClick={() => selectedId && onToggleEditing(selectedId)}
         />
@@ -293,7 +306,7 @@ export function LayerTree(props: LayerTreeProps) {
               <Icon name="addLayer" size={16} /> Add layer
             </button>
             <p class="hint">
-              GeoJSON, GeoPackage, zipped Shapefile, KML, GeoTIFF…
+              GeoJSON, GeoPackage, zipped Shapefile, KML, GeoTIFF, CSV, Excel…
             </p>
           </div>
         ) : (
@@ -311,7 +324,7 @@ export function LayerTree(props: LayerTreeProps) {
               const classes = [
                 "tree-row",
                 selected && "selected",
-                !style.visible && "hidden-layer",
+                !style.visible && kind !== "table" && "hidden-layer",
                 dragId === layer.id && "dragging",
                 hint?.id === layer.id &&
                   (hint.after ? "drop-after" : "drop-before"),
@@ -338,7 +351,7 @@ export function LayerTree(props: LayerTreeProps) {
                     title={describe(layer)}
                     draggable
                     onClick={() => onSelect(layer.id)}
-                    onDblClick={() => onProperties(layer.id)}
+                    onDblClick={() => openLayer(layer)}
                     onKeyDown={(e) => onRowKeyDown(e, layer, index)}
                     onDragStart={(e) => {
                       setDragId(layer.id);
@@ -380,16 +393,25 @@ export function LayerTree(props: LayerTreeProps) {
                     ) : (
                       <span class="tree-caret-spacer" />
                     )}
-                    <input
-                      type="checkbox"
-                      class="tree-check"
-                      checked={style.visible}
-                      tabIndex={-1}
-                      aria-label={`Show ${layer.name}`}
-                      onClick={(e) => e.stopPropagation()}
-                      onChange={() => onToggleVisible(layer.id)}
-                    />
-                    <Swatch kind={kind} style={style} legend={legend} />
+                    {kind === "table" ? (
+                      <>
+                        <span class="tree-check-spacer" />
+                        <Icon name="table" size={16} class="tree-group-icon" />
+                      </>
+                    ) : (
+                      <>
+                        <input
+                          type="checkbox"
+                          class="tree-check"
+                          checked={style.visible}
+                          tabIndex={-1}
+                          aria-label={`Show ${layer.name}`}
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={() => onToggleVisible(layer.id)}
+                        />
+                        <Swatch kind={kind} style={style} legend={legend} />
+                      </>
+                    )}
                     <span class="tree-name">{layer.name}</span>
                     {layer.id === editingId && (
                       <span class="tree-editing" title="Being edited">
@@ -468,11 +490,13 @@ export function LayerTree(props: LayerTreeProps) {
             top: `${Math.min(menu.y, window.innerHeight - 300)}px`,
           }}
         >
-          <MenuItem
-            icon="zoomLayer"
-            label="Zoom to Layer"
-            onClick={runMenu(() => onZoomTo(menu.id))}
-          />
+          {menuLayer.provider !== "table" && (
+            <MenuItem
+              icon="zoomLayer"
+              label="Zoom to Layer"
+              onClick={runMenu(() => onZoomTo(menu.id))}
+            />
+          )}
           {menuLayer.provider !== "cog" && (
             <MenuItem
               icon="table"
@@ -480,7 +504,7 @@ export function LayerTree(props: LayerTreeProps) {
               onClick={runMenu(() => onOpenTable(menu.id))}
             />
           )}
-          {menuLayer.provider !== "cog" && (
+          {menuLayer.provider === "postgis" && (
             <MenuItem
               icon="edit"
               label={menu.id === editingId ? "Stop Editing" : "Edit Geometry"}

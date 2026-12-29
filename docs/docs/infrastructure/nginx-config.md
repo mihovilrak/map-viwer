@@ -20,6 +20,8 @@ on port 8080 inside the container. Compose publishes it as `HTTP_PORT`
 | `/assets/`                   | Hashed build output, `Cache-Control: public, max-age=31536000, immutable` |
 | `/`                          | SPA fallback to `index.html`, `Cache-Control: no-cache`           |
 | `= /api/layers/upload`       | Backend; request body streamed (`proxy_request_buffering off`), 600 s timeouts, rate limit burst 5 |
+| `= /api/tools/uploads`       | The same as `/api/layers/upload`                                  |
+| `/api/tools/runs/`           | Backend; state and files of tool runs, with a rate limit of its own (burst 20), so polling does not hold up other requests |
 | `/api/`                      | Backend; 60 s timeout, rate limit burst 20                        |
 | `/tiles/`                    | Backend through the tile cache                                    |
 | `= /health`                  | Backend, no access log                                            |
@@ -29,7 +31,8 @@ on port 8080 inside the container. Compose publishes it as `HTTP_PORT`
 
 - `client_max_body_size 512m` — matches the backend's `MAX_UPLOAD_SIZE_BYTES`.
   Raise both together.
-- `limit_req_zone ... zone=api_limit rate=10r/s` per client IP.
+- `limit_req_zone ... zone=api_limit rate=10r/s` per client IP, and the same again
+  for `/api/tools/runs/` (`zone=runs_limit`).
 
 ### Tile cache
 

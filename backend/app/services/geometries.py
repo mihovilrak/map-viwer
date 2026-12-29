@@ -4,6 +4,9 @@ Map tiles are clipped and simplified, so the editor reads the stored
 geometries from here. Every feature comes with a hash of its geometry; a save
 sends the hash back, and a feature that somebody else changed in the meantime
 is reported instead of overwritten.
+
+The client works in EPSG:3857, the coordinate system of the map; geometries are
+transformed when they are read and when they are saved.
 """
 
 from __future__ import annotations
@@ -15,6 +18,7 @@ import uuid
 from collections.abc import Mapping, Sequence
 from typing import Any, Literal, LiteralString
 
+from mapviewer.postgis import WEB_SRID, create_web_index, web_geometry
 from psycopg import Connection, sql
 from psycopg import errors as pg_errors
 from psycopg_pool import ConnectionPool
@@ -47,7 +51,6 @@ from app.services.layer_tables import (
 
 logger = logging.getLogger(__name__)
 
-SRID = 3857
 MAX_VERTICES = 200_000
 """Vertices in one answer; more would make the browser unusable."""
 
@@ -143,6 +146,7 @@ class _Column:
 
     type: str
     has_z: bool
+    srid: int
 
     @property
     def is_multi(self) -> bool:
@@ -159,7 +163,7 @@ class _Column:
 def _column(conn: Connection, table: str) -> _Column:
     """Read the geometry column, or raise if GeoJSON cannot represent it."""
     row = conn.execute(
-        "SELECT type, coord_dimension FROM geometry_columns"
+        "SELECT type, coord_dimension, srid FROM geometry_columns"
         " WHERE f_table_schema = %s AND f_table_name = %s"
         " AND f_geometry_column = %s",
         (SCHEMA, table, GEOMETRY_FIELD),
@@ -172,7 +176,7 @@ def _column(conn: Connection, table: str) -> _Column:
     if type_ != "GEOMETRY" and type_ not in _EDITABLE:
         name = GEOMETRY_TYPES.get(type_, type_)
         raise AttributeTableError(f"Geometries of type {name} cannot be edited")
-    return _Column(type_, dimension == 3)
+    return _Column(type_, dimension == 3, int(row[2]))
 
 
 def query_features(
@@ -199,13 +203,17 @@ def query_features(
         The features ordered by id, or ``None`` if there are more than
         ``limit``, or their geometries are too large.
     """
-    if bbox is None:
-        where, params = sql.SQL("fid = ANY(%(fids)s)"), {"fids": list(fids)}
-    else:
-        where = sql.SQL("geom && ST_MakeEnvelope(%(x0)s, %(y0)s, %(x1)s, %(y1)s, 3857)")
-        params = dict(zip(("x0", "y0", "x1", "y1"), bbox, strict=True))
     with errors(), pool.connection() as conn:
-        _column(conn, table)
+        column = _column(conn, table)
+        where: sql.Composable
+        params: dict[str, Any]
+        if bbox is None:
+            where, params = sql.SQL("fid = ANY(%(fids)s)"), {"fids": list(fids)}
+        else:
+            where = sql.SQL(
+                "{} && ST_MakeEnvelope(%(x0)s, %(y0)s, %(x1)s, %(y1)s, 3857)"
+            ).format(web_geometry(column.srid))
+            params = dict(zip(("x0", "y0", "x1", "y1"), bbox, strict=True))
         sizes = conn.execute(
             sql.SQL(
                 "SELECT fid, ST_NPoints(geom) FROM {} WHERE {}"
@@ -217,7 +225,7 @@ def query_features(
             return None
         rows = conn.execute(
             sql.SQL(
-                "SELECT fid, ST_AsGeoJSON(geom, 15, 0), {} FROM {}"
+                "SELECT fid, ST_AsGeoJSON(ST_Transform(geom, 3857), 15, 0), {} FROM {}"
                 " WHERE fid = ANY(%s) ORDER BY fid"
             ).format(sql.SQL(_HASH), identifier(SCHEMA, table)),
             ([fid for fid, _ in sizes],),
@@ -262,13 +270,19 @@ def _prepare(
                        CASE WHEN ST_IsValid(g) THEN '' ELSE ST_IsValidReason(g) END,
                        encode(ST_AsEWKB(g), 'hex')
                 FROM (
-                    SELECT id, {}({}(ST_SetSRID(ST_GeomFromGeoJSON(j), %s))) AS g
+                    SELECT id, {}({}(ST_Transform(
+                        ST_SetSRID(ST_GeomFromGeoJSON(j), %s), %s))) AS g
                     FROM unnest(%s::bigint[], %s::text[]) AS i(id, j)
                     OFFSET 0
                 ) AS s
                 """
             ).format(multi, force),
-            (SRID, list(geometries), [json.dumps(g) for g in geometries.values()]),
+            (
+                WEB_SRID,
+                column.srid,
+                list(geometries),
+                [json.dumps(g) for g in geometries.values()],
+            ),
         ).fetchall()
     except pg_errors.InternalError_ as exc:
         raise AttributeTableError(message(exc)) from None
@@ -493,6 +507,7 @@ def create_layer(
     name: str,
     geometry_type: NewLayerType,
     fields: Sequence[tuple[str, FieldType]] = (),
+    srid: int = WEB_SRID,
 ) -> LayerMetadata:
     """Create a vector layer without features.
 
@@ -502,12 +517,14 @@ def create_layer(
         name: Display name.
         geometry_type: Geometry type; stored as the matching multi type.
         fields: Names and types of the attribute fields.
+        srid: Coordinate system the geometries are stored in.
 
     Returns:
         The new layer. It has no extent until features are saved.
 
     Raises:
-        AttributeTableError: If a field name cannot be used.
+        AttributeTableError: If a field name cannot be used, or the coordinate
+            system is not known.
     """
     layer_id = uuid.uuid4().hex
     table = table_name_for(layer_id)
@@ -518,16 +535,22 @@ def create_layer(
         provider="postgis",
         table_name=table,
         geom_type=f"Multi{geometry_type}",
-        srid=SRID,
+        srid=srid,
     )
     target = identifier(SCHEMA, table)
     with change(pool) as conn:
+        known = conn.execute(
+            "SELECT 1 FROM spatial_ref_sys WHERE srid = %s", (srid,)
+        ).fetchone()
+        if known is None:
+            raise AttributeTableError(f"Unknown coordinate system EPSG:{srid}")
         conn.execute(
             sql.SQL(
-                "CREATE TABLE {} (fid serial PRIMARY KEY, geom geometry({}, 3857))"
-            ).format(target, sql.SQL(f"Multi{geometry_type}"))
+                "CREATE TABLE {} (fid serial PRIMARY KEY, geom geometry({}, {}))"
+            ).format(target, sql.SQL(f"Multi{geometry_type}"), sql.Literal(srid))
         )
         conn.execute(sql.SQL("CREATE INDEX ON {} USING gist (geom)").format(target))
+        create_web_index(conn, SCHEMA, table, srid)
         for field, type_ in fields:
             check_name(field, read_fields(conn, table))
             add_column(conn, table, field, type_)
@@ -570,7 +593,7 @@ def offset(
                     " {}(ST_SetSRID(ST_GeomFromGeoJSON(%s), %s),"
                     " %s::float8, %s::text) AS g) AS s"
                 ).format(function),
-                (json.dumps(geometry), SRID, distance, f"quad_segs=8 join={join}"),
+                (json.dumps(geometry), WEB_SRID, distance, f"quad_segs=8 join={join}"),
             ).fetchone()
         except pg_errors.InternalError_ as exc:
             raise AttributeTableError(message(exc)) from None

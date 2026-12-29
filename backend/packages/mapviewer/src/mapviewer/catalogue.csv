@@ -1,0 +1,1166 @@
+id,name,category,group,engine,functions,inputs,output,delivery,stage,description
+buffer,Buffer,Vector geometry,Shape and outline,postgis,ST_Buffer,vector,vector,new|in_place|export,1,Area within a distance of each feature
+variable_buffer_by_field,Variable buffer by field,Vector geometry,Shape and outline,postgis,ST_Buffer,vector,vector,new|in_place|export,1,Buffer distance read from a field
+multi_ring_buffer,Multi-ring buffer,Vector geometry,Shape and outline,postgis,ST_Buffer|ST_Difference,vector,vector,new|export,1,Concentric rings at set distances
+single_sided_buffer,Single-sided buffer,Vector geometry,Shape and outline,postgis,ST_Buffer,vector,vector,new|in_place|export,1,Buffer on the left or right of lines
+tapered_buffer,Tapered buffer,Vector geometry,Shape and outline,postgis,ST_Buffer|ST_LineInterpolatePoint|ST_ConvexHull,vector,vector,new|export,3,Line buffer that changes width from start to end
+wedge_buffer,Wedge buffer,Vector geometry,Shape and outline,postgis,ST_Project|ST_MakePolygon,vector,vector,new|export,2,Pie-shaped sectors around points
+variable_width_buffer_by_m,Variable width buffer by M,Vector geometry,Shape and outline,postgis,ST_DumpPoints|ST_Buffer|ST_M,vector,vector,new|export,3,Line buffer whose width follows M values
+convex_hull,Convex hull,Vector geometry,Shape and outline,postgis,ST_ConvexHull,vector,vector,new|in_place|export,1,Smallest convex polygon around each feature
+convex_hull_of_layer,Convex hull of layer,Vector geometry,Shape and outline,postgis,ST_ConvexHull|ST_Collect,vector,vector,new|export,1,One convex hull for all or grouped features
+concave_hull,Concave hull,Vector geometry,Shape and outline,postgis,ST_ConcaveHull,vector,vector,new|in_place|export,1,Tighter hull that may be concave
+concave_hull_of_layer,Concave hull of layer,Vector geometry,Shape and outline,postgis,ST_ConcaveHull|ST_Collect,vector,vector,new|export,1,One concave hull for all or grouped features
+bounding_boxes,Bounding boxes,Vector geometry,Shape and outline,postgis,ST_Envelope,vector,vector,new|in_place|export,1,Axis-aligned rectangle of each feature
+oriented_minimum_bounding_box,Oriented minimum bounding box,Vector geometry,Shape and outline,postgis,ST_OrientedEnvelope,vector,vector,new|in_place|export,1,Smallest rotated rectangle of each feature
+minimum_enclosing_circle,Minimum enclosing circle,Vector geometry,Shape and outline,postgis,ST_MinimumBoundingCircle,vector,vector,new|in_place|export,1,Smallest circle around each feature
+maximum_inscribed_circle,Maximum inscribed circle,Vector geometry,Shape and outline,postgis,ST_MaximumInscribedCircle,vector,vector,new|export,2,Largest circle that fits inside a polygon
+largest_empty_circle,Largest empty circle,Vector geometry,Shape and outline,postgis,ST_LargestEmptyCircle,vector,vector,new|export,2,Largest circle free of the input features
+bounding_diagonal,Bounding diagonal,Vector geometry,Shape and outline,postgis,ST_BoundingDiagonal,vector,vector,new|export,3,Diagonal line of each bounding box
+simplified_polygon_hull,Simplified polygon hull,Vector geometry,Shape and outline,postgis,ST_SimplifyPolygonHull,vector,vector,new|in_place|export,2,Simpler outline fully inside or outside
+layer_extent,Layer extent,Vector geometry,Shape and outline,postgis,ST_Extent,vector,vector,new|export,1,Rectangle covering the whole layer
+boundary,Boundary,Vector geometry,Shape and outline,postgis,ST_Boundary,vector,vector,new|export,1,Boundary lines or end points of features
+exterior_ring,Exterior ring,Vector geometry,Shape and outline,postgis,ST_ExteriorRing,vector,vector,new|export,2,Outer ring of polygons as lines
+centroids,Centroids,Vector geometry,Points from features,postgis,ST_Centroid,vector,vector,new|export,1,Geometric centre of each feature
+point_on_surface,Point on surface,Vector geometry,Points from features,postgis,ST_PointOnSurface,vector,vector,new|export,1,Point guaranteed to lie on the feature
+pole_of_inaccessibility,Pole of inaccessibility,Vector geometry,Points from features,postgis,ST_MaximumInscribedCircle,vector,vector,new|export,2,Interior point farthest from the edge
+geometric_median,Geometric median,Vector geometry,Points from features,postgis,ST_GeometricMedian,vector,vector,new|export,2,Point with the least total distance to multipoints
+extract_vertices,Extract vertices,Vector geometry,Points from features,postgis,ST_DumpPoints,vector,vector,new|export,1,Every vertex as a point
+extract_specific_vertices,Extract specific vertices,Vector geometry,Points from features,postgis,ST_PointN,vector,vector,new|export,2,Chosen vertices by index
+start_points,Start points,Vector geometry,Points from features,postgis,ST_StartPoint,vector,vector,new|export,1,First point of each line
+end_points,End points,Vector geometry,Points from features,postgis,ST_EndPoint,vector,vector,new|export,1,Last point of each line
+points_along_lines,Points along lines,Vector geometry,Points from features,postgis,ST_LineInterpolatePoints,vector,vector,new|export,1,Points at a fixed spacing along lines
+interpolate_point_on_line,Interpolate point on line,Vector geometry,Points from features,postgis,ST_LineInterpolatePoint,vector,vector,new|export,1,Point at a fraction or distance along a line
+segment_midpoints,Segment midpoints,Vector geometry,Points from features,postgis,ST_DumpSegments|ST_LineInterpolatePoint,vector,vector,new|export,2,Middle point of every segment
+simplify_douglas_peucker,Simplify (Douglas-Peucker),Vector geometry,"Simplify, smooth and densify",postgis,ST_SimplifyPreserveTopology,vector,vector,new|in_place|export,1,Fewer vertices within a tolerance
+simplify_visvalingam_whyatt,Simplify (Visvalingam-Whyatt),Vector geometry,"Simplify, smooth and densify",postgis,ST_SimplifyVW,vector,vector,new|in_place|export,1,Fewer vertices by triangle area
+fast_simplify,Fast simplify,Vector geometry,"Simplify, smooth and densify",postgis,ST_Simplify,vector,vector,new|in_place|export,2,Quick simplification without a validity guarantee
+smooth_chaikin,Smooth (Chaikin),Vector geometry,"Simplify, smooth and densify",postgis,ST_ChaikinSmoothing,vector,vector,new|in_place|export,1,Rounds corners by cutting them
+smooth_catmull_rom,Smooth (Catmull-Rom),Vector geometry,"Simplify, smooth and densify",postgis,ST_CatmullRomSmoothing,vector,vector,new|in_place|export,2,Smooth curve through the original vertices
+densify_by_interval,Densify by interval,Vector geometry,"Simplify, smooth and densify",postgis,ST_Segmentize,vector,vector,new|in_place|export,1,Adds vertices so no segment is too long
+densify_by_count,Densify by count,Vector geometry,"Simplify, smooth and densify",postgis,ST_DumpSegments|ST_LineInterpolatePoint,vector,vector,new|in_place|export,2,Adds a number of vertices per segment
+snap_points_to_grid,Snap points to grid,Vector geometry,"Simplify, smooth and densify",postgis,ST_SnapToGrid,vector,vector,new|in_place|export,1,Rounds coordinates to a grid
+reduce_precision,Reduce precision,Vector geometry,"Simplify, smooth and densify",postgis,ST_ReducePrecision,vector,vector,new|in_place|export,2,Rounds coordinates and keeps features valid
+quantize_coordinates,Quantize coordinates,Vector geometry,"Simplify, smooth and densify",postgis,ST_QuantizeCoordinates,vector,vector,new|in_place|export,3,Drops insignificant coordinate digits
+remove_duplicate_vertices,Remove duplicate vertices,Vector geometry,"Simplify, smooth and densify",postgis,ST_RemoveRepeatedPoints,vector,vector,new|in_place|export,1,Removes consecutive repeated vertices
+remove_small_parts,Remove small parts,Vector geometry,"Simplify, smooth and densify",postgis,ST_RemoveSmallParts,vector,vector,new|in_place|export,2,Drops parts below a width and height
+convert_to_curves,Convert to curves,Vector geometry,"Simplify, smooth and densify",postgis,ST_LineToCurve,vector,vector,new|export,3,Replaces arcs made of segments with curves
+segmentize_curves,Segmentize curves,Vector geometry,"Simplify, smooth and densify",postgis,ST_CurveToLine,vector,vector,new|export,3,Converts curves to straight segments
+translate,Translate,Vector geometry,Transform and move,postgis,ST_Translate,vector,vector,new|in_place|export,1,Moves features by an offset
+rotate,Rotate,Vector geometry,Transform and move,postgis,ST_Rotate,vector,vector,new|in_place|export,1,Rotates features around a point
+scale,Scale,Vector geometry,Transform and move,postgis,ST_Scale,vector,vector,new|in_place|export,1,Enlarges or shrinks features around a point
+affine_transform,Affine transform,Vector geometry,Transform and move,postgis,ST_Affine,vector,vector,new|in_place|export,1,"Scale, rotate, shear and move in one step"
+shift_and_scale,Shift and scale,Vector geometry,Transform and move,postgis,ST_TransScale,vector,vector,new|in_place|export,3,"Moves, then scales coordinates"
+swap_x_and_y,Swap X and Y,Vector geometry,Transform and move,postgis,ST_FlipCoordinates,vector,vector,new|in_place|export,1,Repairs swapped coordinates
+swap_ordinates,Swap ordinates,Vector geometry,Transform and move,postgis,ST_SwapOrdinates,vector,vector,new|in_place|export,3,"Exchanges any two of X, Y, Z and M"
+reverse_line_direction,Reverse line direction,Vector geometry,Transform and move,postgis,ST_Reverse,vector,vector,new|in_place|export,1,Reverses the vertex order
+project_points,Project points,Vector geometry,Transform and move,postgis,ST_Project,vector,vector,new|in_place|export,2,Moves points by distance and bearing
+array_of_translated_features,Array of translated features,Vector geometry,Transform and move,postgis,ST_Translate,vector,vector,new|export,2,Copies each feature at a fixed step
+offset_lines,Offset lines,Vector geometry,Transform and move,postgis,ST_OffsetCurve,vector,vector,new|in_place|export,1,Parallel line at a distance
+array_of_offset_lines,Array of offset lines,Vector geometry,Transform and move,postgis,ST_OffsetCurve,vector,vector,new|export,2,Several parallel lines
+shift_longitude,Shift longitude,Vector geometry,Transform and move,postgis,ST_ShiftLongitude,vector,vector,new|in_place|export,3,Moves longitudes between -180..180 and 0..360
+wrap_around_x,Wrap around X,Vector geometry,Transform and move,postgis,ST_WrapX,vector,vector,new|in_place|export,3,Wraps features around a given X
+align_points_to_features,Align points to features,Vector geometry,Transform and move,postgis,ST_Azimuth|ST_ClosestPoint,vector,vector,new|in_place|export,3,Writes the angle to the nearest feature
+points_displacement,Points displacement,Vector geometry,Transform and move,postgis,ST_SnapToGrid|ST_Project,vector,vector,new|export,3,Spreads overlapping points in a circle
+orthogonalize,Orthogonalize,Vector geometry,Transform and move,numpy,numpy.linalg.lstsq,vector,vector,new|in_place|export,2,Makes nearly right angles exactly right
+merge_lines,Merge lines,Vector geometry,Lines,postgis,ST_LineMerge,vector,vector,new|export,1,Joins touching lines into longer ones
+explode_lines,Explode lines,Vector geometry,Lines,postgis,ST_DumpSegments,vector,vector,new|export,1,Each segment becomes its own line
+extend_lines,Extend lines,Vector geometry,Lines,postgis,ST_LineExtend,vector,vector,new|in_place|export,1,Lengthens lines at the start or end
+line_substring,Line substring,Vector geometry,Lines,postgis,ST_LineSubstring,vector,vector,new|in_place|export,1,Part of a line between two distances
+split_lines_by_maximum_length,Split lines by maximum length,Vector geometry,Lines,postgis,ST_LineSubstring,vector,vector,new|export,1,Cuts lines into pieces of a set length
+split_lines_at_vertices,Split lines at vertices,Vector geometry,Lines,postgis,ST_DumpSegments,vector,vector,new|export,2,Cuts lines at every vertex
+split_lines_at_points,Split lines at points,Vector geometry,Lines,postgis,ST_Split|ST_Snap,vector|vector,vector,new|export,1,Cuts lines at the nearest points
+node_lines,Node lines,Vector geometry,Lines,postgis,ST_Node,vector,vector,new|export,1,Splits lines where they cross
+points_to_path,Points to path,Vector geometry,Lines,postgis,ST_MakeLine,vector,vector,new|export,1,"Connects points in order, by group"
+transects,Transects,Vector geometry,Lines,postgis,ST_LineInterpolatePoint|ST_Azimuth|ST_Project,vector,vector,new|export,1,Perpendicular lines along a line
+polygon_centerlines,Polygon centerlines,Vector geometry,Lines,sfcgal,CG_ApproximateMedialAxis,vector,vector,new|export,2,Approximate middle line of long polygons
+straight_skeleton,Straight skeleton,Vector geometry,Lines,sfcgal,CG_StraightSkeleton,vector,vector,new|export,3,Skeleton lines of a polygon
+shared_paths,Shared paths,Vector geometry,Lines,postgis,ST_SharedPaths,vector|vector,vector,new|export,2,Parts two line layers have in common
+geodesic_line,Geodesic line,Vector geometry,Lines,postgis,ST_Segmentize,vector,vector,new|in_place|export,2,Densifies lines along the great circle
+connect_points_by_table,Connect points by table,Vector geometry,Lines,postgis,ST_MakeLine,vector|table,vector,new|export,2,Lines between origin and destination ids
+curve_through_points,Curve through points,Vector geometry,Lines,postgis,ST_CatmullRomSmoothing|ST_MakeLine,vector,vector,new|export,3,Smooth line through ordered points
+dissolve,Dissolve,Vector geometry,Polygons,postgis,ST_Union,vector,vector,new|export,1,"Merges features, optionally by field"
+fast_dissolve_of_touching_parts,Fast dissolve of touching parts,Vector geometry,Polygons,postgis,ST_UnaryUnion,vector,vector,new|in_place|export,2,Merges overlapping parts inside a feature
+lines_to_polygons,Lines to polygons,Vector geometry,Polygons,postgis,ST_MakePolygon,vector,vector,new|export,1,Closes lines into polygons
+polygonize,Polygonize,Vector geometry,Polygons,postgis,ST_Polygonize,vector,vector,new|export,1,Builds polygons from crossing linework
+build_areas,Build areas,Vector geometry,Polygons,postgis,ST_BuildArea,vector,vector,new|export,2,Polygons with holes from linework
+polygons_to_lines,Polygons to lines,Vector geometry,Polygons,postgis,ST_Boundary,vector,vector,new|export,1,Outlines of polygons
+fill_holes,Fill holes,Vector geometry,Polygons,postgis,ST_RemoveHoles,vector,vector,new|in_place|export,1,"Removes holes, optionally below an area"
+extract_holes,Extract holes,Vector geometry,Polygons,postgis,ST_DumpRings,vector,vector,new|export,2,Holes as separate polygons
+keep_n_biggest_parts,Keep N biggest parts,Vector geometry,Polygons,postgis,ST_Dump|ST_Area,vector,vector,new|in_place|export,2,Keeps only the largest parts
+subdivide,Subdivide,Vector geometry,Polygons,postgis,ST_Subdivide,vector,vector,new|export,1,Splits complex features by vertex count
+split_into_equal_areas,Split into equal areas,Vector geometry,Polygons,postgis,ST_GeneratePoints|ST_ClusterKMeans|ST_VoronoiPolygons,vector,vector,new|export,2,Divides polygons into similar-sized parts
+eliminate_small_polygons,Eliminate small polygons,Vector geometry,Polygons,postgis,ST_Union|ST_Length,vector,vector,new|export,1,Merges slivers into a neighbour
+force_counter_clockwise_outer_rings,Force counter-clockwise outer rings,Vector geometry,Polygons,postgis,ST_ForcePolygonCCW,vector,vector,new|in_place|export,2,Orients polygon rings
+force_clockwise_outer_rings,Force clockwise outer rings,Vector geometry,Polygons,postgis,ST_ForcePolygonCW,vector,vector,new|in_place|export,2,Orients rings clockwise
+convex_partition,Convex partition,Vector geometry,Polygons,sfcgal,CG_OptimalConvexPartition,vector,vector,new|export,3,Splits a polygon into convex parts
+monotone_partition,Monotone partition,Vector geometry,Polygons,sfcgal,CG_YMonotonePartition,vector,vector,new|export,3,Splits a polygon into monotone parts
+alpha_shape,Alpha shape,Vector geometry,Polygons,sfcgal,CG_AlphaShape,vector,vector,new|export,2,Hull controlled by an alpha value
+optimal_alpha_shape,Optimal alpha shape,Vector geometry,Polygons,sfcgal,CG_OptimalAlphaShape,vector,vector,new|export,2,Hull with an automatic alpha value
+minkowski_sum,Minkowski sum,Vector geometry,Polygons,sfcgal,CG_MinkowskiSum,vector|vector,vector,new|export,3,Sweeps one shape along another
+voronoi_polygons,Voronoi polygons,Vector geometry,Tessellation,postgis,ST_VoronoiPolygons,vector,vector,new|export,1,Area closest to each point
+voronoi_lines,Voronoi lines,Vector geometry,Tessellation,postgis,ST_VoronoiLines,vector,vector,new|export,2,Edges between Voronoi cells
+delaunay_triangulation,Delaunay triangulation,Vector geometry,Tessellation,postgis,ST_DelaunayTriangles,vector,vector,new|export,1,Triangles between points
+constrained_triangulation,Constrained triangulation,Vector geometry,Tessellation,sfcgal,CG_ConstrainedDelaunayTriangles,vector,vector,new|export,3,Triangles that keep the input edges
+triangulate_polygons,Triangulate polygons,Vector geometry,Tessellation,postgis,ST_TriangulatePolygon,vector,vector,new|export,2,Fills polygons with triangles
+multipart_to_singleparts,Multipart to singleparts,Vector geometry,Geometry type and dimensions,postgis,ST_Dump,vector,vector,new|export,1,One feature per part
+collect_to_multipart,Collect to multipart,Vector geometry,Geometry type and dimensions,postgis,ST_Collect,vector,vector,new|export,1,Groups features into multipart features
+promote_to_multipart,Promote to multipart,Vector geometry,Geometry type and dimensions,postgis,ST_Multi,vector,vector,new|in_place|export,2,Changes the type to its multipart form
+extract_geometry_type,Extract geometry type,Vector geometry,Geometry type and dimensions,postgis,ST_CollectionExtract,vector,vector,new|in_place|export,1,"Keeps points, lines or polygons of collections"
+homogenize_collections,Homogenize collections,Vector geometry,Geometry type and dimensions,postgis,ST_CollectionHomogenize,vector,vector,new|in_place|export,3,Simplest type for each collection
+normalize_geometries,Normalize geometries,Vector geometry,Geometry type and dimensions,postgis,ST_Normalize,vector,vector,new|in_place|export,3,Standard vertex and part order
+drop_z_and_m_values,Drop Z and M values,Vector geometry,Geometry type and dimensions,postgis,ST_Force2D,vector,vector,new|in_place|export,1,Makes features two-dimensional
+add_z_dimension,Add Z dimension,Vector geometry,Geometry type and dimensions,postgis,ST_Force3DZ,vector,vector,new|export,2,Adds a constant Z value
+add_m_dimension,Add M dimension,Vector geometry,Geometry type and dimensions,postgis,ST_Force3DM,vector,vector,new|export,3,Adds a constant M value
+set_z_from_field,Set Z from field,Vector geometry,Geometry type and dimensions,postgis,ST_Force3DZ|ST_Translate,vector,vector,new|export,2,Z values read from a field
+drape_on_raster,Drape on raster,Vector geometry,Geometry type and dimensions,rasterio,rasterio.sample.sample_gen,vector|raster,vector,new|export,1,Z values read from an elevation raster
+set_m_from_raster,Set M from raster,Vector geometry,Geometry type and dimensions,rasterio,rasterio.sample.sample_gen,vector|raster,vector,new|export,3,M values read from a raster
+extract_z_values,Extract Z values,Vector geometry,Geometry type and dimensions,postgis,ST_Z|ST_ZMin|ST_ZMax,vector,vector,new|in_place|export,2,Writes Z statistics to fields
+extract_m_values,Extract M values,Vector geometry,Geometry type and dimensions,postgis,ST_M|ST_MMin|ST_MMax,vector,vector,new|in_place|export,3,Writes M statistics to fields
+filter_vertices_by_m,Filter vertices by M,Vector geometry,Geometry type and dimensions,postgis,ST_FilterByM,vector,vector,new|in_place|export,3,Removes vertices outside an M range
+filter_vertices_by_z,Filter vertices by Z,Vector geometry,Geometry type and dimensions,postgis,ST_DumpPoints|ST_MakeLine,vector,vector,new|in_place|export,3,Removes vertices outside a Z range
+geometry_by_expression,Geometry by expression,Vector geometry,Geometry type and dimensions,postgis,ST_GeomFromText,vector,vector,new|in_place|export,2,New geometry from an expression
+drop_geometries,Drop geometries,Vector geometry,Geometry type and dimensions,postgresql,CREATE TABLE AS,vector,table,new|export,1,"Attributes only, as a table"
+remove_null_geometries,Remove null geometries,Vector geometry,Geometry type and dimensions,postgis,ST_IsEmpty,vector,vector,new|in_place|export,1,Drops features without a geometry
+add_geometry_attributes,Add geometry attributes,Vector geometry,Measurements to fields,postgis,ST_Area|ST_Perimeter|ST_Length|ST_X|ST_Y,vector,vector,new|in_place|export,1,"Area, perimeter, length or coordinates as fields"
+add_x_and_y_fields,Add X and Y fields,Vector geometry,Measurements to fields,postgis,ST_X|ST_Y|ST_Transform,vector,vector,new|in_place|export,1,Coordinates in a chosen system
+ellipsoidal_area,Ellipsoidal area,Vector geometry,Measurements to fields,postgis,ST_Area,vector,vector,new|in_place|export,1,True area on the ellipsoid
+ellipsoidal_length,Ellipsoidal length,Vector geometry,Measurements to fields,postgis,ST_LengthSpheroid,vector,vector,new|in_place|export,1,True length on the ellipsoid
+3d_length,3D length,Vector geometry,Measurements to fields,postgis,ST_3DLength,vector,vector,new|in_place|export,2,Length including height differences
+3d_perimeter,3D perimeter,Vector geometry,Measurements to fields,postgis,ST_3DPerimeter,vector,vector,new|in_place|export,3,Perimeter including height differences
+compactness,Compactness,Vector geometry,Measurements to fields,postgis,ST_Area|ST_Perimeter,vector,vector,new|in_place|export,2,Polsby-Popper score of polygons
+roundness,Roundness,Vector geometry,Measurements to fields,postgis,ST_Area|ST_MinimumBoundingRadius,vector,vector,new|in_place|export,2,Similarity to a circle
+elongation,Elongation,Vector geometry,Measurements to fields,postgis,ST_OrientedEnvelope,vector,vector,new|in_place|export,2,Length to width ratio
+main_orientation,Main orientation,Vector geometry,Measurements to fields,postgis,ST_OrientedEnvelope|ST_Azimuth,vector,vector,new|in_place|export,2,Direction of the longest axis
+line_azimuth,Line azimuth,Vector geometry,Measurements to fields,postgis,ST_Azimuth,vector,vector,new|in_place|export,1,Bearing from start to end
+line_sinuosity,Line sinuosity,Vector geometry,Measurements to fields,postgis,ST_Length|ST_Distance,vector,vector,new|in_place|export,2,Length compared to a straight line
+vertex_count,Vertex count,Vector geometry,Measurements to fields,postgis,ST_NPoints,vector,vector,new|in_place|export,2,Number of vertices per feature
+part_count,Part count,Vector geometry,Measurements to fields,postgis,ST_NumGeometries,vector,vector,new|in_place|export,3,Number of parts per feature
+hole_count,Hole count,Vector geometry,Measurements to fields,postgis,ST_NRings|ST_NumGeometries,vector,vector,new|in_place|export,3,Number of holes per feature
+minimum_clearance,Minimum clearance,Vector geometry,Measurements to fields,postgis,ST_MinimumClearance,vector,vector,new|in_place|export,3,Smallest movement that breaks validity
+climb_along_line,Climb along line,Vector geometry,Measurements to fields,postgis,ST_DumpPoints|ST_Z,vector,vector,new|in_place|export,2,Total ascent and descent of 3D lines
+3d_slope_of_lines,3D slope of lines,Vector geometry,Measurements to fields,postgis,ST_3DSlope,vector,vector,new|in_place|export,3,Slope between line end points
+angle_at_vertices,Angle at vertices,Vector geometry,Measurements to fields,postgis,ST_Angle|ST_DumpPoints,vector,vector,new|export,3,Interior angle at every vertex
+feature_extent_fields,Feature extent fields,Vector geometry,Measurements to fields,postgis,ST_XMin|ST_YMin|ST_XMax|ST_YMax,vector,vector,new|in_place|export,2,Bounding box coordinates as fields
+geohash_field,Geohash field,Vector geometry,Measurements to fields,postgis,ST_GeoHash,vector,vector,new|in_place|export,2,Geohash code of each feature
+wkt_field,WKT field,Vector geometry,Measurements to fields,postgis,ST_AsText,vector,vector,new|in_place|export,2,Geometry as text in a field
+add_measures,Add measures,Vector geometry,Linear referencing,postgis,ST_AddMeasure,vector,vector,new|in_place|export,2,M values along lines from start to end
+calibrate_measures,Calibrate measures,Vector geometry,Linear referencing,postgis,ST_CalibrateLine,vector|vector,vector,new|export,3,M values fitted to known points
+locate_points_along_lines,Locate points along lines,Vector geometry,Linear referencing,postgis,ST_LineLocatePoint,vector|vector,vector,new|export,1,Distance of each point along its nearest line
+locate_by_measure,Locate by measure,Vector geometry,Linear referencing,postgis,ST_LocateAlong,vector,vector,new|export,2,Points at a measure value
+segments_by_measure_range,Segments by measure range,Vector geometry,Linear referencing,postgis,ST_LocateBetween,vector,vector,new|export,2,Line parts between two measures
+segments_by_elevation_range,Segments by elevation range,Vector geometry,Linear referencing,postgis,ST_LocateBetweenElevations,vector,vector,new|export,3,Line parts between two heights
+events_from_table_to_points,Events from table to points,Vector geometry,Linear referencing,postgis,ST_LineInterpolatePoint,vector|table,vector,new|export,1,Point events placed by route and distance
+events_from_table_to_lines,Events from table to lines,Vector geometry,Linear referencing,postgis,ST_LineSubstring,vector|table,vector,new|export,1,Line events placed by from and to distance
+interpolate_measure_at_points,Interpolate measure at points,Vector geometry,Linear referencing,postgis,ST_InterpolatePoint,vector|vector,vector,new|in_place|export,3,M value of the nearest line location
+create_stationing,Create stationing,Vector geometry,Linear referencing,postgis,ST_LineInterpolatePoints|ST_Azimuth,vector,vector,new|export,1,Chainage points with labels and angles
+build_tracks_from_points,Build tracks from points,Vector geometry,Trajectories,postgis,ST_MakePointM|ST_MakeLine,vector,vector,new|export,2,"Lines with time as M, per object"
+check_trajectories,Check trajectories,Vector geometry,Trajectories,postgis,ST_IsValidTrajectory,vector,vector,new|in_place|export,3,Finds tracks whose time goes backwards
+closest_point_of_approach,Closest point of approach,Vector geometry,Trajectories,postgis,ST_ClosestPointOfApproach|ST_DistanceCPA,vector,vector,new|export,3,Where and when two tracks came closest
+tracks_within_distance,Tracks within distance,Vector geometry,Trajectories,postgis,ST_CPAWithin,vector|vector,vector,new|export,3,Track pairs that came within a distance
+track_speed_and_heading,Track speed and heading,Vector geometry,Trajectories,postgresql,lag,vector,vector,new|in_place|export,2,Speed and direction between fixes
+detect_stops,Detect stops,Vector geometry,Trajectories,postgis,ST_ClusterDBSCAN,vector,vector,new|export,2,Places where an object stayed
+split_tracks_at_gaps,Split tracks at gaps,Vector geometry,Trajectories,postgresql,lag,vector,vector,new|export,2,New track after a time or distance gap
+clip,Clip,Vector overlay and proximity,Overlay,postgis,ST_Intersection,vector|vector,vector,new|in_place|export,1,Keeps parts inside the overlay layer
+clip_by_extent,Clip by extent,Vector overlay and proximity,Overlay,postgis,ST_ClipByBox2D,vector,vector,new|in_place|export,1,Keeps parts inside a rectangle
+intersection,Intersection,Vector overlay and proximity,Overlay,postgis,ST_Intersection,vector|vector,vector,new|export,1,Shared parts with attributes of both
+difference,Difference,Vector overlay and proximity,Overlay,postgis,ST_Difference,vector|vector,vector,new|in_place|export,1,Removes parts covered by the overlay
+symmetrical_difference,Symmetrical difference,Vector overlay and proximity,Overlay,postgis,ST_SymDifference,vector|vector,vector,new|export,1,Parts in only one of two layers
+union,Union,Vector overlay and proximity,Overlay,postgis,ST_Union|ST_Intersection|ST_Difference,vector|vector,vector,new|export,1,"All parts of both, split at overlaps"
+identity,Identity,Vector overlay and proximity,Overlay,postgis,ST_Intersection|ST_Difference,vector|vector,vector,new|export,1,"Input split by the overlay, all input kept"
+update,Update,Vector overlay and proximity,Overlay,postgis,ST_Difference,vector|vector,vector,new|export,1,Replaces covered parts with the overlay
+multiple_intersection,Multiple intersection,Vector overlay and proximity,Overlay,postgis,ST_Intersection,vector+,vector,new|export,2,Parts shared by several layers
+multiple_difference,Multiple difference,Vector overlay and proximity,Overlay,postgis,ST_Difference,vector+,vector,new|export,2,Removes parts covered by several layers
+multiple_union,Multiple union,Vector overlay and proximity,Overlay,postgis,ST_Union|ST_Node,vector+,vector,new|export,2,Union of several layers
+self_union,Self-union,Vector overlay and proximity,Overlay,postgis,ST_Node|ST_Polygonize,vector,vector,new|export,2,Splits a layer at its own overlaps
+flatten_overlaps_by_priority,Flatten overlaps by priority,Vector overlay and proximity,Overlay,postgis,ST_Difference,vector,vector,new|export,2,Highest priority feature wins
+split_with_lines,Split with lines,Vector overlay and proximity,Overlay,postgis,ST_Split,vector|vector,vector,new|in_place|export,1,Cuts features along lines
+split_with_polygon_boundaries,Split with polygon boundaries,Vector overlay and proximity,Overlay,postgis,ST_Split|ST_Boundary,vector|vector,vector,new|export,2,Cuts features along polygon edges
+line_intersections,Line intersections,Vector overlay and proximity,Overlay,postgis,ST_Intersection,vector|vector,vector,new|export,1,Points where lines cross
+overlap_analysis,Overlap analysis,Vector overlay and proximity,Overlay,postgis,ST_Intersection|ST_Area,vector|vector+,vector,new|in_place|export,1,Area and share covered by each overlay
+tabulate_intersection,Tabulate intersection,Vector overlay and proximity,Overlay,postgis,ST_Intersection|ST_Area,vector|vector,table,new|export,1,Cross table of areas between two layers
+areal_interpolation,Areal interpolation,Vector overlay and proximity,Overlay,postgis,ST_Intersection|ST_Area,vector|vector,vector,new|export,2,Redistributes totals by overlapping area
+erase_inside_buffer,Erase inside buffer,Vector overlay and proximity,Overlay,postgis,ST_Difference|ST_Buffer,vector|vector,vector,new|in_place|export,2,Removes parts near other features
+distance_to_nearest_feature,Distance to nearest feature,Vector overlay and proximity,Distance and nearest,postgis,ST_Distance,vector|vector,vector,new|in_place|export,1,Writes the distance and id of the nearest
+k_nearest_neighbours,K nearest neighbours,Vector overlay and proximity,Distance and nearest,postgis,<->,vector|vector,table,new|export,1,The K closest features for each input
+distance_matrix,Distance matrix,Vector overlay and proximity,Distance and nearest,postgis,ST_Distance,vector|vector,table,new|export,1,Distances between all pairs
+hub_lines,Hub lines,Vector overlay and proximity,Distance and nearest,postgis,ST_MakeLine,vector|vector,vector,new|export,1,Lines from points to their hub by id
+lines_to_nearest_hub,Lines to nearest hub,Vector overlay and proximity,Distance and nearest,postgis,ST_ShortestLine,vector|vector,vector,new|export,1,Lines from each feature to its nearest hub
+shortest_lines_between_features,Shortest lines between features,Vector overlay and proximity,Distance and nearest,postgis,ST_ShortestLine,vector|vector,vector,new|export,1,Shortest connection to the nearest feature
+longest_lines_between_features,Longest lines between features,Vector overlay and proximity,Distance and nearest,postgis,ST_LongestLine,vector|vector,vector,new|export,3,Farthest connection between features
+closest_points,Closest points,Vector overlay and proximity,Distance and nearest,postgis,ST_ClosestPoint,vector|vector,vector,new|export,2,Point on the other layer closest to each feature
+maximum_distance,Maximum distance,Vector overlay and proximity,Distance and nearest,postgis,ST_MaxDistance,vector|vector,vector,new|in_place|export,3,Farthest distance to another feature
+hausdorff_distance,Hausdorff distance,Vector overlay and proximity,Distance and nearest,postgis,ST_HausdorffDistance,vector|vector,table,new|export,3,How different two shapes are
+frechet_distance,Frechet distance,Vector overlay and proximity,Distance and nearest,postgis,ST_FrechetDistance,vector|vector,table,new|export,3,How different two lines are
+bearing_to_nearest_feature,Bearing to nearest feature,Vector overlay and proximity,Distance and nearest,postgis,ST_Azimuth,vector|vector,vector,new|in_place|export,2,Direction to the nearest feature
+snap_to_layer,Snap to layer,Vector overlay and proximity,Distance and nearest,postgis,ST_Snap,vector|vector,vector,new|in_place|export,1,Moves vertices onto nearby features
+snap_points_to_lines,Snap points to lines,Vector overlay and proximity,Distance and nearest,postgis,ST_ClosestPoint,vector|vector,vector,new|in_place|export,1,Moves points onto the nearest line
+near_table,Near table,Vector overlay and proximity,Distance and nearest,postgis,ST_DWithin|ST_Distance,vector|vector,table,new|export,1,All pairs within a search radius
+service_areas_by_straight_distance,Service areas by straight distance,Vector overlay and proximity,Distance and nearest,postgis,ST_Buffer|ST_VoronoiPolygons|ST_Intersection,vector,vector,new|export,2,Non-overlapping zones around facilities
+join_by_location,Join by location,Vector overlay and proximity,Spatial join,postgis,ST_Intersects,vector|vector,vector,new|in_place|export,1,Copies attributes by spatial relation
+join_by_location_summary,Join by location summary,Vector overlay and proximity,Spatial join,postgis,ST_Intersects,vector|vector,vector,new|in_place|export,1,Statistics of matching features
+join_by_nearest,Join by nearest,Vector overlay and proximity,Spatial join,postgis,<->,vector|vector,vector,new|in_place|export,1,Copies attributes of the nearest feature
+join_by_largest_overlap,Join by largest overlap,Vector overlay and proximity,Spatial join,postgis,ST_Intersection|ST_Area,vector|vector,vector,new|in_place|export,1,Copies attributes of the best match
+count_points_in_polygons,Count points in polygons,Vector overlay and proximity,Spatial join,postgis,ST_Contains,vector|vector,vector,new|in_place|export,1,"Point count, optionally weighted"
+sum_line_lengths_in_polygons,Sum line lengths in polygons,Vector overlay and proximity,Spatial join,postgis,ST_Intersection|ST_Length,vector|vector,vector,new|in_place|export,1,Length and count of lines per polygon
+sum_areas_in_polygons,Sum areas in polygons,Vector overlay and proximity,Spatial join,postgis,ST_Intersection|ST_Area,vector|vector,vector,new|in_place|export,2,Covered area per polygon
+collect_values_in_polygons,Collect values in polygons,Vector overlay and proximity,Spatial join,postgresql,string_agg,vector|vector,vector,new|in_place|export,2,List of values found in each polygon
+spatial_relation_matrix,Spatial relation matrix,Vector overlay and proximity,Spatial join,postgis,ST_Relate,vector|vector,table,new|export,3,DE-9IM code for each pair
+polygon_neighbours,Polygon neighbours,Vector overlay and proximity,Spatial join,postgis,ST_Touches|ST_Length,vector,table,new|export,1,Neighbour pairs and shared border length
+select_by_attribute,Select by attribute,Vector selection and extraction,Select features,postgresql,WHERE,vector,selection,selection,1,Selects rows by a field condition
+select_by_expression,Select by expression,Vector selection and extraction,Select features,postgresql,WHERE,vector,selection,selection,1,Selects rows by a formula
+select_by_location,Select by location,Vector selection and extraction,Select features,postgis,ST_Intersects,vector|vector,selection,selection,1,Selects features by spatial relation
+select_within_distance,Select within distance,Vector selection and extraction,Select features,postgis,ST_DWithin,vector|vector,selection,selection,1,Selects features near another layer
+select_duplicates,Select duplicates,Vector selection and extraction,Select features,postgresql,row_number,vector,selection,selection,1,Selects repeated values
+select_by_random_sample,Select by random sample,Vector selection and extraction,Select features,postgresql,TABLESAMPLE,vector,selection,selection,2,Selects a random number or share
+random_selection_within_groups,Random selection within groups,Vector selection and extraction,Select features,postgresql,row_number|random,vector,selection,selection,2,Random sample in each class
+select_minimum_or_maximum,Select minimum or maximum,Vector selection and extraction,Select features,postgresql,rank,vector,selection,selection,2,Selects lowest or highest per group
+invert_selection,Invert selection,Vector selection and extraction,Select features,postgresql,EXCEPT,vector,selection,selection,1,Selects everything else
+extract_by_attribute,Extract by attribute,Vector selection and extraction,Extract features,postgresql,CREATE TABLE AS,vector,vector,new|export,1,New layer from a field condition
+extract_by_expression,Extract by expression,Vector selection and extraction,Extract features,postgresql,CREATE TABLE AS,vector,vector,new|export,1,New layer from a formula
+extract_by_location,Extract by location,Vector selection and extraction,Extract features,postgis,ST_Intersects,vector|vector,vector,new|export,1,New layer from a spatial relation
+extract_within_distance,Extract within distance,Vector selection and extraction,Extract features,postgis,ST_DWithin,vector|vector,vector,new|export,1,New layer of features nearby
+extract_by_extent,Extract by extent,Vector selection and extraction,Extract features,postgis,ST_MakeEnvelope,vector,vector,new|export,1,New layer of features in a rectangle
+extract_selected_features,Extract selected features,Vector selection and extraction,Extract features,postgresql,CREATE TABLE AS,vector,vector,new|export,1,New layer from the selection
+extract_by_geometry_type,Extract by geometry type,Vector selection and extraction,Extract features,postgis,ST_GeometryType,vector,vector,new|export,2,"Separate layers for points, lines, polygons"
+random_extract,Random extract,Vector selection and extraction,Extract features,postgresql,random,vector,vector,new|export,2,Random sample as a layer
+random_extract_within_groups,Random extract within groups,Vector selection and extraction,Extract features,postgresql,row_number|random,vector,vector,new|export,2,Random sample per class
+split_layer_by_field,Split layer by field,Vector selection and extraction,Extract features,postgresql,CREATE TABLE AS,vector,vector+,new|export,1,One layer per value
+split_layer_by_grid,Split layer by grid,Vector selection and extraction,Extract features,postgis,ST_SquareGrid,vector,vector+,new|export,3,One layer per tile
+extract_first_or_last_per_group,Extract first or last per group,Vector selection and extraction,Extract features,postgresql,DISTINCT ON,vector,vector,new|export,2,One feature per group
+delete_selected_features,Delete selected features,Vector selection and extraction,Extract features,postgresql,DELETE,vector,vector,in_place,1,Removes the selection from the layer
+truncate_layer,Truncate layer,Vector selection and extraction,Extract features,postgresql,TRUNCATE,vector,vector,in_place,2,"Removes all features, keeps the fields"
+merge_vector_layers,Merge vector layers,Vector selection and extraction,Combine and compare,postgresql,UNION ALL,vector+,vector,new|export,1,Joins layers of the same type
+append_to_layer,Append to layer,Vector selection and extraction,Combine and compare,postgresql,INSERT,vector|vector,vector,in_place,1,Adds features to an existing layer
+detect_changes,Detect changes,Vector selection and extraction,Combine and compare,postgresql,EXCEPT,vector|vector,vector,new|export,1,"Added, removed and modified features"
+update_features_from_layer,Update features from layer,Vector selection and extraction,Combine and compare,postgresql,MERGE,vector|vector,vector,in_place,2,Updates rows with matching keys
+sort_features,Sort features,Vector selection and extraction,Combine and compare,postgresql,ORDER BY,vector,vector,new|export,2,Stores features in a chosen order
+sort_features_along_hilbert_curve,Sort features along Hilbert curve,Vector selection and extraction,Combine and compare,postgresql,CLUSTER,vector,vector,in_place,3,Faster drawing and queries
+points_from_table,Points from table,Vector creation and sampling,Create layers,postgis,ST_Point|ST_Transform,table,vector,new|export,1,Points from X and Y columns
+points_from_latitude_and_longitude_text,Points from latitude and longitude text,Vector creation and sampling,Create layers,postgis,ST_FromLatLonText,table,vector,new|export,2,Points from degree-minute text
+geometry_from_wkt_column,Geometry from WKT column,Vector creation and sampling,Create layers,postgis,ST_GeomFromText,table,vector,new|export,1,Features from text geometry
+geometry_from_wkb_column,Geometry from WKB column,Vector creation and sampling,Create layers,postgis,ST_GeomFromWKB,table,vector,new|export,2,Features from binary geometry
+geometry_from_geojson_column,Geometry from GeoJSON column,Vector creation and sampling,Create layers,postgis,ST_GeomFromGeoJSON,table,vector,new|export,2,Features from GeoJSON text
+geometry_from_geohash,Geometry from geohash,Vector creation and sampling,Create layers,postgis,ST_GeomFromGeoHash,table,vector,new|export,2,Cells from geohash codes
+lines_from_encoded_polyline,Lines from encoded polyline,Vector creation and sampling,Create layers,postgis,ST_LineFromEncodedPolyline,table,vector,new|export,3,Lines from routing service output
+lines_from_start_and_end_columns,Lines from start and end columns,Vector creation and sampling,Create layers,postgis,ST_MakeLine,table,vector,new|export,2,Lines from two coordinate pairs
+point_from_coordinates,Point from coordinates,Vector creation and sampling,Create layers,postgis,ST_Point,none,vector,new|export,1,One point typed by the user
+polygon_from_extent,Polygon from extent,Vector creation and sampling,Create layers,postgis,ST_MakeEnvelope,none,vector,new|export,1,Rectangle from coordinates
+bearing_and_distance_to_line,Bearing and distance to line,Vector creation and sampling,Create layers,postgis,ST_Project|ST_MakeLine,table,vector,new|export,1,Lines from survey bearings
+traverse_from_bearings,Traverse from bearings,Vector creation and sampling,Create layers,postgis,ST_Project|ST_MakeLine,table,vector,new|export,2,Connected survey traverse with closing error
+import_geotagged_photos,Import geotagged photos,Vector creation and sampling,Create layers,pillow,PIL.ExifTags,file+,vector,new|export,2,Points from photo locations
+letters_as_polygons,Letters as polygons,Vector creation and sampling,Create layers,postgis,ST_Letters,none,vector,new|export,3,Text drawn as geometry
+square_grid,Square grid,Vector creation and sampling,Grids,postgis,ST_SquareGrid,vector,vector,new|export,1,Square cells over an extent
+rectangular_grid,Rectangular grid,Vector creation and sampling,Grids,postgis,ST_MakeEnvelope,vector,vector,new|export,1,Cells with separate width and height
+hexagon_grid,Hexagon grid,Vector creation and sampling,Grids,postgis,ST_HexagonGrid,vector,vector,new|export,1,Hexagon cells over an extent
+triangle_grid,Triangle grid,Vector creation and sampling,Grids,postgis,ST_MakePolygon,vector,vector,new|export,3,Triangle cells over an extent
+point_grid,Point grid,Vector creation and sampling,Grids,postgis,ST_SquareGrid|ST_Centroid,vector,vector,new|export,1,Regular points over an extent
+line_grid,Line grid,Vector creation and sampling,Grids,postgis,ST_MakeLine,vector,vector,new|export,2,Horizontal and vertical lines
+graticule,Graticule,Vector creation and sampling,Grids,postgis,ST_MakeLine|ST_Segmentize,vector,vector,new|export,2,Latitude and longitude lines
+map_tile_grid,Map tile grid,Vector creation and sampling,Grids,postgis,ST_TileEnvelope,vector,vector,new|export,2,Web map tiles at a zoom level
+map_sheet_index,Map sheet index,Vector creation and sampling,Grids,postgis,ST_MakeEnvelope,vector,vector,new|export,2,Numbered sheets for a map series
+strip_map_index,Strip map index,Vector creation and sampling,Grids,postgis,ST_LineInterpolatePoints|ST_OrientedEnvelope,vector,vector,new|export,3,Sheets that follow a line
+rectangles_ovals_and_diamonds,"Rectangles, ovals and diamonds",Vector creation and sampling,Grids,postgis,ST_MakePolygon,vector,vector,new|export,2,Shapes around points from fields
+random_points_in_polygons,Random points in polygons,Vector creation and sampling,Sampling,postgis,ST_GeneratePoints,vector,vector,new|export,1,Random points per polygon
+random_points_in_extent,Random points in extent,Vector creation and sampling,Sampling,postgis,ST_GeneratePoints,vector,vector,new|export,1,Random points in a rectangle
+random_points_along_lines,Random points along lines,Vector creation and sampling,Sampling,postgis,ST_LineInterpolatePoint,vector,vector,new|export,2,Random points on lines
+stratified_random_points,Stratified random points,Vector creation and sampling,Sampling,postgis,ST_GeneratePoints,vector,vector,new|export,2,"Points per class, by area share"
+random_points_with_minimum_spacing,Random points with minimum spacing,Vector creation and sampling,Sampling,scipy,scipy.stats.qmc.PoissonDisk,vector,vector,new|export,2,Evenly spread random points
+regular_points,Regular points,Vector creation and sampling,Sampling,postgis,ST_SquareGrid,vector,vector,new|export,1,Points at a fixed spacing
+regular_points_in_polygons,Regular points in polygons,Vector creation and sampling,Sampling,postgis,ST_SquareGrid|ST_Contains,vector,vector,new|export,2,Fixed spacing inside polygons
+sobol_points,Sobol points,Vector creation and sampling,Sampling,scipy,scipy.stats.qmc.Sobol,vector,vector,new|export,3,Low-discrepancy sampling points
+transect_sampling_points,Transect sampling points,Vector creation and sampling,Sampling,postgis,ST_LineInterpolatePoints,vector,vector,new|export,2,Points along random transects
+dot_density,Dot density,Vector creation and sampling,Sampling,postgis,ST_GeneratePoints,vector,vector,new|export,2,Dots for amounts stored in polygons
+mean_centre,Mean centre,Spatial statistics,Distribution,postgis,ST_Centroid|ST_MakePoint,vector,vector,new|export,1,"Average location, optionally weighted"
+median_centre,Median centre,Spatial statistics,Distribution,postgis,ST_GeometricMedian,vector,vector,new|export,2,Location with the least total distance
+central_feature,Central feature,Spatial statistics,Distribution,postgis,ST_Distance,vector,vector,new|export,2,Feature closest to all others
+standard_distance,Standard distance,Spatial statistics,Distribution,numpy,numpy.std,vector,vector,new|export,2,Circle showing spread
+standard_deviational_ellipse,Standard deviational ellipse,Spatial statistics,Distribution,numpy,numpy.linalg.eigh,vector,vector,new|export,2,Ellipse showing spread and direction
+linear_directional_mean,Linear directional mean,Spatial statistics,Distribution,numpy,numpy.arctan2,vector,vector,new|export,3,Average direction of lines
+directional_histogram,Directional histogram,Spatial statistics,Distribution,numpy,numpy.histogram,vector,report,report|export,3,Rose diagram of line directions
+nearest_neighbour_analysis,Nearest neighbour analysis,Spatial statistics,Pattern,postgis,ST_Distance|ST_ConvexHull,vector,report,report|export,1,"Clustered, random or dispersed"
+ripleys_k_function,Ripley's K function,Spatial statistics,Pattern,scipy,scipy.spatial.cKDTree,vector,report,report|export,2,Clustering at several distances
+quadrat_count_test,Quadrat count test,Spatial statistics,Pattern,scipy,scipy.stats.chisquare,vector,report,report|export,2,Randomness test with a grid
+global_morans_i,Global Moran's I,Spatial statistics,Pattern,numpy,numpy.bincount|ST_DWithin,vector,report,report|export,1,Spatial autocorrelation of a field
+global_gearys_c,Global Geary's C,Spatial statistics,Pattern,scipy,scipy.sparse.csr_matrix,vector,report,report|export,2,Local difference between neighbours
+getis_ord_general_g,Getis-Ord General G,Spatial statistics,Pattern,scipy,scipy.sparse.csr_matrix,vector,report,report|export,2,Clusters of high or low values
+local_morans_i,Local Moran's I,Spatial statistics,Pattern,numpy,numpy.bincount|ST_DWithin,vector,vector,new|in_place|export,1,Clusters and outliers per feature
+hot_spot_analysis_gi_star,Hot spot analysis (Gi*),Spatial statistics,Pattern,numpy,numpy.bincount|ST_DWithin,vector,vector,new|in_place|export,1,Significant hot and cold spots
+bivariate_morans_i,Bivariate Moran's I,Spatial statistics,Pattern,scipy,scipy.sparse.csr_matrix,vector,report,report|export,3,Relation of two fields in space
+join_count_statistics,Join count statistics,Spatial statistics,Pattern,scipy,scipy.sparse.csr_matrix,vector,report,report|export,3,Autocorrelation of categories
+incremental_autocorrelation,Incremental autocorrelation,Spatial statistics,Pattern,scipy,scipy.sparse.csr_matrix,vector,report,report|export,3,Moran's I at rising distances
+spatial_weights_table,Spatial weights table,Spatial statistics,Pattern,scipy,scipy.spatial.cKDTree,vector,table,new|export,2,Neighbour weights for reuse
+spatial_lag,Spatial lag,Spatial statistics,Pattern,scipy,scipy.sparse.csr_matrix,vector,vector,new|in_place|export,2,Average value of the neighbours
+local_entropy,Local entropy,Spatial statistics,Pattern,scipy,scipy.stats.entropy,vector,vector,new|in_place|export,3,Diversity of nearby categories
+dbscan_clustering,DBSCAN clustering,Spatial statistics,Clustering,postgis,ST_ClusterDBSCAN,vector,vector,new|in_place|export,1,Clusters by density
+k_means_clustering,K-means clustering,Spatial statistics,Clustering,postgis,ST_ClusterKMeans,vector,vector,new|in_place|export,1,A set number of location clusters
+cluster_by_intersection,Cluster by intersection,Spatial statistics,Clustering,postgis,ST_ClusterIntersectingWin,vector,vector,new|in_place|export,2,Groups connected features
+cluster_within_distance,Cluster within distance,Spatial statistics,Clustering,postgis,ST_ClusterWithinWin,vector,vector,new|in_place|export,1,Groups features closer than a distance
+cluster_by_relation,Cluster by relation,Spatial statistics,Clustering,postgis,ST_ClusterRelateWin,vector,vector,new|in_place|export,3,Groups by a DE-9IM pattern
+minimum_spanning_tree,Minimum spanning tree,Spatial statistics,Clustering,postgis,ST_MinimumSpanningTree,vector,vector,new|export,3,Shortest set of links between features
+hierarchical_clustering,Hierarchical clustering,Spatial statistics,Clustering,scipy,scipy.cluster.hierarchy.linkage,vector,vector,new|in_place|export,2,Cluster tree cut at a level
+k_means_on_attributes,K-means on attributes,Spatial statistics,Clustering,scipy,scipy.cluster.vq.kmeans2,vector,vector,new|in_place|export,2,Groups with similar values
+space_time_dbscan,Space-time DBSCAN,Spatial statistics,Clustering,scipy,scipy.spatial.cKDTree,vector,vector,new|in_place|export,3,Clusters in space and time
+collect_events,Collect events,Spatial statistics,Clustering,postgresql,GROUP BY,vector,vector,new|export,2,Counts points at the same place
+ordinary_least_squares,Ordinary least squares,Spatial statistics,Relationships and models,numpy,numpy.linalg.lstsq,vector,vector,new|in_place|export,2,Linear regression with residuals
+geographically_weighted_regression,Geographically weighted regression,Spatial statistics,Relationships and models,numpy,numpy.linalg.lstsq,vector,vector,new|in_place|export,3,Regression that varies in space
+trend_surface,Trend surface,Spatial statistics,Relationships and models,numpy,numpy.linalg.lstsq,vector,raster,new|export,2,Polynomial surface through values
+correlation_matrix,Correlation matrix,Spatial statistics,Relationships and models,postgresql,corr|rank,table,table,new|export,1,Correlation between numeric fields
+principal_components_of_fields,Principal components of fields,Spatial statistics,Relationships and models,numpy,numpy.linalg.svd,vector,vector,new|in_place|export,2,Fewer fields with most of the variation
+location_quotient,Location quotient,Spatial statistics,Relationships and models,postgresql,sum,vector,vector,new|in_place|export,3,Local share against the overall share
+diversity_index,Diversity index,Spatial statistics,Relationships and models,scipy,scipy.stats.entropy,vector,vector,new|in_place|export,3,Shannon or Simpson diversity
+gravity_model,Gravity model,Spatial statistics,Relationships and models,numpy,numpy.exp,vector|vector,table,new|export,3,Expected flow between places
+huff_model,Huff model,Spatial statistics,Relationships and models,numpy,numpy.power,vector|vector,vector,new|export,3,Share of customers per store
+weighted_overlay_of_fields,Weighted overlay of fields,Spatial statistics,Relationships and models,numpy,numpy.average,vector,vector,new|in_place|export,2,Suitability score from several fields
+check_validity,Check validity,Geometry checks and repair,Check,postgis,ST_IsValidDetail,vector,vector,new|export,1,Invalid features with reason and place
+check_self_intersections,Check self-intersections,Geometry checks and repair,Check,postgis,ST_IsSimpleDetail,vector,vector,new|export,1,Lines and rings that cross themselves
+check_overlaps,Check overlaps,Geometry checks and repair,Check,postgis,ST_Overlaps|ST_Intersection,vector,vector,new|export,1,Areas covered by more than one polygon
+check_gaps,Check gaps,Geometry checks and repair,Check,postgis,ST_Union|ST_DumpRings,vector,vector,new|export,1,Holes between polygons
+check_duplicate_geometries,Check duplicate geometries,Geometry checks and repair,Check,postgis,ST_Equals,vector,vector,new|export,1,Features with the same shape
+check_duplicate_vertices,Check duplicate vertices,Geometry checks and repair,Check,postgis,ST_RemoveRepeatedPoints,vector,vector,new|export,2,Repeated vertices
+check_dangling_line_ends,Check dangling line ends,Geometry checks and repair,Check,postgis,ST_EndPoint|ST_DWithin,vector,vector,new|export,1,Line ends that touch nothing
+check_pseudo_nodes,Check pseudo nodes,Geometry checks and repair,Check,postgis,ST_EndPoint|ST_StartPoint,vector,vector,new|export,2,Nodes joining only two lines
+check_undershoots,Check undershoots,Geometry checks and repair,Check,postgis,ST_DWithin|ST_Touches,vector,vector,new|export,2,Line ends that nearly touch
+check_overshoots,Check overshoots,Geometry checks and repair,Check,postgis,ST_Crosses|ST_LineLocatePoint,vector,vector,new|export,2,Short line ends past a crossing
+check_line_crossings_without_node,Check line crossings without node,Geometry checks and repair,Check,postgis,ST_Crosses,vector,vector,new|export,2,Lines that cross without a vertex
+check_sliver_polygons,Check sliver polygons,Geometry checks and repair,Check,postgis,ST_Area|ST_Perimeter,vector,vector,new|export,1,"Long, thin polygons"
+check_small_polygons,Check small polygons,Geometry checks and repair,Check,postgis,ST_Area,vector,vector,new|export,1,Polygons below an area
+check_small_segments,Check small segments,Geometry checks and repair,Check,postgis,ST_DumpSegments|ST_Length,vector,vector,new|export,2,Segments below a length
+check_small_angles,Check small angles,Geometry checks and repair,Check,postgis,ST_Angle,vector,vector,new|export,2,Spikes and sharp corners
+check_holes,Check holes,Geometry checks and repair,Check,postgis,ST_NumInteriorRings,vector,vector,new|export,2,Polygons with holes
+check_degenerate_polygons,Check degenerate polygons,Geometry checks and repair,Check,postgis,ST_Area|ST_NPoints,vector,vector,new|export,3,Polygons without area
+check_multipart_features,Check multipart features,Geometry checks and repair,Check,postgis,ST_NumGeometries,vector,vector,new|export,3,Features with more than one part
+check_points_outside_polygons,Check points outside polygons,Geometry checks and repair,Check,postgis,ST_Within,vector|vector,vector,new|export,1,Points not covered by a polygon
+check_points_outside_lines,Check points outside lines,Geometry checks and repair,Check,postgis,ST_DWithin,vector|vector,vector,new|export,2,Points not on a line
+check_features_not_inside,Check features not inside,Geometry checks and repair,Check,postgis,ST_Within,vector|vector,vector,new|export,1,Features that cross their boundary layer
+check_empty_geometries,Check empty geometries,Geometry checks and repair,Check,postgis,ST_IsEmpty,vector,vector,new|export,1,Features with no geometry
+check_polygon_coverage,Check polygon coverage,Geometry checks and repair,Check,postgis,ST_CoverageInvalidEdges,vector,vector,new|export,1,Edges that do not match between neighbours
+check_missing_border_vertices,Check missing border vertices,Geometry checks and repair,Check,postgis,ST_CoverageInvalidEdges,vector,vector,new|export,2,Neighbours without shared vertices
+check_polygon_has_one_label_point,Check polygon has one label point,Geometry checks and repair,Check,postgis,ST_Contains,vector|vector,vector,new|export,3,Polygons with none or several points
+check_coordinates_in_range,Check coordinates in range,Geometry checks and repair,Check,postgis,ST_XMin|ST_XMax|ST_YMin|ST_YMax,vector,vector,new|export,2,Coordinates outside the expected area
+fix_geometries,Fix geometries,Geometry checks and repair,Repair,postgis,ST_MakeValid,vector,vector,new|in_place|export,1,Repairs invalid features
+make_lines_simple,Make lines simple,Geometry checks and repair,Repair,postgis,ST_MakeSimple,vector,vector,new|in_place|export,2,Splits lines that cross themselves
+delete_duplicate_geometries,Delete duplicate geometries,Geometry checks and repair,Repair,postgis,ST_Equals,vector,vector,new|in_place|export,1,Keeps one of each shape
+delete_overlaps,Delete overlaps,Geometry checks and repair,Repair,postgis,ST_Difference,vector,vector,new|in_place|export,2,Removes overlap from one of the features
+fill_gaps,Fill gaps,Geometry checks and repair,Repair,postgis,ST_Union|ST_DumpRings,vector,vector,new|in_place|export,2,Adds gaps to a neighbour
+remove_spikes,Remove spikes,Geometry checks and repair,Repair,postgis,ST_Angle|ST_RemovePoint,vector,vector,new|in_place|export,2,Removes narrow spikes
+delete_short_line_ends,Delete short line ends,Geometry checks and repair,Repair,postgis,ST_Length|ST_EndPoint,vector,vector,new|in_place|export,2,Removes dangles below a length
+extend_to_nearest_line,Extend to nearest line,Geometry checks and repair,Repair,postgis,ST_LineExtend|ST_DWithin,vector,vector,new|in_place|export,2,Closes undershoots
+trim_overshoots,Trim overshoots,Geometry checks and repair,Repair,postgis,ST_LineSubstring,vector,vector,new|in_place|export,2,Cuts ends past a crossing
+snap_line_ends_together,Snap line ends together,Geometry checks and repair,Repair,postgis,ST_Snap|ST_ClusterWithinWin,vector,vector,new|in_place|export,1,Closes small gaps in networks
+dissolve_pseudo_nodes,Dissolve pseudo nodes,Geometry checks and repair,Repair,postgis,ST_LineMerge,vector,vector,new|export,2,Joins lines at two-way nodes
+add_missing_border_vertices,Add missing border vertices,Geometry checks and repair,Repair,postgis,ST_Snap,vector,vector,new|in_place|export,2,Adds vertices shared by neighbours
+force_right_hand_rule,Force right-hand rule,Geometry checks and repair,Repair,postgis,ST_ForceRHR,vector,vector,new|in_place|export,2,Orients rings consistently
+clean_coverage,Clean coverage,Geometry checks and repair,Polygon coverage,postgis,ST_CoverageClean,vector,vector,new|in_place|export,1,Removes gaps and overlaps between neighbours
+simplify_coverage,Simplify coverage,Geometry checks and repair,Polygon coverage,postgis,ST_CoverageSimplify,vector,vector,new|in_place|export,1,Simplifies shared borders once
+dissolve_coverage,Dissolve coverage,Geometry checks and repair,Polygon coverage,postgis,ST_CoverageUnion,vector,vector,new|export,1,Fast dissolve of clean coverages
+coverage_edges,Coverage edges,Geometry checks and repair,Polygon coverage,postgis,ST_CoverageEdges,vector,vector,new|export,2,Shared borders as single lines
+topological_colouring,Topological colouring,Geometry checks and repair,Polygon coverage,numpy,numpy.unique,vector,vector,new|in_place|export,2,Few colours with no equal neighbours
+field_calculator,Field calculator,Attribute table,Fields,postgresql,UPDATE,table,table,new|in_place|export,1,Values from an expression
+add_field,Add field,Attribute table,Fields,postgresql,ALTER TABLE ADD COLUMN,table,table,in_place,1,New empty field
+add_incremental_field,Add incremental field,Attribute table,Fields,postgresql,row_number,table,table,new|in_place|export,1,"Row numbers, optionally per group"
+add_unique_id_field,Add unique id field,Attribute table,Fields,postgresql,gen_random_uuid,table,table,new|in_place|export,2,UUID for every row
+drop_fields,Drop fields,Attribute table,Fields,postgresql,ALTER TABLE DROP COLUMN,table,table,new|in_place|export,1,Removes fields
+keep_fields,Keep fields,Attribute table,Fields,postgresql,SELECT,table,table,new|in_place|export,1,Keeps only the chosen fields
+rename_fields,Rename fields,Attribute table,Fields,postgresql,ALTER TABLE RENAME COLUMN,table,table,new|in_place|export,1,Changes field names
+refactor_fields,Refactor fields,Attribute table,Fields,postgresql,SELECT,table,table,new|export,1,"Order, names, types and expressions together"
+change_field_type,Change field type,Attribute table,Fields,postgresql,ALTER TABLE ALTER COLUMN,table,table,new|in_place|export,1,Converts values to another type
+clean_field_names,Clean field names,Attribute table,Fields,postgresql,regexp_replace,table,table,new|in_place|export,2,Short names without spaces or accents
+set_default_value,Set default value,Attribute table,Fields,postgresql,ALTER TABLE ALTER COLUMN,table,table,in_place,3,Value for new rows
+copy_field,Copy field,Attribute table,Fields,postgresql,UPDATE,table,table,new|in_place|export,2,Copies values to another field
+swap_fields,Swap fields,Attribute table,Fields,postgresql,UPDATE,table,table,in_place,3,Exchanges two fields
+create_attribute_index,Create attribute index,Attribute table,Fields,postgresql,CREATE INDEX,table,table,in_place,1,Faster search on a field
+create_spatial_index,Create spatial index,Attribute table,Fields,postgresql,CREATE INDEX,vector,vector,in_place,1,Faster map and spatial queries
+create_unique_index,Create unique index,Attribute table,Fields,postgresql,CREATE UNIQUE INDEX,table,table,in_place,2,Prevents repeated values
+find_and_replace,Find and replace,Attribute table,Text,postgresql,replace,table,table,new|in_place|export,1,Replaces text in fields
+replace_with_pattern,Replace with pattern,Attribute table,Text,postgresql,regexp_replace,table,table,new|in_place|export,1,Replaces with a regular expression
+extract_with_pattern,Extract with pattern,Attribute table,Text,postgresql,regexp_match,table,table,new|in_place|export,1,Text that matches a pattern
+change_case,Change case,Attribute table,Text,postgresql,initcap,table,table,new|in_place|export,1,"Upper, lower or title case"
+trim_spaces,Trim spaces,Attribute table,Text,postgresql,btrim,table,table,new|in_place|export,1,Removes outer and double spaces
+split_text_to_fields,Split text to fields,Attribute table,Text,postgresql,split_part,table,table,new|in_place|export,1,One field per part
+split_text_to_rows,Split text to rows,Attribute table,Text,postgresql,regexp_split_to_table,table,table,new|export,1,One row per part
+join_fields,Join fields,Attribute table,Text,postgresql,concat_ws,table,table,new|in_place|export,1,Combines fields with a separator
+pad_text,Pad text,Attribute table,Text,postgresql,lpad,table,table,new|in_place|export,2,Adds leading zeros or characters
+extract_part_of_text,Extract part of text,Attribute table,Text,postgresql,substring,table,table,new|in_place|export,1,Characters by position
+text_length,Text length,Attribute table,Text,postgresql,char_length,table,table,new|in_place|export,2,Number of characters
+remove_accents,Remove accents,Attribute table,Text,postgresql,unaccent,table,table,new|in_place|export,2,Plain letters without diacritics
+text_to_number,Text to number,Attribute table,Text,postgresql,to_number,table,table,new|in_place|export,1,Reads numbers with units or separators
+number_to_text,Number to text,Attribute table,Text,postgresql,to_char,table,table,new|in_place|export,2,Formatted numbers
+fuzzy_match,Fuzzy match,Attribute table,Text,postgresql,similarity,table|table,table,new|export,2,Matches similar names
+edit_distance,Edit distance,Attribute table,Text,postgresql,levenshtein,table|table,table,new|export,2,Number of differing characters
+phonetic_code,Phonetic code,Attribute table,Text,postgresql,dmetaphone,table,table,new|in_place|export,3,Codes for names that sound alike
+group_similar_values,Group similar values,Attribute table,Text,postgresql,similarity,table,table,new|in_place|export,2,Finds spelling variants
+hash_values,Hash values,Attribute table,Text,postgresql,md5,table,table,new|in_place|export,3,Fingerprint of one or more fields
+extract_numbers_from_text,Extract numbers from text,Attribute table,Text,postgresql,regexp_match,table,table,new|in_place|export,2,First number in a text
+format_address,Format address,Attribute table,Text,postgresql,concat_ws,table,table,new|in_place|export,3,One address line from parts
+round_values,Round values,Attribute table,Numbers,postgresql,round,table,table,new|in_place|export,1,Decimals or multiples
+rescale_values,Rescale values,Attribute table,Numbers,postgresql,min|max,table,table,new|in_place|export,1,Stretches values to a new range
+standardize_values,Standardize values,Attribute table,Numbers,postgresql,avg|stddev_samp,table,table,new|in_place|export,1,Z-scores
+robust_standardize,Robust standardize,Attribute table,Numbers,postgresql,percentile_cont,table,table,new|in_place|export,3,Uses median and quartiles
+logarithm,Logarithm,Attribute table,Numbers,postgresql,ln,table,table,new|in_place|export,2,Natural or base 10
+clamp_values,Clamp values,Attribute table,Numbers,postgresql,greatest|least,table,table,new|in_place|export,2,Limits values to a range
+percent_of_total,Percent of total,Attribute table,Numbers,postgresql,sum,table,table,new|in_place|export,1,Share of all rows or of a group
+rank_values,Rank values,Attribute table,Numbers,postgresql,rank,table,table,new|in_place|export,1,"Position by value, optionally per group"
+running_total,Running total,Attribute table,Numbers,postgresql,sum,table,table,new|in_place|export,1,Cumulative sum in an order
+moving_average,Moving average,Attribute table,Numbers,postgresql,avg,table,table,new|in_place|export,1,Average of neighbouring rows
+difference_from_previous_row,Difference from previous row,Attribute table,Numbers,postgresql,lag,table,table,new|in_place|export,1,Change between rows
+percent_change,Percent change,Attribute table,Numbers,postgresql,lag,table,table,new|in_place|export,2,Relative change between rows
+percentile_rank,Percentile rank,Attribute table,Numbers,postgresql,percent_rank,table,table,new|in_place|export,2,Position between 0 and 1
+unit_conversion,Unit conversion,Attribute table,Numbers,postgresql,UPDATE,table,table,new|in_place|export,1,"Length, area, volume and other units"
+row_statistics,Row statistics,Attribute table,Numbers,postgresql,greatest|least,table,table,new|in_place|export,2,"Minimum, maximum or mean across fields"
+random_values,Random values,Attribute table,Numbers,postgresql,random,table,table,new|in_place|export,2,Random numbers in a field
+interpolate_missing_numbers,Interpolate missing numbers,Attribute table,Numbers,numpy,numpy.interp,table,table,new|in_place|export,2,Fills gaps between known values
+smooth_values,Smooth values,Attribute table,Numbers,scipy,scipy.signal.savgol_filter,table,table,new|in_place|export,3,Removes noise in a series
+detect_peaks,Detect peaks,Attribute table,Numbers,scipy,scipy.signal.find_peaks,table,table,new|in_place|export,3,Marks local maxima
+reclassify_values,Reclassify values,Attribute table,Classification,postgresql,CASE,table,table,new|in_place|export,1,New values from a rule table
+equal_interval_classes,Equal interval classes,Attribute table,Classification,postgresql,width_bucket,table,table,new|in_place|export,1,Classes of the same width
+quantile_classes,Quantile classes,Attribute table,Classification,postgresql,ntile,table,table,new|in_place|export,1,Classes with the same count
+natural_breaks,Natural breaks,Attribute table,Classification,numpy,numpy.cumsum,table,table,new|in_place|export,1,Jenks classes by similarity
+standard_deviation_classes,Standard deviation classes,Attribute table,Classification,postgresql,stddev_samp,table,table,new|in_place|export,2,Classes around the mean
+head_tail_breaks,Head/tail breaks,Attribute table,Classification,postgresql,avg,table,table,new|in_place|export,3,Classes for skewed values
+custom_breaks,Custom breaks,Attribute table,Classification,postgresql,width_bucket,table,table,new|in_place|export,1,Classes from typed limits
+category_codes,Category codes,Attribute table,Classification,postgresql,dense_rank,table,table,new|in_place|export,2,A number for each category
+one_hot_fields,One-hot fields,Attribute table,Classification,postgresql,CASE,table,table,new|export,3,A yes or no field per category
+text_to_date,Text to date,Attribute table,Dates and times,postgresql,to_date,table,table,new|in_place|export,1,Reads dates in a given format
+date_to_text,Date to text,Attribute table,Dates and times,postgresql,to_char,table,table,new|in_place|export,1,Dates in a chosen format
+extract_date_parts,Extract date parts,Attribute table,Dates and times,postgresql,date_part,table,table,new|in_place|export,1,"Year, month, day, weekday and more"
+truncate_dates,Truncate dates,Attribute table,Dates and times,postgresql,date_trunc,table,table,new|in_place|export,2,"Start of the hour, week or month"
+date_difference,Date difference,Attribute table,Dates and times,postgresql,age,table,table,new|in_place|export,1,Time between two dates
+add_time_to_dates,Add time to dates,Attribute table,Dates and times,postgresql,make_interval,table,table,new|in_place|export,2,Moves dates by a period
+convert_time_zone,Convert time zone,Attribute table,Dates and times,postgresql,timezone,table,table,new|in_place|export,2,Changes the time zone
+combine_date_and_time,Combine date and time,Attribute table,Dates and times,postgresql,make_timestamp,table,table,new|in_place|export,2,One field from parts
+fill_missing_dates,Fill missing dates,Attribute table,Dates and times,postgresql,generate_series,table,table,new|export,2,Adds rows for absent dates
+time_bins,Time bins,Attribute table,Dates and times,postgresql,date_bin,table,table,new|in_place|export,2,Groups times into equal steps
+season_or_quarter,Season or quarter,Attribute table,Dates and times,postgresql,date_part,table,table,new|in_place|export,3,"Quarter, half-year or season"
+sun_position,Sun position,Attribute table,Dates and times,postgis,ST_SunPosition,vector,vector,new|in_place|export,3,Sun azimuth and height by time and place
+moon_position,Moon position,Attribute table,Dates and times,postgis,ST_MoonPosition,vector,vector,new|in_place|export,3,Moon azimuth and height by time and place
+fill_empty_values,Fill empty values,Attribute table,Missing and repeated data,postgresql,coalesce,table,table,new|in_place|export,1,"Constant, other field or statistic"
+fill_from_previous_row,Fill from previous row,Attribute table,Missing and repeated data,postgresql,lag,table,table,new|in_place|export,1,Carries the last value forward
+remove_empty_rows,Remove empty rows,Attribute table,Missing and repeated data,postgresql,DELETE,table,table,new|in_place|export,1,Drops rows without values
+values_to_null,Values to null,Attribute table,Missing and repeated data,postgresql,nullif,table,table,new|in_place|export,1,Turns codes such as -999 into empty
+delete_duplicate_rows,Delete duplicate rows,Attribute table,Missing and repeated data,postgresql,DISTINCT ON,table,table,new|in_place|export,1,Keeps one row per key
+mark_duplicates,Mark duplicates,Attribute table,Missing and repeated data,postgresql,row_number,table,table,new|in_place|export,1,Numbers repeated rows
+find_missing_numbers,Find missing numbers,Attribute table,Missing and repeated data,postgresql,generate_series,table,table,new|export,2,Gaps in a number series
+find_outliers,Find outliers,Attribute table,Missing and repeated data,postgresql,percentile_cont,table,table,new|in_place|export,1,Marks unusual values
+missing_data_report,Missing data report,Attribute table,Missing and repeated data,postgresql,count,table,report,report|export,1,Empty values per field
+expand_json_field,Expand JSON field,Attribute table,Structured values,postgresql,jsonb_to_record,table,table,new|export,2,One field per JSON key
+json_list_to_rows,JSON list to rows,Attribute table,Structured values,postgresql,jsonb_array_elements,table,table,new|export,2,One row per list item
+get_json_value,Get JSON value,Attribute table,Structured values,postgresql,jsonb_path_query_first,table,table,new|in_place|export,2,A value by its path
+fields_to_json,Fields to JSON,Attribute table,Structured values,postgresql,jsonb_build_object,table,table,new|in_place|export,3,Several fields in one JSON field
+list_to_rows,List to rows,Attribute table,Structured values,postgresql,unnest,table,table,new|export,2,One row per array item
+expand_hstore_field,Expand HStore field,Attribute table,Structured values,postgresql,each,table,table,new|export,3,One field per HStore key
+validate_with_pattern,Validate with pattern,Attribute table,Structured values,postgresql,regexp_like,table,table,new|in_place|export,2,Marks values with a wrong format
+join_by_field,Join by field,Table tools,Join and relate,postgresql,LEFT JOIN,table|table,table,new|in_place|export,1,Adds fields by a common key
+join_by_several_fields,Join by several fields,Table tools,Join and relate,postgresql,LEFT JOIN,table|table,table,new|in_place|export,2,Matches on more than one key
+keep_matching_rows,Keep matching rows,Table tools,Join and relate,postgresql,INNER JOIN,table|table,table,new|export,1,Rows found in both tables
+find_unmatched_rows,Find unmatched rows,Table tools,Join and relate,postgresql,NOT EXISTS,table|table,table,new|export,1,Rows without a partner
+full_join,Full join,Table tools,Join and relate,postgresql,FULL JOIN,table|table,table,new|export,2,All rows of both tables
+join_by_value_range,Join by value range,Table tools,Join and relate,postgresql,LEFT JOIN,table|table,table,new|export,2,Matches between from and to values
+join_by_nearest_time,Join by nearest time,Table tools,Join and relate,postgresql,LATERAL,table|table,table,new|export,2,Matches the closest date
+cross_join,Cross join,Table tools,Join and relate,postgresql,CROSS JOIN,table|table,table,new|export,3,All row combinations
+flatten_relationship,Flatten relationship,Table tools,Join and relate,postgresql,LEFT JOIN,table|table,table,new|export,2,One row for each related record
+check_relationship,Check relationship,Table tools,Join and relate,postgresql,NOT EXISTS,table|table,report,report|export,2,Keys without a match on either side
+lookup_values,Lookup values,Table tools,Join and relate,postgresql,UPDATE,table|table,table,new|in_place|export,1,Replaces codes with names
+group_and_summarize,Group and summarize,Table tools,Aggregate and summarize,postgresql,GROUP BY,table,table,new|export,1,Statistics per group
+field_statistics,Field statistics,Table tools,Aggregate and summarize,postgresql,avg|stddev_samp|percentile_cont,table,report,report|export,1,Summary of a field
+statistics_of_all_fields,Statistics of all fields,Table tools,Aggregate and summarize,postgresql,avg|count|min|max,table,report,report|export,1,Overview of the table
+unique_values,Unique values,Table tools,Aggregate and summarize,postgresql,DISTINCT,table,table,new|export,1,List of values with counts
+frequency_table,Frequency table,Table tools,Aggregate and summarize,postgresql,count,table,table,new|export,1,Count and share per value
+cross_table,Cross table,Table tools,Aggregate and summarize,postgresql,crosstab,table,table,new|export,1,Counts or sums by two fields
+subtotals,Subtotals,Table tools,Aggregate and summarize,postgresql,GROUP BY ROLLUP,table,table,new|export,2,Totals at several levels
+all_grouping_combinations,All grouping combinations,Table tools,Aggregate and summarize,postgresql,GROUP BY CUBE,table,table,new|export,3,Totals for every combination
+percentiles,Percentiles,Table tools,Aggregate and summarize,postgresql,percentile_cont,table,table,new|export,1,Chosen percentiles per group
+most_common_value,Most common value,Table tools,Aggregate and summarize,postgresql,mode,table,table,new|export,2,Mode per group
+histogram_table,Histogram table,Table tools,Aggregate and summarize,postgresql,width_bucket,table,table,new|export,1,Counts per value range
+weighted_average,Weighted average,Table tools,Aggregate and summarize,postgresql,sum,table,table,new|export,1,Average with weights per group
+top_n_per_group,Top N per group,Table tools,Aggregate and summarize,postgresql,row_number,table,table,new|export,1,Highest rows in each group
+concatenate_per_group,Concatenate per group,Table tools,Aggregate and summarize,postgresql,string_agg,table,table,new|export,1,Values joined into one text
+summary_by_time_period,Summary by time period,Table tools,Aggregate and summarize,postgresql,date_trunc,table,table,new|export,1,"Statistics per day, month or year"
+pivot,Pivot,Table tools,Reshape and combine,postgresql,crosstab,table,table,new|export,1,Values of a field become fields
+unpivot,Unpivot,Table tools,Reshape and combine,postgresql,unnest,table,table,new|export,1,Fields become rows
+transpose,Transpose,Table tools,Reshape and combine,postgresql,jsonb_each_text,table,table,new|export,2,Swaps rows and fields
+append_tables,Append tables,Table tools,Reshape and combine,postgresql,UNION ALL,table+,table,new|export,1,Stacks tables
+common_rows,Common rows,Table tools,Reshape and combine,postgresql,INTERSECT,table|table,table,new|export,2,Rows equal in both tables
+rows_only_in_first_table,Rows only in first table,Table tools,Reshape and combine,postgresql,EXCEPT,table|table,table,new|export,2,Rows missing from the second
+compare_tables,Compare tables,Table tools,Reshape and combine,postgresql,EXCEPT,table|table,table,new|export,1,"Added, removed and changed rows"
+sort_table,Sort table,Table tools,Reshape and combine,postgresql,ORDER BY,table,table,new|export,1,Stores rows in order
+sample_rows,Sample rows,Table tools,Reshape and combine,postgresql,TABLESAMPLE,table,table,new|export,2,Random rows
+split_table_by_field,Split table by field,Table tools,Reshape and combine,postgresql,CREATE TABLE AS,table,table+,new|export,2,One table per value
+repeat_rows,Repeat rows,Table tools,Reshape and combine,postgresql,generate_series,table,table,new|export,3,Copies rows by a count field
+number_series,Number series,Table tools,Reshape and combine,postgresql,generate_series,none,table,new|export,2,Table with a sequence
+date_series,Date series,Table tools,Reshape and combine,postgresql,generate_series,none,table,new|export,2,Table with a calendar
+parent_and_child_tree,Parent and child tree,Table tools,Reshape and combine,postgresql,WITH RECURSIVE,table,table,new|export,2,Level and path in a hierarchy
+sql_query,SQL query,Table tools,Reshape and combine,postgresql,SELECT,table+,table,new|export,1,Result of a read-only query
+create_table,Create table,Table tools,Reshape and combine,postgresql,CREATE TABLE,none,table,new|export,1,New empty table
+delete_rows_by_condition,Delete rows by condition,Table tools,Reshape and combine,postgresql,DELETE,table,table,in_place,1,Removes matching rows
+linear_regression,Linear regression,Table tools,Statistical tests,scipy,scipy.stats.linregress,table,report,report|export,1,Line through two fields
+t_test,T-test,Table tools,Statistical tests,scipy,scipy.stats.ttest_ind,table,report,report|export,2,Compares two averages
+paired_t_test,Paired t-test,Table tools,Statistical tests,scipy,scipy.stats.ttest_rel,table,report,report|export,3,Compares before and after
+analysis_of_variance,Analysis of variance,Table tools,Statistical tests,scipy,scipy.stats.f_oneway,table,report,report|export,2,Compares several groups
+mann_whitney_test,Mann-Whitney test,Table tools,Statistical tests,scipy,scipy.stats.mannwhitneyu,table,report,report|export,3,Compares groups without normality
+kruskal_wallis_test,Kruskal-Wallis test,Table tools,Statistical tests,scipy,scipy.stats.kruskal,table,report,report|export,3,Compares groups by rank
+chi_square_test,Chi-square test,Table tools,Statistical tests,scipy,scipy.stats.chi2_contingency,table,report,report|export,2,Relation of two categories
+normality_test,Normality test,Table tools,Statistical tests,scipy,scipy.stats.shapiro,table,report,report|export,2,Whether values are normal
+kolmogorov_smirnov_test,Kolmogorov-Smirnov test,Table tools,Statistical tests,scipy,scipy.stats.ks_2samp,table,report,report|export,3,Compares two distributions
+pearson_correlation,Pearson correlation,Table tools,Statistical tests,scipy,scipy.stats.pearsonr,table,report,report|export,1,Linear relation of two fields
+spearman_correlation,Spearman correlation,Table tools,Statistical tests,scipy,scipy.stats.spearmanr,table,report,report|export,2,Relation by rank
+fit_distribution,Fit distribution,Table tools,Statistical tests,scipy,scipy.stats.fit,table,report,report|export,3,Best parameters of a distribution
+confidence_interval,Confidence interval,Table tools,Statistical tests,scipy,scipy.stats.bootstrap,table,report,report|export,3,Range of a statistic by resampling
+curve_fitting,Curve fitting,Table tools,Statistical tests,scipy,scipy.optimize.curve_fit,table,table,new|export,2,Fits a chosen formula
+mann_kendall_trend,Mann-Kendall trend,Table tools,Statistical tests,scipy,scipy.stats.kendalltau,table,report,report|export,2,Trend in a time series
+theil_sen_slope,Theil-Sen slope,Table tools,Statistical tests,scipy,scipy.stats.theilslopes,table,report,report|export,2,Robust trend slope
+clip_raster_by_extent,Clip raster by extent,Raster management,"Clip, merge and tile",gdal,gdal_translate,raster,raster,new|export,1,Cuts a raster to a rectangle
+clip_raster_by_mask_layer,Clip raster by mask layer,Raster management,"Clip, merge and tile",gdal,gdalwarp,raster|vector,raster,new|export,1,Cuts a raster to polygons
+merge_rasters,Merge rasters,Raster management,"Clip, merge and tile",gdal,gdalwarp,raster+,raster,new|export,1,One raster from several
+build_virtual_raster,Build virtual raster,Raster management,"Clip, merge and tile",gdal,gdalbuildvrt,raster+,raster,new|export,2,Mosaic without copying data
+seamless_mosaic,Seamless mosaic,Raster management,"Clip, merge and tile",opencv,cv2.detail.MultiBandBlender,raster+,raster,new|export,2,Blends overlapping images
+split_raster_into_tiles,Split raster into tiles,Raster management,"Clip, merge and tile",gdal,gdal_retile,raster,raster+,new|export,2,Equal tiles with overlap
+split_raster_by_polygons,Split raster by polygons,Raster management,"Clip, merge and tile",gdal,gdalwarp,raster|vector,raster+,new|export,2,One raster per polygon
+raster_tile_index,Raster tile index,Raster management,"Clip, merge and tile",gdal,gdaltindex,raster+,vector,new|export,2,Footprints of raster files
+raster_footprint,Raster footprint,Raster management,"Clip, merge and tile",gdal,gdal_footprint,raster,vector,new|export,1,Outline of valid pixels
+raster_extent_to_polygon,Raster extent to polygon,Raster management,"Clip, merge and tile",gdal,gdalinfo,raster,vector,new|export,1,Rectangle around the raster
+trim_empty_borders,Trim empty borders,Raster management,"Clip, merge and tile",numpy,numpy.nonzero,raster,raster,new|export,1,Removes rows and columns without data
+clean_near_black_collar,Clean near-black collar,Raster management,"Clip, merge and tile",gdal,nearblack,raster,raster,new|export,2,Removes dark borders of scans
+expand_raster_canvas,Expand raster canvas,Raster management,"Clip, merge and tile",gdal,gdalwarp,raster,raster,new|export,2,Adds empty pixels around
+align_rasters,Align rasters,Raster management,"Clip, merge and tile",gdal,gdalwarp,raster+,raster+,new|export,1,"Same grid, extent and pixel size"
+resample_raster,Resample raster,Raster management,Resolution and grid,gdal,gdalwarp,raster,raster,new|export,1,Changes the pixel size
+aggregate_cells,Aggregate cells,Raster management,Resolution and grid,gdal,gdalwarp,raster,raster,new|export,1,Larger cells by a statistic
+flip_raster,Flip raster,Raster management,Resolution and grid,numpy,numpy.flip,raster,raster,new|export,3,Mirrors a raster
+rotate_raster,Rotate raster,Raster management,Resolution and grid,scipy,scipy.ndimage.rotate,raster,raster,new|export,3,Rotates by an angle
+shift_raster,Shift raster,Raster management,Resolution and grid,gdal,gdal_translate,raster,raster,new|export,2,Moves the raster origin
+set_raster_extent,Set raster extent,Raster management,Resolution and grid,gdal,gdal_translate,raster,raster,new|export,2,Assigns new corner coordinates
+extract_bands,Extract bands,Raster management,Bands,gdal,gdal_translate,raster,raster,new|export,1,Keeps chosen bands
+stack_bands,Stack bands,Raster management,Bands,gdal,gdalbuildvrt,raster+,raster,new|export,1,Several rasters as bands
+rearrange_bands,Rearrange bands,Raster management,Bands,gdal,gdal_translate,raster,raster,new|export,1,Changes the band order
+add_alpha_band,Add alpha band,Raster management,Bands,gdal,gdalwarp,raster,raster,new|export,2,Transparency from nodata
+split_bands,Split bands,Raster management,Bands,gdal,gdal_translate,raster,raster+,new|export,2,One raster per band
+rgb_to_palette,RGB to palette,Raster management,Bands,gdal,rgb2pct,raster,raster,new|export,2,Reduces to a colour table
+palette_to_rgb,Palette to RGB,Raster management,Bands,gdal,pct2rgb,raster,raster,new|export,2,Expands a colour table
+attach_colour_table,Attach colour table,Raster management,Bands,gdal,gdalattachpct,raster,raster,new|export,3,Adds a colour table
+set_band_names,Set band names,Raster management,Bands,gdal,gdal_edit,raster,raster,in_place,2,Descriptions of the bands
+set_colour_interpretation,Set colour interpretation,Raster management,Bands,gdal,gdal_edit,raster,raster,in_place,3,"Marks red, green, blue and alpha"
+set_nodata_value,Set nodata value,Raster management,Values and nodata,gdal,gdal_translate,raster,raster,new|in_place|export,1,Marks a value as empty
+remove_nodata_value,Remove nodata value,Raster management,Values and nodata,gdal,gdal_edit,raster,raster,in_place,2,Treats all pixels as valid
+fill_nodata,Fill nodata,Raster management,Values and nodata,gdal,gdal_fillnodata,raster,raster,new|in_place|export,1,Interpolates empty pixels
+fill_nodata_with_constant,Fill nodata with constant,Raster management,Values and nodata,numpy,numpy.where,raster,raster,new|in_place|export,1,Replaces empty pixels
+values_to_nodata,Values to nodata,Raster management,Values and nodata,numpy,numpy.where,raster,raster,new|in_place|export,1,Empties pixels by value or range
+change_data_type,Change data type,Raster management,Values and nodata,gdal,gdal_translate,raster,raster,new|export,1,Converts the pixel type
+rescale_raster,Rescale raster,Raster management,Values and nodata,gdal,gdal_translate,raster,raster,new|export,1,Stretches values to a new range
+remove_small_patches,Remove small patches,Raster management,Values and nodata,gdal,gdal_sieve,raster,raster,new|in_place|export,1,Merges small pixel groups
+mask_raster,Mask raster,Raster management,Values and nodata,numpy,numpy.where,raster|raster,raster,new|export,1,Keeps pixels where a mask is set
+burn_features_into_raster,Burn features into raster,Raster management,Values and nodata,gdal,gdal_rasterize,raster|vector,raster,new|in_place|export,1,Writes values under features
+constant_raster,Constant raster,Raster management,Create rasters,gdal,gdal_create,vector,raster,new|export,1,Same value everywhere
+random_raster_uniform,Random raster (uniform),Raster management,Create rasters,numpy,numpy.random.Generator.uniform,vector,raster,new|export,2,Random values in a range
+random_raster_normal,Random raster (normal),Raster management,Create rasters,numpy,numpy.random.Generator.normal,vector,raster,new|export,2,Random values around a mean
+random_raster_other_distribution,Random raster (other distribution),Raster management,Create rasters,numpy,numpy.random.Generator.poisson,vector,raster,new|export,3,"Poisson, gamma, binomial or exponential"
+row_and_column_raster,Row and column raster,Raster management,Create rasters,numpy,numpy.indices,raster,raster,new|export,3,Pixel coordinates as values
+latitude_and_longitude_raster,Latitude and longitude raster,Raster management,Create rasters,numpy,numpy.meshgrid,raster,raster,new|export,3,Coordinates as values
+pixel_area_raster,Pixel area raster,Raster management,Create rasters,numpy,numpy.cos,raster,raster,new|export,2,True ground area of each pixel
+convert_raster_format,Convert raster format,Raster management,"Files, metadata and pyramids",gdal,gdal_translate,raster,file,export,1,"GeoTIFF, PNG, JPEG 2000 and more"
+create_cloud_optimized_geotiff,Create cloud optimized GeoTIFF,Raster management,"Files, metadata and pyramids",gdal,gdal_translate,raster,file,export,1,File for fast web access
+compress_raster,Compress raster,Raster management,"Files, metadata and pyramids",gdal,gdal_translate,raster,raster,new|export,1,"Smaller file, with or without loss"
+build_overviews,Build overviews,Raster management,"Files, metadata and pyramids",gdal,gdaladdo,raster,raster,in_place,1,Faster drawing when zoomed out
+remove_overviews,Remove overviews,Raster management,"Files, metadata and pyramids",gdal,gdaladdo,raster,raster,in_place,3,Deletes reduced copies
+raster_information,Raster information,Raster management,"Files, metadata and pyramids",gdal,gdalinfo,raster,report,report|export,1,"Size, bands, system and metadata"
+edit_raster_metadata,Edit raster metadata,Raster management,"Files, metadata and pyramids",gdal,gdal_edit,raster,raster,in_place,2,Changes tags
+compare_rasters,Compare rasters,Raster management,"Files, metadata and pyramids",gdal,gdalcompare,raster|raster,report,report|export,2,Differences between two files
+raster_to_xyz,Raster to XYZ,Raster management,"Files, metadata and pyramids",gdal,gdal2xyz,raster,file,export,2,Text file with coordinates and values
+xyz_to_raster,XYZ to raster,Raster management,"Files, metadata and pyramids",gdal,gdal_translate,file,raster,new|export,2,Raster from a regular text file
+world_file,World file,Raster management,"Files, metadata and pyramids",gdal,gdal_translate,raster,file,export,3,Separate file with the position
+validate_cloud_optimized_geotiff,Validate cloud optimized GeoTIFF,Raster management,"Files, metadata and pyramids",gdal,gdalinfo,raster,report,report|export,3,Checks the file layout
+netcdf_variable_to_raster,NetCDF variable to raster,Raster management,"Files, metadata and pyramids",gdal,gdal_translate,file,raster,new|export,2,One variable or time step
+netcdf_information,NetCDF information,Raster management,"Files, metadata and pyramids",gdal,gdalmdiminfo,file,report,report|export,3,Dimensions and variables
+raster_to_polygons,Raster to polygons,Raster management,Raster and vector,gdal,gdal_polygonize,raster,vector,new|export,1,Polygons of equal value
+rasterize_vector,Rasterize vector,Raster management,Raster and vector,gdal,gdal_rasterize,vector,raster,new|export,1,Raster from a field or constant
+raster_to_points,Raster to points,Raster management,Raster and vector,rasterio,rasterio.transform.xy,raster,vector,new|export,1,A point for each pixel
+raster_to_pixel_polygons,Raster to pixel polygons,Raster management,Raster and vector,rasterio,rasterio.transform.xy,raster,vector,new|export,2,A square for each pixel
+raster_to_lines,Raster to lines,Raster management,Raster and vector,opencv,cv2.ximgproc.thinning,raster,vector,new|export,2,Centre lines of thin shapes
+rasterize_coverage_share,Rasterize coverage share,Raster management,Raster and vector,gdal,gdal_rasterize,vector,raster,new|export,3,Part of each pixel covered
+extract_values_to_points,Extract values to points,Raster management,Raster and vector,rasterio,rasterio.sample.sample_gen,vector|raster,vector,new|in_place|export,1,Pixel values at points
+extract_values_from_several_rasters,Extract values from several rasters,Raster management,Raster and vector,rasterio,rasterio.sample.sample_gen,vector|raster+,vector,new|in_place|export,1,One field per raster
+raster_value_profile,Raster value profile,Raster management,Raster and vector,scipy,scipy.ndimage.map_coordinates,vector|raster,table,new|export,1,Values along a line
+raster_boundary_lines,Raster boundary lines,Raster management,Raster and vector,gdal,gdal_contour,raster,vector,new|export,3,Lines between classes
+raster_calculator,Raster calculator,Raster analysis,Algebra,numexpr,numexpr.evaluate,raster+,raster,new|export,1,Formula on one or more rasters
+raster_difference,Raster difference,Raster analysis,Algebra,numpy,numpy.subtract,raster|raster,raster,new|export,1,Change between two rasters
+raster_ratio,Raster ratio,Raster analysis,Algebra,numpy,numpy.divide,raster|raster,raster,new|export,2,One raster divided by another
+logical_and,Logical AND,Raster analysis,Algebra,numpy,numpy.logical_and,raster+,raster,new|export,2,Pixels true in all rasters
+logical_or,Logical OR,Raster analysis,Algebra,numpy,numpy.logical_or,raster+,raster,new|export,2,Pixels true in any raster
+compare_with_value,Compare with value,Raster analysis,Algebra,numpy,numpy.greater,raster,raster,new|export,1,Yes or no by a limit
+conditional_raster,Conditional raster,Raster analysis,Algebra,numpy,numpy.where,raster+,raster,new|export,1,Values chosen by a condition
+round_raster,Round raster,Raster analysis,Algebra,numpy,numpy.round,raster,raster,new|in_place|export,2,Fewer decimals
+absolute_value,Absolute value,Raster analysis,Algebra,numpy,numpy.absolute,raster,raster,new|in_place|export,3,Removes the sign
+logarithm_of_raster,Logarithm of raster,Raster analysis,Algebra,numpy,numpy.log,raster,raster,new|export,3,Natural or base 10
+square_root_of_raster,Square root of raster,Raster analysis,Algebra,numpy,numpy.sqrt,raster,raster,new|export,3,Root of each pixel
+trigonometric_function,Trigonometric function,Raster analysis,Algebra,numpy,numpy.sin,raster,raster,new|export,3,"Sine, cosine, tangent and inverse"
+weighted_sum,Weighted sum,Raster analysis,Algebra,numpy,numpy.average,raster+,raster,new|export,1,Adds rasters with weights
+weighted_overlay,Weighted overlay,Raster analysis,Algebra,numpy,numpy.average,raster+,raster,new|export,1,Suitability from reclassified rasters
+fuzzy_membership,Fuzzy membership,Raster analysis,Algebra,numpy,numpy.exp,raster,raster,new|export,2,Values from 0 to 1 by a curve
+fuzzy_overlay,Fuzzy overlay,Raster analysis,Algebra,numpy,numpy.minimum,raster+,raster,new|export,2,"AND, OR, product, sum or gamma"
+reclassify_by_table,Reclassify by table,Raster analysis,Classify,numpy,numpy.digitize,raster,raster,new|export,1,New values for ranges
+reclassify_by_layer,Reclassify by layer,Raster analysis,Classify,numpy,numpy.digitize,raster|table,raster,new|export,2,Rules read from a table
+replace_values,Replace values,Raster analysis,Classify,numpy,numpy.isin,raster,raster,new|in_place|export,1,Exchanges single values
+equal_interval_slice,Equal interval slice,Raster analysis,Classify,numpy,numpy.linspace,raster,raster,new|export,1,Classes of the same width
+quantile_slice,Quantile slice,Raster analysis,Classify,numpy,numpy.quantile,raster,raster,new|export,1,Classes of the same area
+threshold_otsu,Threshold (Otsu),Raster analysis,Classify,opencv,cv2.threshold,raster,raster,new|export,1,Automatic two-class split
+threshold_adaptive,Threshold (adaptive),Raster analysis,Classify,opencv,cv2.adaptiveThreshold,raster,raster,new|export,2,Local two-class split
+natural_breaks_slice,Natural breaks slice,Raster analysis,Classify,numpy,numpy.histogram,raster,raster,new|export,2,Jenks classes
+combine_rasters,Combine rasters,Raster analysis,Classify,numpy,numpy.unique,raster+,raster,new|export,2,A class for each combination
+cell_statistics,Cell statistics,Raster analysis,Local statistics across rasters,numpy,numpy.nanmean,raster+,raster,new|export,1,"Mean, minimum, maximum, sum and more per pixel"
+cell_percentile,Cell percentile,Raster analysis,Local statistics across rasters,numpy,numpy.nanpercentile,raster+,raster,new|export,2,Percentile per pixel
+cell_majority,Cell majority,Raster analysis,Local statistics across rasters,scipy,scipy.stats.mode,raster+,raster,new|export,2,Most common value per pixel
+cell_variety,Cell variety,Raster analysis,Local statistics across rasters,numpy,numpy.sort,raster+,raster,new|export,3,Number of different values
+highest_position,Highest position,Raster analysis,Local statistics across rasters,numpy,numpy.nanargmax,raster+,raster,new|export,2,Which raster has the highest value
+lowest_position,Lowest position,Raster analysis,Local statistics across rasters,numpy,numpy.nanargmin,raster+,raster,new|export,2,Which raster has the lowest value
+count_of_values_equal,Count of values equal,Raster analysis,Local statistics across rasters,numpy,numpy.equal,raster+,raster,new|export,3,How often a value occurs
+count_of_values_above,Count of values above,Raster analysis,Local statistics across rasters,numpy,numpy.greater,raster+,raster,new|export,3,How often a limit is exceeded
+count_of_values_below,Count of values below,Raster analysis,Local statistics across rasters,numpy,numpy.less,raster+,raster,new|export,3,How often values stay under a limit
+cell_percent_rank,Cell percent rank,Raster analysis,Local statistics across rasters,numpy,numpy.less_equal,raster+,raster,new|export,3,Rank of a value in the stack
+pixel_trend_over_time,Pixel trend over time,Raster analysis,Local statistics across rasters,numpy,numpy.polyfit,raster+,raster,new|export,2,Slope through a time series
+pixel_correlation,Pixel correlation,Raster analysis,Local statistics across rasters,numpy,numpy.corrcoef,raster+,raster,new|export,3,Relation of two series per pixel
+fill_gaps_in_time_series,Fill gaps in time series,Raster analysis,Local statistics across rasters,numpy,numpy.interp,raster+,raster+,new|export,3,Interpolates missing dates
+focal_mean,Focal mean,Raster analysis,Focal filters,scipy,scipy.ndimage.uniform_filter,raster,raster,new|export,1,Average in a moving window
+focal_median,Focal median,Raster analysis,Focal filters,scipy,scipy.ndimage.median_filter,raster,raster,new|export,1,Median in a moving window
+focal_minimum,Focal minimum,Raster analysis,Focal filters,scipy,scipy.ndimage.minimum_filter,raster,raster,new|export,1,Lowest value in a window
+focal_maximum,Focal maximum,Raster analysis,Focal filters,scipy,scipy.ndimage.maximum_filter,raster,raster,new|export,1,Highest value in a window
+focal_range,Focal range,Raster analysis,Focal filters,scipy,scipy.ndimage.maximum_filter,raster,raster,new|export,2,Difference in a window
+focal_standard_deviation,Focal standard deviation,Raster analysis,Focal filters,scipy,scipy.ndimage.generic_filter,raster,raster,new|export,2,Variation in a window
+focal_sum,Focal sum,Raster analysis,Focal filters,scipy,scipy.ndimage.convolve,raster,raster,new|export,2,Sum in a window
+focal_majority,Focal majority,Raster analysis,Focal filters,scipy,scipy.ndimage.generic_filter,raster,raster,new|export,2,Most common value in a window
+focal_variety,Focal variety,Raster analysis,Focal filters,scipy,scipy.ndimage.generic_filter,raster,raster,new|export,3,Number of values in a window
+focal_percentile,Focal percentile,Raster analysis,Focal filters,scipy,scipy.ndimage.percentile_filter,raster,raster,new|export,3,Percentile in a window
+custom_kernel,Custom kernel,Raster analysis,Focal filters,scipy,scipy.ndimage.convolve,raster,raster,new|export,2,Any convolution matrix
+gaussian_smoothing,Gaussian smoothing,Raster analysis,Focal filters,scipy,scipy.ndimage.gaussian_filter,raster,raster,new|export,1,Soft smoothing by distance
+rank_filter,Rank filter,Raster analysis,Focal filters,scipy,scipy.ndimage.rank_filter,raster,raster,new|export,3,The Nth value in a window
+zonal_statistics,Zonal statistics,Raster analysis,Zonal,numpy,numpy.bincount,vector|raster,vector,new|in_place|export,1,Raster statistics per polygon
+zonal_statistics_as_table,Zonal statistics as table,Raster analysis,Zonal,numpy,numpy.bincount,vector|raster,table,new|export,1,The same as a table
+zonal_histogram,Zonal histogram,Raster analysis,Zonal,numpy,numpy.bincount,vector|raster,vector,new|in_place|export,1,Pixel count of each class per polygon
+zonal_statistics_by_raster_zones,Zonal statistics by raster zones,Raster analysis,Zonal,scipy,scipy.ndimage.labeled_comprehension,raster|raster,table,new|export,2,Statistics per raster class
+zonal_minimum_and_maximum_points,Zonal minimum and maximum points,Raster analysis,Zonal,scipy,scipy.ndimage.extrema,vector|raster,vector,new|export,2,Where the extremes are
+zonal_majority,Zonal majority,Raster analysis,Zonal,numpy,numpy.bincount,vector|raster,vector,new|in_place|export,1,Dominant class per polygon
+zonal_fill,Zonal fill,Raster analysis,Zonal,scipy,scipy.ndimage.minimum,raster|raster,raster,new|export,3,Lowest edge value of each zone
+cross_tabulate_rasters,Cross-tabulate rasters,Raster analysis,Zonal,numpy,numpy.histogram2d,raster|raster,table,new|export,1,Area for each class pair
+change_matrix,Change matrix,Raster analysis,Zonal,numpy,numpy.histogram2d,raster|raster,table,new|export,1,From and to classes between dates
+raster_statistics,Raster statistics,Raster analysis,Statistics and reports,numpy,numpy.nanstd,raster,report,report|export,1,"Minimum, maximum, mean and deviation"
+raster_histogram,Raster histogram,Raster analysis,Statistics and reports,numpy,numpy.histogram,raster,report,report|export,1,Distribution of values
+unique_values_report,Unique values report,Raster analysis,Statistics and reports,numpy,numpy.unique,raster,table,new|export,1,Pixel count and area per value
+band_correlation,Band correlation,Raster analysis,Statistics and reports,numpy,numpy.corrcoef,raster,table,new|export,2,Relation between bands
+raster_surface_volume,Raster surface volume,Raster analysis,Statistics and reports,numpy,numpy.nansum,raster,report,report|export,1,Volume above or below a level
+cut_and_fill,Cut and fill,Raster analysis,Statistics and reports,numpy,numpy.subtract,raster|raster,raster,new|export,1,Volume change between two surfaces
+accuracy_assessment,Accuracy assessment,Raster analysis,Statistics and reports,numpy,numpy.histogram2d,raster|vector,report,report|export,2,Confusion matrix and kappa
+raster_sampling,Raster sampling,Raster analysis,Statistics and reports,numpy,numpy.random.Generator.choice,raster,vector,new|export,2,Random pixels as points
+proximity,Proximity,Raster analysis,Distance and cost,gdal,gdal_proximity,raster,raster,new|export,1,Distance to the nearest target pixel
+euclidean_distance,Euclidean distance,Raster analysis,Distance and cost,scipy,scipy.ndimage.distance_transform_edt,vector,raster,new|export,1,Distance from features
+euclidean_allocation,Euclidean allocation,Raster analysis,Distance and cost,scipy,scipy.ndimage.distance_transform_edt,vector,raster,new|export,1,Nearest feature for each pixel
+euclidean_direction,Euclidean direction,Raster analysis,Distance and cost,scipy,scipy.ndimage.distance_transform_edt,vector,raster,new|export,3,Direction to the nearest feature
+cost_distance,Cost distance,Raster analysis,Distance and cost,scipy,scipy.sparse.csgraph.dijkstra,vector|raster,raster,new|export,1,Least cost to reach a source
+cost_allocation,Cost allocation,Raster analysis,Distance and cost,scipy,scipy.sparse.csgraph.dijkstra,vector|raster,raster,new|export,2,Cheapest source for each pixel
+least_cost_path,Least cost path,Raster analysis,Distance and cost,scipy,scipy.sparse.csgraph.dijkstra,vector|raster,vector,new|export,1,Cheapest route over a surface
+least_cost_corridor,Least cost corridor,Raster analysis,Distance and cost,scipy,scipy.sparse.csgraph.dijkstra,vector|raster,raster,new|export,2,Zone of nearly cheapest routes
+group_regions,Group regions,Raster analysis,Regions and landscape,scipy,scipy.ndimage.label,raster,raster,new|export,1,Numbers connected pixel groups
+patch_area,Patch area,Raster analysis,Regions and landscape,scipy,scipy.ndimage.sum_labels,raster,table,new|export,1,Area of each group
+expand_regions,Expand regions,Raster analysis,Regions and landscape,scipy,scipy.ndimage.grey_dilation,raster,raster,new|export,2,Grows classes by pixels
+shrink_regions,Shrink regions,Raster analysis,Regions and landscape,scipy,scipy.ndimage.grey_erosion,raster,raster,new|export,2,Shrinks classes by pixels
+nibble,Nibble,Raster analysis,Regions and landscape,scipy,scipy.ndimage.distance_transform_edt,raster|raster,raster,new|export,2,Fills masked pixels with the nearest value
+boundary_clean,Boundary clean,Raster analysis,Regions and landscape,scipy,scipy.ndimage.binary_opening,raster,raster,new|export,2,Smooths class edges
+thin_raster_lines,Thin raster lines,Raster analysis,Regions and landscape,opencv,cv2.ximgproc.thinning,raster,raster,new|export,2,Lines one pixel wide
+patch_density,Patch density,Raster analysis,Regions and landscape,scipy,scipy.ndimage.label,raster,table,new|export,3,Patches per area
+edge_density,Edge density,Raster analysis,Regions and landscape,numpy,numpy.diff,raster,table,new|export,3,Edge length per area
+landscape_diversity,Landscape diversity,Raster analysis,Regions and landscape,scipy,scipy.stats.entropy,raster,table,new|export,3,Shannon and Simpson index
+core_area,Core area,Raster analysis,Regions and landscape,scipy,scipy.ndimage.binary_erosion,raster,raster,new|export,3,Interior away from edges
+connectivity_of_patches,Connectivity of patches,Raster analysis,Regions and landscape,scipy,scipy.spatial.cKDTree,raster,table,new|export,3,Distance between patches
+slope,Slope,Terrain and hydrology,Terrain,gdal,gdaldem,raster,raster,new|export,1,Steepness in degrees or percent
+aspect,Aspect,Terrain and hydrology,Terrain,gdal,gdaldem,raster,raster,new|export,1,Direction the slope faces
+hillshade,Hillshade,Terrain and hydrology,Terrain,gdal,gdaldem,raster,raster,new|export,1,Shaded relief from a light source
+multidirectional_hillshade,Multidirectional hillshade,Terrain and hydrology,Terrain,gdal,gdaldem,raster,raster,new|export,1,Relief lit from several sides
+colour_relief,Colour relief,Terrain and hydrology,Terrain,gdal,gdaldem,raster,raster,new|export,1,Colours by elevation
+shaded_colour_relief,Shaded colour relief,Terrain and hydrology,Terrain,numpy,numpy.multiply,raster,raster,new|export,2,Colour relief with shading
+terrain_ruggedness_index,Terrain ruggedness index,Terrain and hydrology,Terrain,gdal,gdaldem,raster,raster,new|export,1,Height difference to neighbours
+topographic_position_index,Topographic position index,Terrain and hydrology,Terrain,gdal,gdaldem,raster,raster,new|export,1,Height against the surroundings
+roughness,Roughness,Terrain and hydrology,Terrain,gdal,gdaldem,raster,raster,new|export,1,Largest height difference in a window
+contour_lines,Contour lines,Terrain and hydrology,Terrain,gdal,gdal_contour,raster,vector,new|export,1,Lines of equal height
+contour_polygons,Contour polygons,Terrain and hydrology,Terrain,gdal,gdal_contour,raster,vector,new|export,1,Bands between heights
+profile_curvature,Profile curvature,Terrain and hydrology,Terrain,numpy,numpy.gradient,raster,raster,new|export,2,Curvature along the slope
+plan_curvature,Plan curvature,Terrain and hydrology,Terrain,numpy,numpy.gradient,raster,raster,new|export,2,Curvature across the slope
+vector_ruggedness_measure,Vector ruggedness measure,Terrain and hydrology,Terrain,scipy,scipy.ndimage.uniform_filter,raster,raster,new|export,3,Ruggedness independent of slope
+topographic_position_classes,Topographic position classes,Terrain and hydrology,Terrain,scipy,scipy.ndimage.uniform_filter,raster,raster,new|export,2,"Ridges, slopes and valleys"
+geomorphons,Geomorphons,Terrain and hydrology,Terrain,numpy,numpy.arctan,raster,raster,new|export,3,Ten landform types
+northness_and_eastness,Northness and eastness,Terrain and hydrology,Terrain,numpy,numpy.cos,raster,raster,new|export,3,Aspect as two linear values
+surface_area_ratio,Surface area ratio,Terrain and hydrology,Terrain,numpy,numpy.gradient,raster,raster,new|export,3,True surface against flat area
+hypsometric_curve,Hypsometric curve,Terrain and hydrology,Terrain,numpy,numpy.cumsum,raster|vector,table,new|export,2,Area by elevation
+elevation_profile,Elevation profile,Terrain and hydrology,Terrain,scipy,scipy.ndimage.map_coordinates,vector|raster,report,report|export,1,Heights along a line as a chart
+cross_sections,Cross sections,Terrain and hydrology,Terrain,scipy,scipy.ndimage.map_coordinates,vector|raster,table,new|export,2,Heights along transects
+elevation_zones_per_polygon,Elevation zones per polygon,Terrain and hydrology,Terrain,numpy,numpy.digitize,vector|raster,table,new|export,2,Area per height class
+filter_terrain_model,Filter terrain model,Terrain and hydrology,Terrain,scipy,scipy.ndimage.minimum_filter,raster,raster,new|export,2,Removes objects by slope
+canopy_height_model,Canopy height model,Terrain and hydrology,Terrain,numpy,numpy.subtract,raster|raster,raster,new|export,1,Surface model minus terrain model
+peaks_and_pits,Peaks and pits,Terrain and hydrology,Terrain,scipy,scipy.ndimage.maximum_filter,raster,vector,new|export,2,Highest and lowest local points
+slope_length_factor,Slope length factor,Terrain and hydrology,Terrain,numpy,numpy.power,raster,raster,new|export,3,LS factor for erosion models
+viewshed,Viewshed,Terrain and hydrology,Visibility and light,gdal,gdal_viewshed,vector|raster,raster,new|export,1,Area visible from a point
+cumulative_viewshed,Cumulative viewshed,Terrain and hydrology,Visibility and light,gdal,gdal_viewshed,vector|raster,raster,new|export,2,Number of points that see each pixel
+line_of_sight,Line of sight,Terrain and hydrology,Visibility and light,scipy,scipy.ndimage.map_coordinates,vector|raster,vector,new|export,1,Visible and hidden parts of a line
+intervisibility,Intervisibility,Terrain and hydrology,Visibility and light,scipy,scipy.ndimage.map_coordinates,vector|vector|raster,vector,new|export,2,Which points see each other
+visible_area_in_2d,Visible area in 2D,Terrain and hydrology,Visibility and light,sfcgal,CG_Visibility,vector|vector,vector,new|export,2,View limited by walls or buildings
+horizon_angle,Horizon angle,Terrain and hydrology,Visibility and light,numpy,numpy.arctan2,raster,raster,new|export,3,Skyline height in a direction
+sky_view_factor,Sky view factor,Terrain and hydrology,Visibility and light,numpy,numpy.arctan2,raster,raster,new|export,3,Share of visible sky
+terrain_openness,Terrain openness,Terrain and hydrology,Visibility and light,numpy,numpy.arctan2,raster,raster,new|export,3,Exposure above or below the surface
+cast_shadows,Cast shadows,Terrain and hydrology,Visibility and light,numpy,numpy.roll,raster,raster,new|export,2,Shadow for a date and time
+solar_radiation,Solar radiation,Terrain and hydrology,Visibility and light,numpy,numpy.trapezoid,raster,raster,new|export,2,Potential sunlight per day or year
+hours_of_sunlight,Hours of sunlight,Terrain and hydrology,Visibility and light,numpy,numpy.trapezoid,raster,raster,new|export,3,Direct light on a date
+fill_sinks,Fill sinks,Terrain and hydrology,Hydrology,python,heapq,raster,raster,new|export,1,Removes pits before flow analysis
+breach_depressions,Breach depressions,Terrain and hydrology,Hydrology,python,heapq,raster,raster,new|export,2,Cuts channels through barriers
+identify_sinks,Identify sinks,Terrain and hydrology,Hydrology,scipy,scipy.ndimage.label,raster,raster,new|export,2,Pits with depth and area
+flow_direction_d8,Flow direction (D8),Terrain and hydrology,Hydrology,numpy,numpy.argmax,raster,raster,new|export,1,Steepest way down
+flow_direction_d_infinity,Flow direction (D-infinity),Terrain and hydrology,Hydrology,numpy,numpy.arctan2,raster,raster,new|export,3,Flow at any angle
+flow_accumulation,Flow accumulation,Terrain and hydrology,Hydrology,numpy,numpy.argsort,raster,raster,new|export,1,Upstream area of each pixel
+stream_network,Stream network,Terrain and hydrology,Hydrology,numpy,numpy.where,raster,raster,new|export,1,Streams above an accumulation limit
+stream_order_strahler,Stream order (Strahler),Terrain and hydrology,Hydrology,numpy,numpy.argsort,raster|raster,raster,new|export,1,Hierarchy of streams
+stream_order_shreve,Stream order (Shreve),Terrain and hydrology,Hydrology,numpy,numpy.argsort,raster|raster,raster,new|export,3,Streams by their sources
+stream_links,Stream links,Terrain and hydrology,Hydrology,scipy,scipy.ndimage.label,raster|raster,raster,new|export,2,A number for each stream section
+streams_to_lines,Streams to lines,Terrain and hydrology,Hydrology,opencv,cv2.ximgproc.thinning,raster|raster,vector,new|export,1,Stream raster as lines
+watershed_from_points,Watershed from points,Terrain and hydrology,Hydrology,numpy,numpy.argsort,raster|vector,raster,new|export,1,Catchment above outlets
+basins,Basins,Terrain and hydrology,Hydrology,scipy,scipy.ndimage.label,raster,raster,new|export,1,All drainage basins
+sub_basins,Sub-basins,Terrain and hydrology,Hydrology,numpy,numpy.argsort,raster|raster,vector,new|export,2,A basin for each stream section
+snap_pour_points,Snap pour points,Terrain and hydrology,Hydrology,scipy,scipy.ndimage.maximum_filter,vector|raster,vector,new|export,1,Moves outlets to the main flow
+flow_length,Flow length,Terrain and hydrology,Hydrology,numpy,numpy.argsort,raster,raster,new|export,2,Distance upstream or downstream
+longest_flow_path,Longest flow path,Terrain and hydrology,Hydrology,numpy,numpy.argsort,raster|vector,vector,new|export,2,Longest route to the outlet
+topographic_wetness_index,Topographic wetness index,Terrain and hydrology,Hydrology,numpy,numpy.log,raster|raster,raster,new|export,1,Where water collects
+stream_power_index,Stream power index,Terrain and hydrology,Hydrology,numpy,numpy.log,raster|raster,raster,new|export,2,Erosive force of water
+sediment_transport_index,Sediment transport index,Terrain and hydrology,Hydrology,numpy,numpy.power,raster|raster,raster,new|export,3,Erosion and deposition potential
+height_above_nearest_drainage,Height above nearest drainage,Terrain and hydrology,Hydrology,numpy,numpy.argsort,raster|raster,raster,new|export,2,Height above the stream it drains to
+flood_extent_by_water_level,Flood extent by water level,Terrain and hydrology,Hydrology,scipy,scipy.ndimage.label,raster|vector,vector,new|export,1,Connected area below a level
+flood_depth,Flood depth,Terrain and hydrology,Hydrology,numpy,numpy.subtract,raster|raster,raster,new|export,2,Water depth over terrain
+reservoir_volume_curve,Reservoir volume curve,Terrain and hydrology,Hydrology,numpy,numpy.cumsum,raster|vector,table,new|export,2,Area and volume by level
+burn_streams,Burn streams,Terrain and hydrology,Hydrology,gdal,gdal_rasterize,raster|vector,raster,new|export,2,Lowers terrain along known streams
+trace_downstream,Trace downstream,Terrain and hydrology,Hydrology,numpy,numpy.unravel_index,raster|vector,vector,new|export,2,Path of a raindrop
+soil_loss_rusle,Soil loss (RUSLE),Terrain and hydrology,Hydrology,numpy,numpy.multiply,raster+,raster,new|export,3,Yearly erosion from five factors
+runoff_curve_number,Runoff (curve number),Terrain and hydrology,Hydrology,numpy,numpy.where,raster+,raster,new|export,3,Runoff from rain and soil cover
+inverse_distance_weighting,Inverse distance weighting,Interpolation and density,Interpolation,gdal,gdal_grid,vector,raster,new|export,1,Nearby points count more
+idw_with_search_radius,IDW with search radius,Interpolation and density,Interpolation,gdal,gdal_grid,vector,raster,new|export,1,Uses only nearest points
+nearest_neighbour_interpolation,Nearest neighbour interpolation,Interpolation and density,Interpolation,gdal,gdal_grid,vector,raster,new|export,1,Value of the closest point
+moving_average_interpolation,Moving average interpolation,Interpolation and density,Interpolation,gdal,gdal_grid,vector,raster,new|export,2,Average inside an ellipse
+linear_interpolation_tin,Linear interpolation (TIN),Interpolation and density,Interpolation,gdal,gdal_grid,vector,raster,new|export,1,Flat triangles between points
+data_metrics_grid,Data metrics grid,Interpolation and density,Interpolation,gdal,gdal_grid,vector,raster,new|export,3,"Count, range or distance of points"
+cubic_interpolation,Cubic interpolation,Interpolation and density,Interpolation,scipy,scipy.interpolate.CloughTocher2DInterpolator,vector,raster,new|export,2,Smooth surface through points
+thin_plate_spline,Thin plate spline,Interpolation and density,Interpolation,scipy,scipy.interpolate.RBFInterpolator,vector,raster,new|export,1,Smooth surface with least bending
+radial_basis_functions,Radial basis functions,Interpolation and density,Interpolation,scipy,scipy.interpolate.RBFInterpolator,vector,raster,new|export,2,Several kernel types
+bivariate_spline,Bivariate spline,Interpolation and density,Interpolation,scipy,scipy.interpolate.SmoothBivariateSpline,vector,raster,new|export,3,Spline with a smoothing factor
+natural_neighbour,Natural neighbour,Interpolation and density,Interpolation,scipy,scipy.spatial.Voronoi,vector,raster,new|export,3,Weights from Voronoi areas
+ordinary_kriging,Ordinary kriging,Interpolation and density,Interpolation,scipy,scipy.linalg.solve,vector,raster,new|export,1,Best estimate with its error
+universal_kriging,Universal kriging,Interpolation and density,Interpolation,scipy,scipy.linalg.solve,vector,raster,new|export,3,Kriging with a trend
+indicator_kriging,Indicator kriging,Interpolation and density,Interpolation,scipy,scipy.linalg.solve,vector,raster,new|export,3,Probability above a limit
+regression_kriging,Regression kriging,Interpolation and density,Interpolation,scipy,scipy.linalg.solve,vector|raster,raster,new|export,3,Kriging helped by other rasters
+variogram,Variogram,Interpolation and density,Interpolation,scipy,scipy.optimize.curve_fit,vector,report,report|export,1,"Similarity by distance, with a model"
+topographic_surface_from_contours,Topographic surface from contours,Interpolation and density,Interpolation,scipy,scipy.interpolate.LinearNDInterpolator,vector,raster,new|export,2,Elevation raster from contour lines
+interpolation_cross_validation,Interpolation cross-validation,Interpolation and density,Interpolation,scipy,scipy.interpolate.RBFInterpolator,vector,report,report|export,2,Compares methods by error
+kernel_density_heatmap,Kernel density (heatmap),Interpolation and density,Density,scipy,scipy.ndimage.gaussian_filter,vector,raster,new|export,1,Smooth point density
+point_density,Point density,Interpolation and density,Density,scipy,scipy.ndimage.convolve,vector,raster,new|export,2,Points per area in a window
+line_density,Line density,Interpolation and density,Density,scipy,scipy.ndimage.convolve,vector,raster,new|export,1,Line length per area
+kernel_density_estimate,Kernel density estimate,Interpolation and density,Density,scipy,scipy.stats.gaussian_kde,vector,raster,new|export,3,Automatic bandwidth
+density_contours,Density contours,Interpolation and density,Density,gdal,gdal_contour,vector,vector,new|export,2,Lines around dense areas
+home_range_convex_polygon,Home range (convex polygon),Interpolation and density,Density,postgis,ST_ConvexHull,vector,vector,new|export,3,Range from a share of points
+home_range_kernel,Home range (kernel),Interpolation and density,Density,scipy,scipy.stats.gaussian_kde,vector,vector,new|export,3,Range from density
+contrast_stretch,Contrast stretch,Image processing,Enhance,numpy,numpy.percentile,raster,raster,new|export,1,Cuts extremes and stretches the rest
+histogram_equalization,Histogram equalization,Image processing,Enhance,opencv,cv2.equalizeHist,raster,raster,new|export,1,Evens out the brightness
+adaptive_histogram_equalization,Adaptive histogram equalization,Image processing,Enhance,opencv,cv2.createCLAHE,raster,raster,new|export,1,Local contrast without glare
+histogram_matching,Histogram matching,Image processing,Enhance,numpy,numpy.interp,raster|raster,raster,new|export,2,Matches colours to a reference
+gamma_correction,Gamma correction,Image processing,Enhance,opencv,cv2.LUT,raster,raster,new|export,2,Brightens or darkens midtones
+brightness_and_contrast,Brightness and contrast,Image processing,Enhance,opencv,cv2.convertScaleAbs,raster,raster,new|export,2,Simple linear change
+sharpen,Sharpen,Image processing,Enhance,opencv,cv2.filter2D,raster,raster,new|export,1,Emphasizes edges
+unsharp_mask,Unsharp mask,Image processing,Enhance,opencv,cv2.GaussianBlur,raster,raster,new|export,2,Sharpens with a blurred copy
+invert_image,Invert image,Image processing,Enhance,opencv,cv2.bitwise_not,raster,raster,new|export,3,Negative image
+white_balance,White balance,Image processing,Enhance,numpy,numpy.mean,raster,raster,new|export,3,Removes a colour cast
+decorrelation_stretch,Decorrelation stretch,Image processing,Enhance,numpy,numpy.linalg.eigh,raster,raster,new|export,3,Exaggerates colour differences
+colour_space_conversion,Colour space conversion,Image processing,Enhance,opencv,cv2.cvtColor,raster,raster,new|export,2,"RGB, HSV, Lab and greyscale"
+posterize,Posterize,Image processing,Enhance,opencv,cv2.LUT,raster,raster,new|export,3,Fewer tones per band
+box_blur,Box blur,Image processing,Noise filters,opencv,cv2.blur,raster,raster,new|export,2,Simple average
+gaussian_blur,Gaussian blur,Image processing,Noise filters,opencv,cv2.GaussianBlur,raster,raster,new|export,1,Soft blur
+median_blur,Median blur,Image processing,Noise filters,opencv,cv2.medianBlur,raster,raster,new|export,1,Removes single bad pixels
+bilateral_filter,Bilateral filter,Image processing,Noise filters,opencv,cv2.bilateralFilter,raster,raster,new|export,1,Smooths but keeps edges
+non_local_means,Non-local means,Image processing,Noise filters,opencv,cv2.fastNlMeansDenoising,raster,raster,new|export,2,Strong noise removal
+wiener_filter,Wiener filter,Image processing,Noise filters,scipy,scipy.signal.wiener,raster,raster,new|export,3,Adapts to local noise
+lee_speckle_filter,Lee speckle filter,Image processing,Noise filters,scipy,scipy.ndimage.uniform_filter,raster,raster,new|export,2,Radar speckle removal
+frost_speckle_filter,Frost speckle filter,Image processing,Noise filters,scipy,scipy.ndimage.generic_filter,raster,raster,new|export,3,Radar speckle with distance weights
+mean_shift_filter,Mean shift filter,Image processing,Noise filters,opencv,cv2.pyrMeanShiftFiltering,raster,raster,new|export,2,Flattens similar colours
+remove_stripes,Remove stripes,Image processing,Noise filters,numpy,numpy.fft.fft2,raster,raster,new|export,3,Removes scanner stripes
+inpaint_gaps,Inpaint gaps,Image processing,Noise filters,opencv,cv2.inpaint,raster,raster,new|export,2,Fills damaged areas
+haze_removal,Haze removal,Image processing,Noise filters,opencv,cv2.erode,raster,raster,new|export,3,Clears hazy images
+canny_edges,Canny edges,Image processing,Edges and features,opencv,cv2.Canny,raster,raster,new|export,1,"Thin, connected edges"
+sobel_gradient,Sobel gradient,Image processing,Edges and features,opencv,cv2.Sobel,raster,raster,new|export,2,Strength of change in X and Y
+scharr_gradient,Scharr gradient,Image processing,Edges and features,opencv,cv2.Scharr,raster,raster,new|export,3,More accurate small gradient
+laplacian,Laplacian,Image processing,Edges and features,opencv,cv2.Laplacian,raster,raster,new|export,2,Second derivative
+difference_of_gaussians,Difference of Gaussians,Image processing,Edges and features,opencv,cv2.GaussianBlur,raster,raster,new|export,3,Edges at one scale
+corner_detection,Corner detection,Image processing,Edges and features,opencv,cv2.goodFeaturesToTrack,raster,vector,new|export,2,Strong corners as points
+keypoints_orb,Keypoints (ORB),Image processing,Edges and features,opencv,cv2.ORB_create,raster,vector,new|export,3,Distinctive points
+line_detection,Line detection,Image processing,Edges and features,opencv,cv2.HoughLinesP,raster,vector,new|export,1,Straight lines as vectors
+circle_detection,Circle detection,Image processing,Edges and features,opencv,cv2.HoughCircles,raster,vector,new|export,2,Round objects such as tanks
+blob_detection,Blob detection,Image processing,Edges and features,opencv,cv2.SimpleBlobDetector_create,raster,vector,new|export,2,Compact spots such as trees
+contours_to_polygons,Contours to polygons,Image processing,Edges and features,opencv,cv2.findContours,raster,vector,new|export,1,Outlines of a mask
+template_matching,Template matching,Image processing,Edges and features,opencv,cv2.matchTemplate,raster|raster,vector,new|export,2,Finds copies of a small image
+find_text_areas,Find text areas,Image processing,Edges and features,opencv,cv2.MSER_create,raster,vector,new|export,3,Likely labels on scanned maps
+erode,Erode,Image processing,Morphology,opencv,cv2.erode,raster,raster,new|export,1,Shrinks bright areas
+dilate,Dilate,Image processing,Morphology,opencv,cv2.dilate,raster,raster,new|export,1,Grows bright areas
+open,Open,Image processing,Morphology,opencv,cv2.morphologyEx,raster,raster,new|export,1,Removes small bright spots
+close,Close,Image processing,Morphology,opencv,cv2.morphologyEx,raster,raster,new|export,1,Closes small dark gaps
+morphological_gradient,Morphological gradient,Image processing,Morphology,opencv,cv2.morphologyEx,raster,raster,new|export,3,Outline of shapes
+top_hat,Top hat,Image processing,Morphology,opencv,cv2.morphologyEx,raster,raster,new|export,2,Small bright details
+black_hat,Black hat,Image processing,Morphology,opencv,cv2.morphologyEx,raster,raster,new|export,2,Small dark details
+fill_mask_holes,Fill mask holes,Image processing,Morphology,scipy,scipy.ndimage.binary_fill_holes,raster,raster,new|export,1,Closes holes in a mask
+remove_small_objects,Remove small objects,Image processing,Morphology,opencv,cv2.connectedComponentsWithStats,raster,raster,new|export,1,Drops groups below a size
+skeletonize,Skeletonize,Image processing,Morphology,opencv,cv2.ximgproc.thinning,raster,raster,new|export,2,Centre line of shapes
+watershed_segmentation,Watershed segmentation,Image processing,Segmentation,opencv,cv2.watershed,raster,raster,new|export,2,Separates touching objects
+k_means_colours,K-means colours,Image processing,Segmentation,opencv,cv2.kmeans,raster,raster,new|export,1,Groups pixels by colour
+grabcut_foreground,GrabCut foreground,Image processing,Segmentation,opencv,cv2.grabCut,raster|vector,raster,new|export,3,Cuts an object from its background
+flood_fill,Flood fill,Image processing,Segmentation,opencv,cv2.floodFill,raster|vector,raster,new|export,2,Area similar to a start point
+superpixels,Superpixels,Image processing,Segmentation,opencv,cv2.ximgproc.createSuperpixelSLIC,raster,vector,new|export,2,Small uniform segments
+connected_components,Connected components,Image processing,Segmentation,opencv,cv2.connectedComponents,raster,raster,new|export,1,Numbers separate objects
+count_objects,Count objects,Image processing,Segmentation,opencv,cv2.connectedComponentsWithStats,raster,vector,new|export,1,Objects with area and centre
+georeference_image,Georeference image,Image processing,Registration and geometry,gdal,gdalwarp,file,raster,new|export,1,Places an image with control points
+align_image_to_reference,Align image to reference,Image processing,Registration and geometry,opencv,cv2.findTransformECC,raster|raster,raster,new|export,2,Fine alignment of two images
+register_by_keypoints,Register by keypoints,Image processing,Registration and geometry,opencv,cv2.findHomography,raster|raster,raster,new|export,2,Alignment from matching points
+phase_correlation_shift,Phase correlation shift,Image processing,Registration and geometry,opencv,cv2.phaseCorrelate,raster|raster,report,report|export,3,Offset between two images
+displacement_field,Displacement field,Image processing,Registration and geometry,opencv,cv2.calcOpticalFlowFarneback,raster|raster,raster,new|export,3,Movement between two images
+correct_lens_distortion,Correct lens distortion,Image processing,Registration and geometry,opencv,cv2.undistort,raster,raster,new|export,3,Straightens camera images
+perspective_correction,Perspective correction,Image processing,Registration and geometry,opencv,cv2.warpPerspective,raster,raster,new|export,2,Straightens an oblique image
+stitch_photos,Stitch photos,Image processing,Registration and geometry,opencv,cv2.Stitcher_create,file+,file,export,3,Panorama from overlapping photos
+texture_co_occurrence,Texture (co-occurrence),Image processing,Texture and frequency,numpy,numpy.histogram2d,raster,raster,new|export,2,"Contrast, homogeneity and entropy"
+local_binary_pattern,Local binary pattern,Image processing,Texture and frequency,numpy,numpy.greater_equal,raster,raster,new|export,3,Compact texture code
+gabor_filter,Gabor filter,Image processing,Texture and frequency,opencv,cv2.getGaborKernel,raster,raster,new|export,3,Texture in a direction
+fourier_spectrum,Fourier spectrum,Image processing,Texture and frequency,numpy,numpy.fft.fft2,raster,raster,new|export,3,Frequencies of an image
+low_pass_filter,Low-pass filter,Image processing,Texture and frequency,numpy,numpy.fft.ifft2,raster,raster,new|export,3,Keeps broad shapes
+high_pass_filter,High-pass filter,Image processing,Texture and frequency,numpy,numpy.fft.ifft2,raster,raster,new|export,3,Keeps fine detail
+ndvi,NDVI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,1,"Green vegetation, from red and near infrared"
+evi,EVI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,1,Vegetation in dense canopy
+evi2,EVI2,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,2,EVI without a blue band
+savi,SAVI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,1,Vegetation over bright soil
+msavi2,MSAVI2,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,2,Soil correction without a setting
+osavi,OSAVI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,3,SAVI with a fixed soil factor
+gndvi,GNDVI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,2,"Chlorophyll, from green and near infrared"
+ndre,NDRE,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,2,"Crop condition, from red edge"
+arvi,ARVI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,3,Vegetation corrected for haze
+vari,VARI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,2,Vegetation from a plain RGB image
+excess_green,Excess green,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,2,Plants in RGB drone images
+gli,GLI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,3,Green leaf index from RGB
+dvi,DVI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,3,Simple infrared minus red
+ratio_vegetation_index,Ratio vegetation index,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,3,Infrared divided by red
+cigreen,CIgreen,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,3,Chlorophyll content from green
+cirededge,CIrededge,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,3,Chlorophyll content from red edge
+lai_from_evi,LAI from EVI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,3,Estimated leaf area
+fractional_vegetation_cover,Fractional vegetation cover,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,2,Share of ground covered
+ndwi,NDWI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,1,"Open water, from green and near infrared"
+mndwi,MNDWI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,1,Open water in built-up areas
+awei,AWEI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,3,Water without shadows
+ndmi,NDMI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,1,Moisture in vegetation
+msi,MSI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,3,Water stress of plants
+ndsi,NDSI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,2,Snow cover
+ndti,NDTI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,3,Turbid water
+ndci,NDCI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,3,Algae in water
+ndbi,NDBI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,1,Built-up areas
+bsi,BSI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,2,Bare soil
+urban_index,Urban index,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,3,Dense urban areas
+iron_oxide_ratio,Iron oxide ratio,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,3,Iron-rich surfaces
+clay_minerals_ratio,Clay minerals ratio,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,3,Clay-rich surfaces
+nbr,NBR,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,1,Burned areas
+dnbr_burn_severity,dNBR burn severity,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster|raster,raster,new|export,1,Burn change with severity classes
+bai,BAI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,3,Charcoal signal after fire
+custom_normalized_difference,Custom normalized difference,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,1,Index from any two bands
+digital_numbers_to_reflectance,Digital numbers to reflectance,Remote sensing,Correction and composites,numpy,numpy.multiply,raster,raster,new|export,1,"Applies gain, offset and sun angle"
+dark_object_subtraction,Dark object subtraction,Remote sensing,Correction and composites,numpy,numpy.nanpercentile,raster,raster,new|export,2,Simple haze correction
+brightness_temperature,Brightness temperature,Remote sensing,Correction and composites,numpy,numpy.log,raster,raster,new|export,2,Temperature from a thermal band
+land_surface_temperature,Land surface temperature,Remote sensing,Correction and composites,numpy,numpy.log,raster+,raster,new|export,2,Temperature corrected for emissivity
+topographic_correction,Topographic correction,Remote sensing,Correction and composites,numpy,numpy.cos,raster|raster,raster,new|export,3,Reduces shading on slopes
+cloud_mask_from_quality_band,Cloud mask from quality band,Remote sensing,Correction and composites,numpy,numpy.bitwise_and,raster|raster,raster,new|export,1,Hides clouds and shadows
+median_composite,Median composite,Remote sensing,Correction and composites,numpy,numpy.nanmedian,raster+,raster,new|export,1,Cloud-free image from several dates
+best_pixel_composite,Best pixel composite,Remote sensing,Correction and composites,numpy,numpy.nanargmax,raster+,raster,new|export,2,Highest NDVI from each date
+band_composite,Band composite,Remote sensing,Correction and composites,gdal,gdalbuildvrt,raster+,raster,new|export,1,True or false colour image
+pansharpening,Pansharpening,Remote sensing,Correction and composites,gdal,gdal_pansharpen,raster|raster,raster,new|export,1,Sharper colour with a panchromatic band
+pansharpening_ihs,Pansharpening (IHS),Remote sensing,Correction and composites,opencv,cv2.cvtColor,raster|raster,raster,new|export,3,Sharpening by intensity
+radar_to_decibels,Radar to decibels,Remote sensing,Correction and composites,numpy,numpy.log10,raster,raster,new|export,2,Logarithmic backscatter
+principal_components,Principal components,Remote sensing,Transform and classify,numpy,numpy.linalg.eigh,raster,raster,new|export,1,Few bands with most information
+minimum_noise_fraction,Minimum noise fraction,Remote sensing,Transform and classify,scipy,scipy.linalg.eigh,raster,raster,new|export,3,Orders bands by noise
+independent_components,Independent components,Remote sensing,Transform and classify,numpy,numpy.linalg.svd,raster,raster,new|export,3,Separates mixed signals
+tasseled_cap,Tasseled cap,Remote sensing,Transform and classify,numpy,numpy.tensordot,raster,raster,new|export,2,"Brightness, greenness and wetness"
+unsupervised_classification,Unsupervised classification,Remote sensing,Transform and classify,scipy,scipy.cluster.vq.kmeans2,raster,raster,new|export,1,K-means classes
+training_signatures,Training signatures,Remote sensing,Transform and classify,numpy,numpy.cov,raster|vector,table,new|export,2,Class statistics from samples
+maximum_likelihood_classification,Maximum likelihood classification,Remote sensing,Transform and classify,numpy,numpy.linalg.inv,raster|vector,raster,new|export,1,Classes by probability
+minimum_distance_classification,Minimum distance classification,Remote sensing,Transform and classify,scipy,scipy.spatial.distance.cdist,raster|vector,raster,new|export,2,Closest class average
+mahalanobis_classification,Mahalanobis classification,Remote sensing,Transform and classify,scipy,scipy.spatial.distance.cdist,raster|vector,raster,new|export,3,Distance scaled by spread
+spectral_angle_mapper,Spectral angle mapper,Remote sensing,Transform and classify,numpy,numpy.arccos,raster|vector,raster,new|export,2,Classes by spectral shape
+random_forest_classification,Random forest classification,Remote sensing,Transform and classify,sklearn,sklearn.ensemble.RandomForestClassifier,raster|vector,raster,new|export,1,Many decision trees
+support_vector_classification,Support vector classification,Remote sensing,Transform and classify,sklearn,sklearn.svm.SVC,raster|vector,raster,new|export,2,Best separating margin
+k_nearest_classification,K nearest classification,Remote sensing,Transform and classify,sklearn,sklearn.neighbors.KNeighborsClassifier,raster|vector,raster,new|export,2,Vote of similar samples
+neural_network_classification,Neural network classification,Remote sensing,Transform and classify,sklearn,sklearn.neural_network.MLPClassifier,raster|vector,raster,new|export,3,Small neural network
+object_based_classification,Object-based classification,Remote sensing,Transform and classify,opencv,cv2.ximgproc.createSuperpixelSLIC,raster|vector,vector,new|export,2,Classes for segments
+spectral_unmixing,Spectral unmixing,Remote sensing,Transform and classify,scipy,scipy.optimize.nnls,raster|vector,raster,new|export,3,Share of each material per pixel
+change_detection_difference,Change detection (difference),Remote sensing,Transform and classify,numpy,numpy.subtract,raster|raster,raster,new|export,1,Changed pixels by a limit
+change_vector_analysis,Change vector analysis,Remote sensing,Transform and classify,numpy,numpy.arctan2,raster|raster,raster,new|export,3,Size and direction of change
+change_detection_pca,Change detection (PCA),Remote sensing,Transform and classify,numpy,numpy.linalg.eigh,raster|raster,raster,new|export,3,Change from principal components
+regression_from_samples,Regression from samples,Remote sensing,Transform and classify,sklearn,sklearn.ensemble.RandomForestRegressor,raster|vector,raster,new|export,3,Predicts a continuous value
+build_network,Build network,Network analysis,Routing,scipy,scipy.sparse.csr_matrix,vector,vector,new|export,1,Nodes and edges with costs
+shortest_path_between_points,Shortest path between points,Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector,vector,new|export,1,Fastest or shortest route
+shortest_path_from_layer_to_point,Shortest path from layer to point,Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector,vector,new|export,1,Routes to one destination
+shortest_path_from_point_to_layer,Shortest path from point to layer,Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector,vector,new|export,1,Routes to many destinations
+alternative_paths,Alternative paths,Network analysis,Routing,scipy,scipy.sparse.csgraph.yen,vector,vector,new|export,2,The K best routes
+closest_facility,Closest facility,Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector|vector,vector,new|export,1,Nearest facility over the network
+origin_and_destination_matrix,Origin and destination matrix,Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector|vector,table,new|export,1,Network costs between all pairs
+round_trip,Round trip,Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector,vector,new|export,2,Order of stops for a short tour
+service_area_lines,Service area (lines),Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector,vector,new|export,1,Roads reached within a cost
+service_area_polygons,Service area (polygons),Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector,vector,new|export,1,Area reached within a cost
+snap_points_to_network,Snap points to network,Network analysis,Routing,postgis,ST_ClosestPoint,vector|vector,vector,new|in_place|export,1,Moves points to the nearest edge
+location_allocation,Location-allocation,Network analysis,Routing,scipy,scipy.optimize.milp,vector|vector|vector,vector,new|export,3,Best places for facilities
+assign_points_to_facilities,Assign points to facilities,Network analysis,Routing,scipy,scipy.optimize.linear_sum_assignment,vector|vector,table,new|export,3,Assignment with the least cost
+network_components,Network components,Network analysis,Network structure,scipy,scipy.sparse.csgraph.connected_components,vector,vector,new|in_place|export,1,Finds separate network parts
+one_way_dead_ends,One-way dead ends,Network analysis,Network structure,scipy,scipy.sparse.csgraph.connected_components,vector,vector,new|export,2,Parts that cannot be left or reached
+minimum_spanning_network,Minimum spanning network,Network analysis,Network structure,scipy,scipy.sparse.csgraph.minimum_spanning_tree,vector,vector,new|export,2,Cheapest network joining all nodes
+maximum_flow,Maximum flow,Network analysis,Network structure,scipy,scipy.sparse.csgraph.maximum_flow,vector,table,new|export,3,Capacity between two nodes
+upstream_trace,Upstream trace,Network analysis,Network structure,scipy,scipy.sparse.csgraph.breadth_first_order,vector|vector,vector,new|export,2,Everything that flows to a point
+downstream_trace,Downstream trace,Network analysis,Network structure,scipy,scipy.sparse.csgraph.breadth_first_order,vector|vector,vector,new|export,2,Everything reached from a point
+node_degree,Node degree,Network analysis,Network structure,postgresql,GROUP BY,vector,vector,new|export,2,Number of lines at each node
+betweenness_centrality,Betweenness centrality,Network analysis,Network structure,scipy,scipy.sparse.csgraph.dijkstra,vector,vector,new|in_place|export,3,Edges used by most routes
+closeness_centrality,Closeness centrality,Network analysis,Network structure,scipy,scipy.sparse.csgraph.dijkstra,vector,vector,new|export,3,Nodes nearest to all others
+critical_links,Critical links,Network analysis,Network structure,scipy,scipy.sparse.csgraph.connected_components,vector,vector,new|export,3,Edges whose loss splits the network
+isochrone_contours,Isochrone contours,Network analysis,Network structure,scipy,scipy.interpolate.LinearNDInterpolator,vector|vector,vector,new|export,2,Lines of equal travel time
+point_cloud_information,Point cloud information,Point clouds,Manage,pdal,info,point_cloud,report,report|export,1,"Count, extent, system and fields"
+convert_point_cloud,Convert point cloud,Point clouds,Manage,pdal,translate,point_cloud,point_cloud,new|export,1,"LAS, LAZ, COPC and text"
+create_cloud_optimized_point_cloud,Create cloud optimized point cloud,Point clouds,Manage,pdal,writers.copc,point_cloud,point_cloud,new|export,1,File for fast web access
+merge_point_clouds,Merge point clouds,Point clouds,Manage,pdal,filters.merge,point_cloud+,point_cloud,new|export,1,One file from several
+tile_point_cloud,Tile point cloud,Point clouds,Manage,pdal,filters.splitter,point_cloud,point_cloud+,new|export,1,Square tiles
+split_by_point_count,Split by point count,Point clouds,Manage,pdal,filters.chipper,point_cloud,point_cloud+,new|export,3,Blocks of equal size
+split_by_field_value,Split by field value,Point clouds,Manage,pdal,filters.groupby,point_cloud,point_cloud+,new|export,3,One file per class or flight line
+split_by_return,Split by return,Point clouds,Manage,pdal,filters.returns,point_cloud,point_cloud+,new|export,3,"First, last and only returns"
+reproject_point_cloud,Reproject point cloud,Point clouds,Manage,pdal,filters.reprojection,point_cloud,point_cloud,new|export,1,Changes the coordinate system
+transform_point_cloud,Transform point cloud,Point clouds,Manage,pdal,filters.transformation,point_cloud,point_cloud,new|export,2,"Move, rotate or scale by matrix"
+assign_point_values,Assign point values,Point clouds,Manage,pdal,filters.assign,point_cloud,point_cloud,new|export,2,Sets a field by a condition
+copy_dimension,Copy dimension,Point clouds,Manage,pdal,filters.ferry,point_cloud,point_cloud,new|export,3,Copies one field to another
+sort_points,Sort points,Point clouds,Manage,pdal,filters.sort,point_cloud,point_cloud,new|export,3,Order by a field
+sort_points_spatially,Sort points spatially,Point clouds,Manage,pdal,filters.mortonorder,point_cloud,point_cloud,new|export,3,Faster access by location
+convert_gps_time,Convert GPS time,Point clouds,Manage,pdal,filters.gpstimeconvert,point_cloud,point_cloud,new|export,3,Between GPS time standards
+point_cloud_boundary,Point cloud boundary,Point clouds,Manage,pdal,filters.hexbin,point_cloud,vector,new|export,1,Outline of the points
+point_cloud_statistics,Point cloud statistics,Point clouds,Manage,pdal,filters.stats,point_cloud,report,report|export,1,Summary of each field
+clip_point_cloud,Clip point cloud,Point clouds,Filter and thin,pdal,filters.crop,point_cloud|vector,point_cloud,new|export,1,Points inside polygons or a box
+filter_by_expression,Filter by expression,Point clouds,Filter and thin,pdal,filters.expression,point_cloud,point_cloud,new|export,1,Points that meet a condition
+filter_by_class,Filter by class,Point clouds,Filter and thin,pdal,filters.expression,point_cloud,point_cloud,new|export,1,Keeps chosen classes
+thin_by_distance,Thin by distance,Point clouds,Filter and thin,pdal,filters.sample,point_cloud,point_cloud,new|export,1,Minimum spacing between points
+thin_by_step,Thin by step,Point clouds,Filter and thin,pdal,filters.decimation,point_cloud,point_cloud,new|export,1,Keeps every Nth point
+thin_by_grid,Thin by grid,Point clouds,Filter and thin,pdal,filters.griddecimation,point_cloud,point_cloud,new|export,2,One point per cell
+thin_by_voxel,Thin by voxel,Point clouds,Filter and thin,pdal,filters.voxeldownsize,point_cloud,point_cloud,new|export,2,One point per cube
+nearest_to_voxel_centroid,Nearest to voxel centroid,Point clouds,Filter and thin,pdal,filters.voxelcentroidnearestneighbor,point_cloud,point_cloud,new|export,3,Real point per cube
+farthest_point_sampling,Farthest point sampling,Point clouds,Filter and thin,pdal,filters.fps,point_cloud,point_cloud,new|export,3,Even sample of a set size
+first_or_last_points,First or last points,Point clouds,Filter and thin,pdal,filters.head|filters.tail,point_cloud,point_cloud,new|export,3,A part of the file
+remove_outliers,Remove outliers,Point clouds,Filter and thin,pdal,filters.outlier,point_cloud,point_cloud,new|export,1,Marks or drops isolated points
+mark_low_noise,Mark low noise,Point clouds,Filter and thin,pdal,filters.elm,point_cloud,point_cloud,new|export,2,Points far below the ground
+remove_statistical_extremes,Remove statistical extremes,Point clouds,Filter and thin,pdal,filters.iqr,point_cloud,point_cloud,new|export,3,Values outside the quartile range
+remove_by_median_deviation,Remove by median deviation,Point clouds,Filter and thin,pdal,filters.mad,point_cloud,point_cloud,new|export,3,Values far from the median
+filter_by_elevation_raster,Filter by elevation raster,Point clouds,Filter and thin,pdal,filters.dem,point_cloud|raster,point_cloud,new|export,3,Points near a terrain surface
+classify_ground_smrf,Classify ground (SMRF),Point clouds,Classify,pdal,filters.smrf,point_cloud,point_cloud,new|export,1,Recommended ground filter
+classify_ground_pmf,Classify ground (PMF),Point clouds,Classify,pdal,filters.pmf,point_cloud,point_cloud,new|export,2,Morphological ground filter
+classify_ground_cloth,Classify ground (cloth),Point clouds,Classify,pdal,filters.csf,point_cloud,point_cloud,new|export,2,Cloth simulation ground filter
+classify_ground_skewness,Classify ground (skewness),Point clouds,Classify,pdal,filters.skewnessbalancing,point_cloud,point_cloud,new|export,3,Ground filter without settings
+height_above_ground,Height above ground,Point clouds,Classify,pdal,filters.hag_nn,point_cloud,point_cloud,new|export,1,Height from nearest ground points
+height_above_ground_triangles,Height above ground (triangles),Point clouds,Classify,pdal,filters.hag_delaunay,point_cloud,point_cloud,new|export,2,Height from triangulated ground
+height_above_terrain_raster,Height above terrain raster,Point clouds,Classify,pdal,filters.hag_dem,point_cloud|raster,point_cloud,new|export,2,Height from an elevation raster
+classify_from_polygons,Classify from polygons,Point clouds,Classify,pdal,filters.overlay,point_cloud|vector,point_cloud,new|export,2,Copies a value from polygons
+clean_classification,Clean classification,Point clouds,Classify,pdal,filters.neighborclassifier,point_cloud,point_cloud,new|export,2,Majority vote of neighbours
+segment_trees,Segment trees,Point clouds,Classify,pdal,filters.litree,point_cloud,point_cloud,new|export,1,Number for each tree
+cluster_points,Cluster points,Point clouds,Classify,pdal,filters.cluster,point_cloud,point_cloud,new|export,2,Groups by distance
+cluster_points_dbscan,Cluster points (DBSCAN),Point clouds,Classify,pdal,filters.dbscan,point_cloud,point_cloud,new|export,2,Groups by density
+cluster_points_k_means,Cluster points (k-means),Point clouds,Classify,pdal,filters.lloydkmeans,point_cloud,point_cloud,new|export,3,A set number of groups
+normals_and_curvature,Normals and curvature,Point clouds,Point features,pdal,filters.normal,point_cloud,point_cloud,new|export,2,Surface direction at each point
+covariance_features,Covariance features,Point clouds,Point features,pdal,filters.covariancefeatures,point_cloud,point_cloud,new|export,3,"Linearity, planarity and scattering"
+coplanar_points,Coplanar points,Point clouds,Point features,pdal,filters.approximatecoplanar,point_cloud,point_cloud,new|export,2,Likely roofs and walls
+point_density_field,Point density field,Point clouds,Point features,pdal,filters.radialdensity,point_cloud,point_cloud,new|export,2,Density around each point
+local_outlier_factor,Local outlier factor,Point clouds,Point features,pdal,filters.lof,point_cloud,point_cloud,new|export,3,How isolated each point is
+neighbour_distance,Neighbour distance,Point clouds,Point features,pdal,filters.nndistance,point_cloud,point_cloud,new|export,3,Distance to the nearest points
+plane_fit,Plane fit,Point clouds,Point features,pdal,filters.planefit,point_cloud,point_cloud,new|export,3,Deviation from a local plane
+smooth_heights,Smooth heights,Point clouds,Point features,pdal,filters.zsmooth,point_cloud,point_cloud,new|export,3,Average height of neighbours
+colour_points_from_raster,Colour points from raster,Point clouds,Point features,pdal,filters.colorization,point_cloud|raster,point_cloud,new|export,1,Colours from an orthophoto
+colour_points_by_value,Colour points by value,Point clouds,Point features,pdal,filters.colorinterp,point_cloud,point_cloud,new|export,2,Colour ramp on a field
+align_point_clouds_icp,Align point clouds (ICP),Point clouds,Register,pdal,filters.icp,point_cloud|point_cloud,point_cloud,new|export,2,Fits one cloud to another
+align_point_clouds_cpd,Align point clouds (CPD),Point clouds,Register,pdal,filters.cpd,point_cloud|point_cloud,point_cloud,new|export,3,Fit with optional deformation
+straighten_along_line,Straighten along line,Point clouds,Register,pdal,filters.straighten,point_cloud|vector,point_cloud,new|export,3,Unrolls points along an axis
+terrain_model_from_points,Terrain model from points,Point clouds,Derive,pdal,writers.gdal,point_cloud,raster,new|export,1,Elevation of ground points
+surface_model_from_points,Surface model from points,Point clouds,Derive,pdal,writers.gdal,point_cloud,raster,new|export,1,Elevation of highest points
+intensity_image,Intensity image,Point clouds,Derive,pdal,writers.gdal,point_cloud,raster,new|export,2,Raster of reflection strength
+point_density_raster,Point density raster,Point clouds,Derive,pdal,writers.gdal,point_cloud,raster,new|export,1,Points per cell
+triangulated_terrain_model,Triangulated terrain model,Point clouds,Derive,pdal,filters.faceraster,point_cloud,raster,new|export,2,Elevation from triangles
+points_to_vector_layer,Points to vector layer,Point clouds,Derive,pdal,writers.ogr,point_cloud,vector,new|export,2,Point features with heights
+mesh_from_points,Mesh from points,Point clouds,Derive,pdal,filters.delaunay,point_cloud,file,export,3,Triangulated surface file
+mesh_from_points_poisson,Mesh from points (Poisson),Point clouds,Derive,pdal,filters.poisson,point_cloud,file,export,3,Closed smooth surface file
+contours_from_points,Contours from points,Point clouds,Derive,gdal,gdal_contour,point_cloud,vector,new|export,2,Height lines from ground points
+point_cloud_profile,Point cloud profile,Point clouds,Derive,numpy,numpy.dot,point_cloud|vector,table,new|export,2,Points along a section line
+compare_point_clouds,Compare point clouds,Point clouds,Derive,scipy,scipy.spatial.cKDTree,point_cloud|point_cloud,point_cloud,new|export,2,Distance between two surveys
+building_footprints_from_points,Building footprints from points,Point clouds,Derive,postgis,ST_ConcaveHull,point_cloud,vector,new|export,3,Outlines of roof points
+extrude,Extrude,3D,Solids and surfaces,sfcgal,CG_Extrude,vector,vector,new|export,1,Polygons to blocks by height
+extrude_with_roof,Extrude with roof,3D,Solids and surfaces,sfcgal,CG_ExtrudeStraightSkeleton,vector,vector,new|export,2,Building with a hipped roof
+triangulate_surface,Triangulate surface,3D,Solids and surfaces,sfcgal,CG_Tesselate,vector,vector,new|export,2,Surface as triangles
+3d_area,3D area,3D,Solids and surfaces,sfcgal,CG_3DArea,vector,vector,new|in_place|export,2,Area of sloped surfaces
+volume,Volume,3D,Solids and surfaces,sfcgal,CG_Volume,vector,vector,new|in_place|export,2,Volume of closed solids
+make_solid,Make solid,3D,Solids and surfaces,sfcgal,CG_MakeSolid,vector,vector,new|in_place|export,3,Marks a closed surface as a solid
+3d_intersection,3D intersection,3D,Solids and surfaces,sfcgal,CG_3DIntersection,vector|vector,vector,new|export,3,Shared part of solids
+3d_difference,3D difference,3D,Solids and surfaces,sfcgal,CG_3DDifference,vector|vector,vector,new|export,3,Removes one solid from another
+3d_union,3D union,3D,Solids and surfaces,sfcgal,CG_3DUnion,vector|vector,vector,new|export,3,Joins solids
+check_planar,Check planar,3D,Solids and surfaces,sfcgal,CG_IsPlanar,vector,vector,new|in_place|export,3,Whether a surface is flat
+3d_convex_hull,3D convex hull,3D,Solids and surfaces,sfcgal,CG_3DConvexHull,vector,vector,new|export,3,Solid around 3D points
+3d_distance,3D distance,3D,3D geometry,postgis,ST_3DDistance,vector|vector,table,new|export,2,Distance including height
+3d_shortest_line,3D shortest line,3D,3D geometry,postgis,ST_3DShortestLine,vector|vector,vector,new|export,3,Shortest connection in space
+3d_within_distance,3D within distance,3D,3D geometry,postgis,ST_3DDWithin,vector|vector,vector,new|export,3,Features close in space
+rotate_in_3d,Rotate in 3D,3D,3D geometry,postgis,ST_RotateX|ST_RotateY|ST_RotateZ,vector,vector,new|in_place|export,3,Rotation around an axis
+3d_centroid,3D centroid,3D,3D geometry,postgis,ST_3DCentroid,vector,vector,new|export,3,Centre in space
+3d_line_interpolation,3D line interpolation,3D,3D geometry,postgis,ST_3DLineInterpolatePoint,vector,vector,new|export,3,Point along a 3D line
+drape_on_triangles,Drape on triangles,3D,3D geometry,postgis,ST_Drape,vector|vector,vector,new|export,3,Heights from a triangulated surface
+building_heights_from_rasters,Building heights from rasters,3D,3D geometry,numpy,numpy.bincount,vector|raster,vector,new|in_place|export,1,Roof minus ground height
+export_3d_model,Export 3D model,3D,3D geometry,postgis,ST_AsX3D,vector,file,export,3,X3D file for viewers
+reproject_vector,Reproject vector,Projections,Coordinate systems,postgis,ST_Transform,vector,vector,new|in_place|export,1,Converts a layer to another system
+assign_vector_projection,Assign vector projection,Projections,Coordinate systems,postgis,ST_SetSRID,vector,vector,new|in_place|export,1,Corrects a wrong system
+transform_with_pipeline,Transform with pipeline,Projections,Coordinate systems,postgis,ST_TransformPipeline,vector,vector,new|export,2,A chosen PROJ operation
+find_projection,Find projection,Projections,Coordinate systems,pyproj,pyproj.database.query_crs_info|pyproj.Transformer,vector|vector,report,report|export,1,Systems that fit the location
+projection_details,Projection details,Projections,Coordinate systems,postgis,postgis_srs,none,report,report|export,2,Definition of a system
+reproject_raster,Reproject raster,Projections,Coordinate systems,gdal,gdalwarp,raster,raster,new|export,1,Converts a raster to another system
+assign_raster_projection,Assign raster projection,Projections,Coordinate systems,gdal,gdal_translate,raster,raster,new|in_place|export,1,Corrects a wrong system
+extract_raster_projection,Extract raster projection,Projections,Coordinate systems,gdal,gdalsrsinfo,raster,file,export,2,System as WKT or PROJ text
+transform_coordinate_table,Transform coordinate table,Projections,Coordinate systems,pyproj,pyproj.Transformer,table,table,new|in_place|export,1,Converts coordinate columns
+best_local_projection,Best local projection,Projections,Coordinate systems,pyproj,pyproj.database.query_crs_info|pyproj.Proj.get_factors,vector,report,report|export,1,Suggests UTM or a national system
+scale_distortion_raster,Scale distortion raster,Projections,Coordinate systems,pyproj,pyproj.Proj.get_factors,vector,raster,new|export,3,Distortion of a projection
+fit_coordinates_to_control_points,Fit coordinates to control points,Projections,Coordinate systems,numpy,numpy.linalg.lstsq,vector|table,vector,new|export,2,Helmert or affine fit with errors
+grid_shift_transformation,Grid shift transformation,Projections,Coordinate systems,ogr,ogr2ogr,vector,vector,new|export,2,Uses a national grid file
+split_at_antimeridian,Split at antimeridian,Projections,Coordinate systems,postgis,ST_Split,vector,vector,new|in_place|export,3,Cuts lines at 180 degrees
+import_vector_file,Import vector file,"Import, export and web",Import,ogr,ogr2ogr,file,vector,new|export,1,"GeoPackage, Shapefile, KML and more"
+import_csv_with_coordinates,Import CSV with coordinates,"Import, export and web",Import,postgis,COPY|ST_MakePoint,file,vector,new|export,1,Points from a text file
+import_table,Import table,"Import, export and web",Import,postgresql,COPY|ogr2ogr,file,table,new|export,1,"CSV, Excel or DBF without geometry"
+import_dxf,Import DXF,"Import, export and web",Import,ogr,ogr2ogr,file,vector,new|export,1,CAD layers and blocks
+import_gpx,Import GPX,"Import, export and web",Import,ogr,ogr2ogr,file,vector,new|export,1,"Tracks, routes and waypoints"
+import_openstreetmap_file,Import OpenStreetMap file,"Import, export and web",Import,ogr,ogr2ogr,file,vector,new|export,1,"Points, lines and areas from PBF"
+import_from_wfs,Import from WFS,"Import, export and web",Import,ogr,ogr2ogr,none,vector,new|export,1,Features from a map service
+import_from_ogc_api,Import from OGC API,"Import, export and web",Import,ogr,ogr2ogr,none,vector,new|export,1,Features from a modern service
+import_from_arcgis_service,Import from ArcGIS service,"Import, export and web",Import,ogr,ogr2ogr,url,vector,new|export,2,Features from a feature server
+import_from_wms,Import from WMS,"Import, export and web",Import,gdal,gdal_translate,url,raster,new|export,2,Image of a map service
+import_from_wmts,Import from WMTS,"Import, export and web",Import,gdal,gdal_translate,url,raster,new|export,2,Image from map tiles
+import_from_wcs,Import from WCS,"Import, export and web",Import,gdal,gdal_translate,url,raster,new|export,3,Raster data from a service
+import_from_url,Import from URL,"Import, export and web",Import,ogr,ogr2ogr,none,vector,new|export,1,A file on the web
+import_citygml,Import CityGML,"Import, export and web",Import,ogr,ogr2ogr,file,vector,new|export,3,3D city models
+import_raster_file,Import raster file,"Import, export and web",Import,gdal,gdal_translate,file,raster,new|export,1,GeoTIFF and other images
+list_layers_in_file,List layers in file,"Import, export and web",Import,ogr,ogrinfo,file,report,report|export,1,Contents before importing
+export_to_geopackage,Export to GeoPackage,"Import, export and web",Export,ogr,ogr2ogr,vector+,file,export,1,One or more layers in one file
+export_to_shapefile,Export to Shapefile,"Import, export and web",Export,ogr,ogr2ogr,vector,file,export,1,"Zipped, with shortened names"
+export_to_geojson,Export to GeoJSON,"Import, export and web",Export,ogr,ogr2ogr,vector,file,export,1,Text format for the web
+export_to_kml,Export to KML,"Import, export and web",Export,ogr,ogr2ogr,vector,file,export,1,For Google Earth
+export_to_gml,Export to GML,"Import, export and web",Export,ogr,ogr2ogr,vector,file,export,2,Standard XML exchange
+export_to_flatgeobuf,Export to FlatGeobuf,"Import, export and web",Export,ogr,ogr2ogr,vector,file,export,2,Fast binary format
+export_to_geoparquet,Export to GeoParquet,"Import, export and web",Export,ogr,ogr2ogr,vector,file,export,2,Columns for big data
+export_to_dxf,Export to DXF,"Import, export and web",Export,ogr,ogr2ogr,vector,file,export,1,For CAD programs
+export_to_gpx,Export to GPX,"Import, export and web",Export,ogr,ogr2ogr,vector,file,export,2,For GPS devices
+export_to_mapinfo,Export to MapInfo,"Import, export and web",Export,ogr,ogr2ogr,vector,file,export,3,TAB or MIF
+export_to_spatialite,Export to SpatiaLite,"Import, export and web",Export,ogr,ogr2ogr,vector,file,export,3,SQLite with geometry
+export_to_svg,Export to SVG,"Import, export and web",Export,postgis,ST_AsSVG,vector,file,export,3,Drawing for graphics programs
+export_to_csv,Export to CSV,"Import, export and web",Export,postgresql,COPY,table,file,export,1,"Attributes, with optional coordinates"
+export_to_excel,Export to Excel,"Import, export and web",Export,ogr,ogr2ogr,table,file,export,1,XLSX workbook
+export_to_opendocument,Export to OpenDocument,"Import, export and web",Export,ogr,ogr2ogr,table,file,export,3,ODS workbook
+export_to_sql,Export to SQL,"Import, export and web",Export,ogr,ogr2ogr,table,file,export,2,PostgreSQL dump
+export_selected_layers,Export selected layers,"Import, export and web",Export,ogr,ogr2ogr,vector+,file,export,1,Several layers as one archive
+raster_to_web_tiles,Raster to web tiles,"Import, export and web",Tiles,gdal,gdal2tiles,raster,file,export,2,Folder of XYZ images
+raster_to_mbtiles,Raster to MBTiles,"Import, export and web",Tiles,gdal,gdal_translate,raster,file,export,2,Tiles in one file
+vector_to_web_tiles,Vector to web tiles,"Import, export and web",Tiles,ogr,ogr2ogr,vector,file,export,2,Folder of vector tiles
+vector_to_mbtiles,Vector to MBTiles,"Import, export and web",Tiles,ogr,ogr2ogr,vector,file,export,2,Vector tiles in one file
+tile_coverage,Tile coverage,"Import, export and web",Tiles,postgis,ST_TileEnvelope,vector,table,new|export,3,Tiles needed for a layer
+layer_report,Layer report,"Import, export and web",Reports and charts,postgis,ST_Extent,vector,report,report|export,1,"Fields, counts, extent and types"
+bar_chart,Bar chart,"Import, export and web",Reports and charts,numpy,numpy.bincount,table,report,report|export,1,Totals per category
+histogram,Histogram,"Import, export and web",Reports and charts,numpy,numpy.histogram,table,report,report|export,1,Distribution of a field
+scatter_plot,Scatter plot,"Import, export and web",Reports and charts,numpy,numpy.polyfit,table,report,report|export,1,Two fields with a trend line
+box_plot,Box plot,"Import, export and web",Reports and charts,numpy,numpy.percentile,table,report,report|export,2,Spread per category
+time_series_chart,Time series chart,"Import, export and web",Reports and charts,postgresql,date_trunc,table,report,report|export,1,Values over time
+pie_chart,Pie chart,"Import, export and web",Reports and charts,numpy,numpy.bincount,table,report,report|export,3,Shares per category
+polar_plot,Polar plot,"Import, export and web",Reports and charts,numpy,numpy.histogram,table,report,report|export,3,Values by direction
+raster_band_scatter_plot,Raster band scatter plot,"Import, export and web",Reports and charts,numpy,numpy.histogram2d,raster,report,report|export,3,Two bands against each other
+map_to_image,Map to image,"Import, export and web",Reports and charts,gdal,gdal_translate,vector+,file,export,2,Current map as a georeferenced image
+vacuum_and_analyze,Vacuum and analyze,Database,Maintenance,postgresql,VACUUM,table,table,in_place,2,Frees space and updates statistics
+analyze_table,Analyze table,Database,Maintenance,postgresql,ANALYZE,table,table,in_place,2,Updates statistics for the planner
+rebuild_indexes,Rebuild indexes,Database,Maintenance,postgresql,REINDEX,table,table,in_place,2,Repairs bloated indexes
+cluster_by_index,Cluster by index,Database,Maintenance,postgresql,CLUSTER,table,table,in_place,3,Stores rows in index order
+table_size_report,Table size report,Database,Maintenance,postgresql,pg_total_relation_size,table,report,report|export,1,Space used by data and indexes
+index_usage_report,Index usage report,Database,Maintenance,postgresql,pg_stat_user_indexes,table,report,report|export,3,Indexes that are not used
+explain_query,Explain query,Database,Maintenance,postgresql,EXPLAIN,table+,report,report|export,3,How a query is executed
+check_stored_geometry_types,Check stored geometry types,Database,Maintenance,postgis,ST_GeometryType,vector,report,report|export,2,Types and systems in a layer
+set_geometry_type,Set geometry type,Database,Maintenance,postgis,UpdateGeometrySRID,vector,vector,in_place,3,Fixes the registered type
+database_extensions_report,Database extensions report,Database,Maintenance,postgis,PostGIS_Full_Version,none,report,report|export,2,Versions of the server parts
+add_not_null_rule,Add not-null rule,Database,Constraints and views,postgresql,ALTER TABLE ALTER COLUMN,table,table,in_place,3,A field must have a value
+add_check_rule,Add check rule,Database,Constraints and views,postgresql,ALTER TABLE ADD CONSTRAINT,table,table,in_place,3,Values must meet a condition
+add_foreign_key,Add foreign key,Database,Constraints and views,postgresql,ALTER TABLE ADD CONSTRAINT,table|table,table,in_place,3,Links two tables
+create_view_layer,Create view layer,Database,Constraints and views,postgresql,CREATE VIEW,table+,vector,new|export,2,Layer that follows its source
+create_stored_view,Create stored view,Database,Constraints and views,postgresql,CREATE MATERIALIZED VIEW,table+,vector,new|export,2,Fast copy of a query
+refresh_stored_view,Refresh stored view,Database,Constraints and views,postgresql,REFRESH MATERIALIZED VIEW,vector,vector,in_place,2,Updates the copy
+back_up_layer,Back up layer,Database,Constraints and views,postgresql,pg_dump,table,file,export,2,Restorable copy of one layer
+duplicate_layer,Duplicate layer,Database,Constraints and views,postgresql,CREATE TABLE AS,table,table,new|export,1,Copy on the server
+add_change_history,Add change history,Database,Constraints and views,postgresql,CREATE TRIGGER,table,table,in_place,3,Records who changed what
+split_training_and_test_data,Split training and test data,Machine learning,Prepare data,sklearn,sklearn.model_selection.train_test_split,table,table+,new|export,1,Random or balanced split of samples
+split_samples_by_area,Split samples by area,Machine learning,Prepare data,sklearn,sklearn.model_selection.GroupKFold,vector,vector,new|in_place|export,2,Keeps nearby samples in the same part
+extract_training_pixels,Extract training pixels,Machine learning,Prepare data,rasterio,rasterio.sample.sample_gen,raster+|vector,table,new|export,1,Band values under labelled features
+balance_classes,Balance classes,Machine learning,Prepare data,sklearn,sklearn.utils.resample,table,table,new|export,2,Equal number of samples per class
+scale_features,Scale features,Machine learning,Prepare data,sklearn,sklearn.preprocessing.StandardScaler,table,table,new|in_place|export,2,Same range or spread for all fields
+encode_categories,Encode categories,Machine learning,Prepare data,sklearn,sklearn.preprocessing.OrdinalEncoder,table,table,new|in_place|export,2,Numbers for text categories
+impute_missing_values,Impute missing values,Machine learning,Prepare data,sklearn,sklearn.impute.KNNImputer,table,table,new|in_place|export,2,Fills gaps from similar rows
+select_important_features,Select important features,Machine learning,Prepare data,sklearn,sklearn.feature_selection.mutual_info_classif,table,table,new|export,2,Keeps fields that help to predict
+interaction_features,Interaction features,Machine learning,Prepare data,sklearn,sklearn.preprocessing.PolynomialFeatures,table,table,new|export,3,Products and powers of fields
+neighbourhood_features,Neighbourhood features,Machine learning,Prepare data,scipy,scipy.spatial.cKDTree,vector,vector,new|in_place|export,2,Statistics of nearby features as fields
+raster_window_features,Raster window features,Machine learning,Prepare data,scipy,scipy.ndimage.generic_filter,raster,raster,new|export,2,"Mean, spread and texture as bands"
+export_training_chips,Export training chips,Machine learning,Prepare data,gdal,gdal_translate,raster|vector,file,export,2,Image tiles with labels for deep learning
+augment_training_chips,Augment training chips,Machine learning,Prepare data,opencv,cv2.warpAffine,file,file,export,3,"Rotated, flipped and recoloured copies"
+train_random_forest_classifier,Train random forest classifier,Machine learning,Train a classifier,sklearn,sklearn.ensemble.RandomForestClassifier,table,model,new|export,1,Robust choice for most data
+train_gradient_boosting_classifier,Train gradient boosting classifier,Machine learning,Train a classifier,sklearn,sklearn.ensemble.HistGradientBoostingClassifier,table,model,new|export,1,Accurate and fast on large tables
+train_extra_trees_classifier,Train extra trees classifier,Machine learning,Train a classifier,sklearn,sklearn.ensemble.ExtraTreesClassifier,table,model,new|export,3,"Faster, more random forest"
+train_decision_tree,Train decision tree,Machine learning,Train a classifier,sklearn,sklearn.tree.DecisionTreeClassifier,table,model,new|export,2,Rules that people can read
+train_support_vector_classifier,Train support vector classifier,Machine learning,Train a classifier,sklearn,sklearn.svm.SVC,table,model,new|export,2,Good with few samples
+train_nearest_neighbour_classifier,Train nearest neighbour classifier,Machine learning,Train a classifier,sklearn,sklearn.neighbors.KNeighborsClassifier,table,model,new|export,2,Vote of the most similar samples
+train_logistic_regression,Train logistic regression,Machine learning,Train a classifier,sklearn,sklearn.linear_model.LogisticRegression,table,model,new|export,1,Simple model with probabilities
+train_naive_bayes_classifier,Train naive Bayes classifier,Machine learning,Train a classifier,sklearn,sklearn.naive_bayes.GaussianNB,table,model,new|export,3,Very fast baseline
+train_neural_network_classifier,Train neural network classifier,Machine learning,Train a classifier,sklearn,sklearn.neural_network.MLPClassifier,table,model,new|export,2,Small neural network for tables
+train_text_classifier,Train text classifier,Machine learning,Train a classifier,sklearn,sklearn.feature_extraction.text.TfidfVectorizer,table,model,new|export,3,Categories from names or descriptions
+combine_classifiers,Combine classifiers,Machine learning,Train a classifier,sklearn,sklearn.ensemble.VotingClassifier,model+,model,new|export,3,Vote of several models
+train_random_forest_regression,Train random forest regression,Machine learning,Train a regression,sklearn,sklearn.ensemble.RandomForestRegressor,table,model,new|export,1,Predicts numbers with many trees
+train_gradient_boosting_regression,Train gradient boosting regression,Machine learning,Train a regression,sklearn,sklearn.ensemble.HistGradientBoostingRegressor,table,model,new|export,1,Accurate prediction of numbers
+train_ridge_or_lasso_regression,Train ridge or lasso regression,Machine learning,Train a regression,sklearn,sklearn.linear_model.ElasticNet,table,model,new|export,2,Linear model for related fields
+train_support_vector_regression,Train support vector regression,Machine learning,Train a regression,sklearn,sklearn.svm.SVR,table,model,new|export,3,Smooth prediction from few samples
+train_neural_network_regression,Train neural network regression,Machine learning,Train a regression,sklearn,sklearn.neural_network.MLPRegressor,table,model,new|export,3,Neural network that predicts numbers
+train_gaussian_process,Train Gaussian process,Machine learning,Train a regression,sklearn,sklearn.gaussian_process.GaussianProcessRegressor,table,model,new|export,3,Prediction with its uncertainty
+train_quantile_regression,Train quantile regression,Machine learning,Train a regression,sklearn,sklearn.linear_model.QuantileRegressor,table,model,new|export,3,"Predicts a range, not only a mean"
+train_forecast_model,Train forecast model,Machine learning,Train a regression,sklearn,sklearn.ensemble.HistGradientBoostingRegressor,table,model,new|export,2,Next values of a time series
+predict_to_layer_or_table,Predict to layer or table,Machine learning,Predict,sklearn,sklearn.pipeline.Pipeline.predict,table|model,table,new|in_place|export,1,Writes predictions to a field
+predict_to_raster,Predict to raster,Machine learning,Predict,sklearn,sklearn.pipeline.Pipeline.predict,raster+|model,raster,new|export,1,Prediction for each pixel
+predict_class_probabilities,Predict class probabilities,Machine learning,Predict,sklearn,sklearn.pipeline.Pipeline.predict_proba,table|model,table,new|in_place|export,2,Probability of each class
+prediction_uncertainty_raster,Prediction uncertainty raster,Machine learning,Predict,sklearn,sklearn.pipeline.Pipeline.predict_proba,raster+|model,raster,new|export,3,Where the model is not sure
+forecast_time_series,Forecast time series,Machine learning,Predict,sklearn,sklearn.pipeline.Pipeline.predict,table|model,table,new|export,2,Future values with a trained model
+area_where_the_model_applies,Area where the model applies,Machine learning,Predict,sklearn,sklearn.neighbors.NearestNeighbors,raster+|table,raster,new|export,3,Pixels similar to the training data
+evaluate_classifier,Evaluate classifier,Machine learning,Evaluate and explain,sklearn,sklearn.metrics.classification_report,table|model,report,report|export,1,"Accuracy, precision and recall per class"
+confusion_matrix,Confusion matrix,Machine learning,Evaluate and explain,sklearn,sklearn.metrics.confusion_matrix,table|model,report,report|export,1,Which classes are mixed up
+evaluate_regression,Evaluate regression,Machine learning,Evaluate and explain,sklearn,sklearn.metrics.root_mean_squared_error,table|model,report,report|export,1,Error and explained variance
+roc_curve,ROC curve,Machine learning,Evaluate and explain,sklearn,sklearn.metrics.roc_curve,table|model,report,report|export,2,Quality at every threshold
+cross_validation,Cross-validation,Machine learning,Evaluate and explain,sklearn,sklearn.model_selection.cross_validate,table|model,report,report|export,1,Quality on several splits
+spatial_cross_validation,Spatial cross-validation,Machine learning,Evaluate and explain,sklearn,sklearn.model_selection.GroupKFold,vector|model,report,report|export,2,Honest quality for data in space
+feature_importance,Feature importance,Machine learning,Evaluate and explain,sklearn,sklearn.inspection.permutation_importance,table|model,report,report|export,1,Which fields matter most
+partial_dependence,Partial dependence,Machine learning,Evaluate and explain,sklearn,sklearn.inspection.partial_dependence,table|model,report,report|export,3,Effect of one field on the result
+learning_curve,Learning curve,Machine learning,Evaluate and explain,sklearn,sklearn.model_selection.learning_curve,table|model,report,report|export,3,Whether more samples would help
+tune_model_settings,Tune model settings,Machine learning,Evaluate and explain,sklearn,sklearn.model_selection.RandomizedSearchCV,table|model,model,new|export,2,Searches the best settings
+compare_models,Compare models,Machine learning,Evaluate and explain,sklearn,sklearn.model_selection.cross_val_score,table|model+,report,report|export,2,The same test for several models
+map_of_prediction_errors,Map of prediction errors,Machine learning,Evaluate and explain,numpy,numpy.subtract,vector|model,vector,new|export,2,Where the model is wrong
+gaussian_mixture_clusters,Gaussian mixture clusters,Machine learning,Groups and anomalies,sklearn,sklearn.mixture.GaussianMixture,table,table,new|in_place|export,2,Overlapping groups with probabilities
+hdbscan_clustering,HDBSCAN clustering,Machine learning,Groups and anomalies,sklearn,sklearn.cluster.HDBSCAN,vector,vector,new|in_place|export,1,Clusters of different density
+optics_clustering,OPTICS clustering,Machine learning,Groups and anomalies,sklearn,sklearn.cluster.OPTICS,vector,vector,new|in_place|export,3,Clusters by reachability
+regions_of_similar_neighbours,Regions of similar neighbours,Machine learning,Groups and anomalies,sklearn,sklearn.cluster.AgglomerativeClustering,vector,vector,new|in_place|export,2,Connected regions with similar values
+cluster_large_rasters,Cluster large rasters,Machine learning,Groups and anomalies,sklearn,sklearn.cluster.MiniBatchKMeans,raster,raster,new|export,2,K-means in small portions
+find_number_of_clusters,Find number of clusters,Machine learning,Groups and anomalies,sklearn,sklearn.metrics.silhouette_score,table,report,report|export,2,Compares several cluster counts
+detect_anomalies,Detect anomalies,Machine learning,Groups and anomalies,sklearn,sklearn.ensemble.IsolationForest,table,table,new|in_place|export,1,Unusual rows across many fields
+detect_local_outliers,Detect local outliers,Machine learning,Groups and anomalies,sklearn,sklearn.neighbors.LocalOutlierFactor,table,table,new|in_place|export,2,Rows unlike their neighbours
+detect_raster_anomalies,Detect raster anomalies,Machine learning,Groups and anomalies,sklearn,sklearn.covariance.EllipticEnvelope,raster,raster,new|export,3,Pixels unlike the background
+reduce_to_two_dimensions,Reduce to two dimensions,Machine learning,Groups and anomalies,sklearn,sklearn.manifold.TSNE,table,table,new|export,3,Similar rows close together in a plot
+factorize_into_parts,Factorize into parts,Machine learning,Groups and anomalies,sklearn,sklearn.decomposition.NMF,table,table,new|export,3,Additive components of positive values
+segment_image,Segment image,Machine learning,Deep learning on images,onnxruntime,onnxruntime.InferenceSession,raster|model,raster,new|export,1,A class for each pixel
+detect_objects,Detect objects,Machine learning,Deep learning on images,onnxruntime,onnxruntime.InferenceSession,raster|model,vector,new|export,1,Boxes or outlines of objects
+extract_buildings,Extract buildings,Machine learning,Deep learning on images,onnxruntime,onnxruntime.InferenceSession,raster|model,vector,new|export,2,Building outlines from images
+extract_roads,Extract roads,Machine learning,Deep learning on images,onnxruntime,onnxruntime.InferenceSession,raster|model,vector,new|export,2,Road lines from images
+detect_tree_crowns,Detect tree crowns,Machine learning,Deep learning on images,onnxruntime,onnxruntime.InferenceSession,raster|model,vector,new|export,2,Outline of each tree
+segment_with_points_or_boxes,Segment with points or boxes,Machine learning,Deep learning on images,onnxruntime,onnxruntime.InferenceSession,raster|vector|model,vector,new|export,2,Outline of the object you mark
+detect_changes_with_a_network,Detect changes with a network,Machine learning,Deep learning on images,onnxruntime,onnxruntime.InferenceSession,raster|raster|model,raster,new|export,3,Changes between two images
+classify_image_chips,Classify image chips,Machine learning,Deep learning on images,onnxruntime,onnxruntime.InferenceSession,raster|vector|model,vector,new|in_place|export,2,A class for each polygon or tile
+increase_image_resolution,Increase image resolution,Machine learning,Deep learning on images,onnxruntime,onnxruntime.InferenceSession,raster|model,raster,new|export,3,Sharper image; details are estimated
+image_embeddings,Image embeddings,Machine learning,Deep learning on images,onnxruntime,onnxruntime.InferenceSession,raster|model,raster,new|export,3,Features for other models
+find_similar_places,Find similar places,Machine learning,Deep learning on images,sklearn,sklearn.neighbors.NearestNeighbors,raster|vector,vector,new|export,3,Areas that look like an example
+classify_point_cloud,Classify point cloud,Machine learning,Deep learning on images,onnxruntime,onnxruntime.InferenceSession,point_cloud|model,point_cloud,new|export,3,A class for each point
+import_onnx_model,Import ONNX model,Machine learning,Models,onnxruntime,onnxruntime.InferenceSession,file,model,new|export,1,Model trained in another program
+model_information,Model information,Machine learning,Models,onnxruntime,onnxruntime.InferenceSession,model,report,report|export,1,"Inputs, classes and training details"
+export_model,Export model,Machine learning,Models,python,json.dumps,model,file,export,2,File to use elsewhere

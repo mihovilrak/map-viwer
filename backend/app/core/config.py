@@ -33,20 +33,23 @@ class Settings(pydantic_settings.BaseSettings):
         raster_cache_dir: Directory holding ingested Cloud Optimized GeoTIFFs.
         allow_origins: CORS origins. Accepts a JSON list or a comma-separated
             string in the environment.
-        max_upload_size_bytes: Maximum accepted upload size.
+        max_upload_size_bytes: Maximum accepted upload size, and the most that one
+            tool may load from the web.
         max_zip_members: Maximum number of entries in an uploaded zip archive.
         max_zip_uncompressed_bytes: Maximum total uncompressed size of a zip.
-        command_timeout_seconds: Timeout for GDAL/OGR subprocesses.
+        command_timeout_seconds: Timeout for GDAL/OGR subprocesses, and for each
+            query of a tool.
         db_pool_min_size: Minimum connections kept in the pool.
         db_pool_max_size: Maximum connections in the pool.
         db_statement_timeout_ms: Server-side statement timeout per query.
-        job_retention_hours: How long finished (completed/failed) job files
-            are kept before housekeeping deletes them. ``0`` keeps them
-            forever.
+        job_retention_hours: How long finished (completed/failed) job files,
+            and runs of tools with their exported files, are kept before
+            housekeeping deletes them. ``0`` keeps them forever.
         max_table_page_size: Maximum attribute table rows per request.
         max_selected_features: Maximum features in one attribute selection.
         max_edit_features: Maximum features the geometry editor loads or saves
             at once.
+        max_concurrent_runs: Tools that run at the same time; others wait.
     """
 
     model_config = pydantic_settings.SettingsConfigDict(
@@ -73,6 +76,7 @@ class Settings(pydantic_settings.BaseSettings):
     max_table_page_size: int = pydantic.Field(default=500, gt=0)
     max_selected_features: int = pydantic.Field(default=100_000, gt=0)
     max_edit_features: int = pydantic.Field(default=5000, gt=0)
+    max_concurrent_runs: int = pydantic.Field(default=2, gt=0)
 
     @pydantic.field_validator("allow_origins", mode="before")
     @classmethod
@@ -94,9 +98,25 @@ class Settings(pydantic_settings.BaseSettings):
         """Directory holding raw uploaded files."""
         return self.storage_dir / "uploads"
 
+    @property
+    def runs_dir(self) -> pathlib.Path:
+        """Directory holding the state and result files of tool runs."""
+        return self.storage_dir / "runs"
+
+    @property
+    def tool_uploads_dir(self) -> pathlib.Path:
+        """Directory holding files uploaded as inputs of tools."""
+        return self.storage_dir / "tool_uploads"
+
     def ensure_directories(self) -> None:
         """Create all working directories if they do not exist yet."""
-        for path in (self.uploads_dir, self.jobs_dir, self.raster_cache_dir):
+        for path in (
+            self.uploads_dir,
+            self.jobs_dir,
+            self.runs_dir,
+            self.tool_uploads_dir,
+            self.raster_cache_dir,
+        ):
             path.mkdir(parents=True, exist_ok=True)
 
 

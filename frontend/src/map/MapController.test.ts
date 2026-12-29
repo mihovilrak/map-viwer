@@ -207,6 +207,42 @@ describe("MapController", () => {
     expect(dataLayers(controller).map((l) => l.get("layerId"))).toEqual(["r1"]);
   });
 
+  it("loads new raster tiles when the data version changes", () => {
+    controller = new MapController(target);
+    const styles = {
+      r1: { ...defaultStyle(raster, 0), colormap: "viridis" as const },
+    };
+    controller.sync([raster], ["r1"], styles);
+    controller.sync([{ ...raster, data_version: 2 }], ["r1"], styles);
+    const source = (dataLayers(controller)[0] as TileLayer<XYZ>).getSource();
+    expect(source?.getUrls()?.[0]).toMatch(/colormap=viridis&v=2$/);
+  });
+
+  it("ignores tables without geometry", () => {
+    controller = new MapController(target);
+    const table: LayerMetadata = {
+      ...vector,
+      id: "t1",
+      provider: "table",
+      geom_type: null,
+      srid: null,
+      bbox: null,
+    };
+    controller.sync([table, vector], ["t1", "v1"], {
+      t1: defaultStyle(table, 0),
+      v1: defaultStyle(vector, 1),
+    });
+    expect(dataLayers(controller).map((l) => l.get("layerId"))).toEqual(["v1"]);
+    expect(() => controller.setSelection("t1", new Set([1]))).not.toThrow();
+  });
+
+  it("knows the extent of the view", () => {
+    controller = new MapController(target, {}, { center: [100, 200], zoom: 7 });
+    const [minX, minY, maxX, maxY] = controller.getExtent();
+    expect((minX + maxX) / 2).toBeCloseTo(100);
+    expect((minY + maxY) / 2).toBeCloseTo(200);
+  });
+
   it("skips layers without a style yet", () => {
     controller = new MapController(target);
     controller.sync([vector], ["v1"], {});

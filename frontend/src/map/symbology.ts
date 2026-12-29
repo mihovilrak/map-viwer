@@ -15,7 +15,8 @@ import {
 import type { ColorRamp, LayerMetadata } from "../api";
 
 /** What a layer draws, used to pick the swatch and the style editor. */
-export type GeometryKind = "point" | "line" | "polygon" | "raster" | "unknown";
+export type GeometryKind =
+  "point" | "line" | "polygon" | "raster" | "table" | "unknown";
 
 /** Editable style of one layer. */
 export type LayerStyle = {
@@ -61,6 +62,9 @@ export const PALETTE = [
 export function geometryKind(layer: LayerMetadata): GeometryKind {
   if (layer.provider === "cog") {
     return "raster";
+  }
+  if (layer.provider === "table") {
+    return "table";
   }
   const type = (layer.geom_type ?? "").toUpperCase();
   if (type.includes("POINT")) {

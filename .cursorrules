@@ -45,8 +45,8 @@
 See `AGENTS.md` for commands, architecture and conventions. It is the
 up-to-date reference; keep this section short.
 
-- ALL data is reprojected to EPSG:3857 at ingestion (`ogr2ogr -t_srs
-  EPSG:3857`, `gdalwarp -t_srs EPSG:3857`), never at tile time.
+- Layers keep the coordinate system of their source; EPSG:3857 is only used
+  for tiles, extents and the geometry editing API.
 - Vector tiles: PostGIS `ST_AsMVT` from `layer_data.vec_<id>` (no Tegola).
   Raster tiles: rio-tiler from COGs.
 - Alembic owns the schema; add a migration for every schema change.

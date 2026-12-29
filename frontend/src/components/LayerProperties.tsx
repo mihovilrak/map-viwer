@@ -11,7 +11,9 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import {
   COLOR_RAMPS,
   type ColorRamp,
+  errorMessage,
   type LayerMetadata,
+  listFields,
   type RasterLegend,
 } from "../api";
 import { geometryKind, type LayerStyle } from "../map/symbology";
@@ -39,7 +41,10 @@ export function LayerProperties(props: LayerPropertiesProps) {
   const { layer, style, legend, fields, onApply, onClose } = props;
   const kind = geometryKind(layer);
   const isRaster = kind === "raster";
-  const [tab, setTab] = useState<Tab>("symbology");
+  const isTable = kind === "table";
+  const [tab, setTab] = useState<Tab>(isTable ? "info" : "symbology");
+  // Tables have no tiles to read the fields from.
+  const [tableFields, setTableFields] = useState("Loading…");
   const [draft, setDraft] = useState<LayerStyle>(style);
   const original = useRef(style);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -65,10 +70,28 @@ export function LayerProperties(props: LayerPropertiesProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (!isTable) {
+      return undefined;
+    }
+    let current = true;
+    const take = (text: string) => {
+      if (current) {
+        setTableFields(text);
+      }
+    };
+    listFields(layer.id)
+      .then((list) => take(list.map((f) => f.name).join(", ") || "None"))
+      .catch((err: unknown) => take(errorMessage(err)));
+    return () => {
+      current = false;
+    };
+  }, [isTable, layer.id]);
+
   const tabs: { id: Tab; label: string; show: boolean }[] = [
     { id: "info", label: "Information", show: true },
-    { id: "symbology", label: "Symbology", show: true },
-    { id: "labels", label: "Labels", show: !isRaster },
+    { id: "symbology", label: "Symbology", show: !isTable },
+    { id: "labels", label: "Labels", show: !isRaster && !isTable },
   ];
 
   const bbox = layer.bbox_lonlat;
@@ -139,23 +162,31 @@ export function LayerProperties(props: LayerPropertiesProps) {
                 <dd>
                   {isRaster
                     ? "Raster (Cloud Optimized GeoTIFF)"
-                    : `Vector — ${layer.geom_type ?? "unknown geometry"}`}
+                    : isTable
+                      ? "Table without geometry"
+                      : `Vector — ${layer.geom_type ?? "unknown geometry"}`}
                 </dd>
-                <dt>CRS</dt>
-                <dd>EPSG:{layer.srid ?? 3857} — WGS 84 / Pseudo-Mercator</dd>
-                <dt>Extent (WGS 84)</dt>
-                <dd>
-                  {bbox
-                    ? `${fmt(bbox[0])}, ${fmt(bbox[1])} : ${fmt(bbox[2])}, ${fmt(bbox[3])}`
-                    : "—"}
-                </dd>
+                {!isTable && (
+                  <>
+                    <dt>CRS</dt>
+                    <dd>{layer.srid ? `EPSG:${layer.srid}` : "Custom"}</dd>
+                    <dt>Extent (WGS 84)</dt>
+                    <dd>
+                      {bbox
+                        ? `${fmt(bbox[0])}, ${fmt(bbox[1])} : ${fmt(bbox[2])}, ${fmt(bbox[3])}`
+                        : "—"}
+                    </dd>
+                  </>
+                )}
                 {!isRaster && (
                   <>
                     <dt>Fields</dt>
                     <dd>
-                      {fields.length
-                        ? fields.join(", ")
-                        : "Not loaded yet (pan over the layer)"}
+                      {isTable
+                        ? tableFields
+                        : fields.length
+                          ? fields.join(", ")
+                          : "Not loaded yet (pan over the layer)"}
                     </dd>
                   </>
                 )}
@@ -320,9 +351,11 @@ export function LayerProperties(props: LayerPropertiesProps) {
           <button type="button" class="button" onClick={cancel}>
             Cancel
           </button>
-          <button type="button" class="button" onClick={() => onApply(draft)}>
-            Apply
-          </button>
+          {!isTable && (
+            <button type="button" class="button" onClick={() => onApply(draft)}>
+              Apply
+            </button>
+          )}
           <button
             type="button"
             class="button button-primary"
