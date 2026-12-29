@@ -305,6 +305,41 @@ def test_changed_descriptions(change: Callable[[dict[str, Any]], Any]) -> None:
         m.from_bytes(described(change))
 
 
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "gaussian_process",
+        "quantile_regression",
+        "support_vector_classifier",
+        "voting_classifier",
+    ],
+)
+def test_more_samples_than_a_kind_can_handle(kind: str) -> None:
+    """Otherwise a file could take all memory of the server."""
+    model = make_model(kind)
+    if kind == "voting_classifier":
+        vector = make_recipe("support_vector_classifier")
+        model = dataclasses.replace(model, members=(vector, vector))
+    parts = [model.kind, *(KINDS[r.kind] for r in model.members)]
+    count = min(part.max_rows for part in parts)
+    for size, good in ((count, True), (count + 1, False)):
+        x, y = np.resize(X, (size, 3)), np.resize(model.y, size)
+        content = m.to_bytes(dataclasses.replace(model, x=x, y=y))
+        if good:
+            assert len(m.from_bytes(content).y) == count
+        else:
+            with pytest.raises(ToolError, match="too many samples"):
+                m.from_bytes(content)
+
+
+def test_changed_forecasts() -> None:
+    for change in ({"steps_back": 4}, {"time_field": "x" * 201}):
+        with pytest.raises(ToolError, match="damaged"):
+            m.from_bytes(
+                described(lambda d, c=change: d["settings"].update(c), kind="forecast")
+            )
+
+
 def test_changed_votes() -> None:
     member = {"kind": "voting_classifier", "settings": {"vote": "classes"}, "seed": 0}
     text = {
@@ -488,6 +523,19 @@ def test_too_much_work() -> None:
     )
     with pytest.raises(ToolError, match="at most 500 rounds"):
         m.check_effort(many)
+
+
+@pytest.mark.parametrize(("fields", "rows"), [(21, 60), (15, 30_000)])
+def test_too_many_categories(fields: int, rows: int) -> None:
+    names = tuple(str(i) for i in range(100))
+    model = dataclasses.replace(
+        make_model(),
+        inputs=tuple(Input(str(i), "category", names) for i in range(fields)),
+        y=np.zeros(rows),
+    )
+    with pytest.raises(ToolError, match="fewer fields with categories"):
+        m.check_effort(model)
+    m.check_effort(dataclasses.replace(model, inputs=model.inputs[:12]))
 
 
 def test_more_neighbours_than_samples() -> None:

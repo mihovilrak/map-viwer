@@ -97,6 +97,9 @@ SEEDS = 2**32
 _MAX_FILE = 100 * 1024**2
 _MAX_JSON = 4 * 1024**2
 _MAX_CELLS = 5_000_000
+_MAX_COLUMNS = 2000
+_MAX_SPLIT = 40_000_000
+"""Most columns, and numbers, after each category got a column of its own."""
 _MAX_MEMORY = 1.5e9
 _KEPT = 3
 _KEPT_MEMORY = 5e8
@@ -862,6 +865,12 @@ def memory(model: Model) -> float:
 
 def check_effort(model: Model) -> None:
     """Raise if training would take too much memory or time."""
+    columns = sum(max(1, len(field.categories)) for field in model.inputs)
+    if columns > _MAX_COLUMNS or columns * len(model.y) > _MAX_SPLIT:
+        raise ToolError(
+            "The categories have too many different values for so many samples; choose"
+            " fewer fields with categories"
+        )
     if memory(model) > _MAX_MEMORY:
         raise ToolError(
             "So many trees for so many samples and classes need too much memory; choose"
@@ -1253,6 +1262,8 @@ def _recipe(data: Mapping[str, Any]) -> Recipe:
         raise _broken("the seed is out of range")
     try:
         settings = kind.check(_get(data, "settings", dict))
+        if any(isinstance(v, str) and len(v) > MAX_NAME for v in settings.values()):
+            raise ToolError("a setting is too long")
         # Finds wrong texts, such as the sizes of layers.
         kind.build(settings, seed)
     except ToolError as exc:
@@ -1290,6 +1301,8 @@ def _described(
         if member.task != "classification" or member.text or member.id == kind.id:
             raise _broken("a model cannot vote")
     inputs = _inputs(data, kind)
+    if kind.task == "forecast" and recipe.settings["steps_back"] != len(inputs):
+        raise _broken("the inputs do not fit the steps back")
     classes = _names(data, "classes", MAX_CLASSES, "class")
     if (len(classes) > 1) != (kind.task == "classification") or len(classes) == 1:
         raise _broken("the classes do not fit the kind of model")
@@ -1300,7 +1313,8 @@ def _described(
     if missing not in ("leave out", "fill in"):
         raise _broken("it does not say how missing values are treated")
     count = _get(data, "samples", int)
-    if not 1 <= count <= MAX_ROWS or count * max(1, len(inputs)) > _MAX_CELLS:
+    most = min(KINDS[part.kind].max_rows for part in (recipe, *members))
+    if not 1 <= count <= most or count * len(inputs) > _MAX_CELLS:
         raise _broken("it has too many samples, or none")
     quality = _get(data, "quality", dict)
     if len(quality) > 20 or not all(
