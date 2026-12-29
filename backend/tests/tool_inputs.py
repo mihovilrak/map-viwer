@@ -535,6 +535,39 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "ndbi": {"shortwave_infrared": 1, "near_infrared": 2},
     "nbr": {"near_infrared": 1, "shortwave_infrared": 2},
     "custom_normalized_difference": {"first_band": 1, "second_band": 2},
+    "evi2": {"red": 1, "near_infrared": 2},
+    "msavi2": {"red": 1, "near_infrared": 2, "scale": 1000},
+    "osavi": {"red": 1, "near_infrared": 2, "scale": 1000},
+    "gndvi": {"green": 1, "near_infrared": 2},
+    "ndre": {"red_edge": 1, "near_infrared": 2},
+    "arvi": {"blue": 1, "red": 2, "near_infrared": 3},
+    "vari": {"red": 1, "green": 2, "blue": 3},
+    "excess_green": {"red": 1, "green": 2, "blue": 3},
+    "gli": {"red": 1, "green": 2, "blue": 3},
+    "dvi": {"red": 1, "near_infrared": 2},
+    "ratio_vegetation_index": {"red": 1, "near_infrared": 2},
+    "cigreen": {"green": 1, "near_infrared": 2},
+    "cirededge": {"red_edge": 1, "near_infrared": 2},
+    "lai_from_evi": {"blue": 1, "red": 2, "near_infrared": 3, "scale": 200},
+    "fractional_vegetation_cover": {"red": 2, "near_infrared": 1},
+    "awei": {
+        **{"blue": 1, "green": 2, "near_infrared": 3, "shortwave_infrared": 4},
+        "second_shortwave_infrared": 5,
+    },
+    "msi": {"near_infrared": 1, "shortwave_infrared": 2},
+    "ndsi": {
+        **{"green": 1, "near_infrared": 2, "shortwave_infrared": 3},
+        **{"result": "snow", "limit": 0.1, "scale": 1000},
+    },
+    "ndti": {"red": 1, "green": 2},
+    "ndci": {"red": 1, "red_edge": 2},
+    "bsi": {"blue": 1, "red": 2, "near_infrared": 3, "shortwave_infrared": 4},
+    "urban_index": {"near_infrared": 1, "shortwave_infrared": 2},
+    "iron_oxide_ratio": {"blue": 1, "red": 2},
+    "clay_minerals_ratio": {
+        **{"shortwave_infrared": 1, "second_shortwave_infrared": 2},
+    },
+    "bai": {"red": 1, "near_infrared": 2, "scale": 1000},
     "dnbr_burn_severity": {"near_infrared": 1, "shortwave_infrared": 2},
     "join_by_field": NAMES,
     "join_by_several_fields": {"fields": "{name:q}"},
@@ -724,6 +757,7 @@ INPUTS: dict[str, dict[str, str]] = {
     "maximum_likelihood_classification": {"images": "picture+heights"},
     "augment_training_chips": {"file": "chips.zip"},
     "cluster_large_rasters": {"raster": "four bands"},
+    "awei": {"image": "five bands"},
     "export_training_chips": {"image": "picture"},
     "combine_classifiers": {"models": "classifiers"},
     "compare_models": {"models": "classifiers"},
@@ -1372,6 +1406,8 @@ class Data:
                 options["nodata"] = -9999
             case "four bands":
                 pass
+            case "five bands":
+                cells = np.concatenate([cells, cells[:1, ::-1, ::-1]])
             case "drawing" | "piece":
                 cells = _drawing()[None]
                 if kind == "piece":

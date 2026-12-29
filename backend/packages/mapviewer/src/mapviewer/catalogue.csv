@@ -828,38 +828,38 @@ low_pass_filter,Low-pass filter,Image processing,Texture and frequency,scipy,sci
 high_pass_filter,High-pass filter,Image processing,Texture and frequency,scipy,scipy.fft.rfft2|scipy.fft.irfft2,raster,raster,new|export,3,Keeps fine detail
 ndvi,NDVI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,1,"Green vegetation, from red and near infrared"
 evi,EVI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,1,Vegetation in dense canopy
-evi2,EVI2,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,2,EVI without a blue band
+evi2,EVI2,Remote sensing,Vegetation indices,numpy,numpy.divide,raster,raster,new|export,2,EVI without a blue band
 savi,SAVI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,1,Vegetation over bright soil
-msavi2,MSAVI2,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,2,Soil correction without a setting
-osavi,OSAVI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,3,SAVI with a fixed soil factor
-gndvi,GNDVI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,2,"Chlorophyll, from green and near infrared"
-ndre,NDRE,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,2,"Crop condition, from red edge"
-arvi,ARVI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,3,Vegetation corrected for haze
-vari,VARI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,2,Vegetation from a plain RGB image
-excess_green,Excess green,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,2,Plants in RGB drone images
-gli,GLI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,3,Green leaf index from RGB
-dvi,DVI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,3,Simple infrared minus red
-ratio_vegetation_index,Ratio vegetation index,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,3,Infrared divided by red
-cigreen,CIgreen,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,3,Chlorophyll content from green
-cirededge,CIrededge,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,3,Chlorophyll content from red edge
-lai_from_evi,LAI from EVI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,3,Estimated leaf area
-fractional_vegetation_cover,Fractional vegetation cover,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,2,Share of ground covered
+msavi2,MSAVI2,Remote sensing,Vegetation indices,numpy,numpy.divide,raster,raster,new|export,2,Soil correction without a setting
+osavi,OSAVI,Remote sensing,Vegetation indices,numpy,numpy.divide,raster,raster,new|export,3,SAVI with a fixed soil factor
+gndvi,GNDVI,Remote sensing,Vegetation indices,numpy,numpy.divide,raster,raster,new|export,2,"Chlorophyll, from green and near infrared"
+ndre,NDRE,Remote sensing,Vegetation indices,numpy,numpy.divide,raster,raster,new|export,2,"Crop condition, from red edge"
+arvi,ARVI,Remote sensing,Vegetation indices,numpy,numpy.divide,raster,raster,new|export,3,Vegetation corrected for haze
+vari,VARI,Remote sensing,Vegetation indices,numpy,numpy.divide,raster,raster,new|export,2,Vegetation from a plain RGB image
+excess_green,Excess green,Remote sensing,Vegetation indices,numpy,numpy.divide,raster,raster,new|export,2,Plants in RGB drone images
+gli,GLI,Remote sensing,Vegetation indices,numpy,numpy.divide,raster,raster,new|export,3,Green leaf index from RGB
+dvi,DVI,Remote sensing,Vegetation indices,numpy,numpy.subtract,raster,raster,new|export,3,Simple infrared minus red
+ratio_vegetation_index,Ratio vegetation index,Remote sensing,Vegetation indices,numpy,numpy.divide,raster,raster,new|export,3,Infrared divided by red
+cigreen,CIgreen,Remote sensing,Vegetation indices,numpy,numpy.divide,raster,raster,new|export,3,Chlorophyll content from green
+cirededge,CIrededge,Remote sensing,Vegetation indices,numpy,numpy.divide,raster,raster,new|export,3,Chlorophyll content from red edge
+lai_from_evi,LAI from EVI,Remote sensing,Vegetation indices,numpy,numpy.divide,raster,raster,new|export,3,Estimated leaf area
+fractional_vegetation_cover,Fractional vegetation cover,Remote sensing,Vegetation indices,numpy,numpy.divide,raster,raster,new|export,2,Share of ground covered
 ndwi,NDWI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,1,"Open water, from green and near infrared"
 mndwi,MNDWI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,1,Open water in built-up areas
-awei,AWEI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,3,Water without shadows
+awei,AWEI,Remote sensing,"Water, soil, snow and built-up indices",numpy,numpy.divide,raster,raster,new|export,3,Water without shadows
 ndmi,NDMI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,1,Moisture in vegetation
-msi,MSI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,3,Water stress of plants
-ndsi,NDSI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,2,Snow cover
-ndti,NDTI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,3,Turbid water
-ndci,NDCI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,3,Algae in water
+msi,MSI,Remote sensing,"Water, soil, snow and built-up indices",numpy,numpy.divide,raster,raster,new|export,3,Water stress of plants
+ndsi,NDSI,Remote sensing,"Water, soil, snow and built-up indices",numpy,numpy.divide,raster,raster,new|export,2,Snow cover
+ndti,NDTI,Remote sensing,"Water, soil, snow and built-up indices",numpy,numpy.divide,raster,raster,new|export,3,Turbid water
+ndci,NDCI,Remote sensing,"Water, soil, snow and built-up indices",numpy,numpy.divide,raster,raster,new|export,3,Algae in water
 ndbi,NDBI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,1,Built-up areas
-bsi,BSI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,2,Bare soil
-urban_index,Urban index,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,3,Dense urban areas
-iron_oxide_ratio,Iron oxide ratio,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,3,Iron-rich surfaces
-clay_minerals_ratio,Clay minerals ratio,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,3,Clay-rich surfaces
+bsi,BSI,Remote sensing,"Water, soil, snow and built-up indices",numpy,numpy.divide,raster,raster,new|export,2,Bare soil
+urban_index,Urban index,Remote sensing,"Water, soil, snow and built-up indices",numpy,numpy.divide,raster,raster,new|export,3,Dense urban areas
+iron_oxide_ratio,Iron oxide ratio,Remote sensing,"Water, soil, snow and built-up indices",numpy,numpy.divide,raster,raster,new|export,3,Iron-rich surfaces
+clay_minerals_ratio,Clay minerals ratio,Remote sensing,"Water, soil, snow and built-up indices",numpy,numpy.divide,raster,raster,new|export,3,Clay-rich surfaces
 nbr,NBR,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,1,Burned areas
 dnbr_burn_severity,dNBR burn severity,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster|raster,raster,new|export,1,Burn change with severity classes
-bai,BAI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,3,Charcoal signal after fire
+bai,BAI,Remote sensing,"Water, soil, snow and built-up indices",numpy,numpy.divide,raster,raster,new|export,3,Charcoal signal after fire
 custom_normalized_difference,Custom normalized difference,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,1,Index from any two bands
 digital_numbers_to_reflectance,Digital numbers to reflectance,Remote sensing,Correction and composites,numpy,numpy.multiply,raster,raster,new|export,1,"Applies gain, offset and sun angle"
 dark_object_subtraction,Dark object subtraction,Remote sensing,Correction and composites,numpy,numpy.nanpercentile,raster,raster,new|export,2,Simple haze correction
