@@ -1099,7 +1099,7 @@ select_important_features,Select important features,Machine learning,Prepare dat
 interaction_features,Interaction features,Machine learning,Prepare data,postgresql,float8mul,table,table,new|export,3,Products and powers of fields
 neighbourhood_features,Neighbourhood features,Machine learning,Prepare data,scipy,scipy.spatial.cKDTree,vector,vector,new|in_place|export,2,Statistics of nearby features as fields
 raster_window_features,Raster window features,Machine learning,Prepare data,numpy,numpy.cumsum,raster,raster,new|export,2,"Mean, spread and texture as bands"
-export_training_chips,Export training chips,Machine learning,Prepare data,gdal,gdal_translate,raster|vector,file,export,2,Image tiles with labels for deep learning
+export_training_chips,Export training chips,Machine learning,Prepare data,rasterio,rasterio.features.rasterize,raster|vector,file,export,2,Image tiles with labels for deep learning
 augment_training_chips,Augment training chips,Machine learning,Prepare data,opencv,cv2.warpAffine,file,file,export,3,"Rotated, flipped and recoloured copies"
 train_random_forest_classifier,Train random forest classifier,Machine learning,Train a classifier,sklearn,sklearn.ensemble.RandomForestClassifier,table,model,export,1,Robust choice for most data
 train_gradient_boosting_classifier,Train gradient boosting classifier,Machine learning,Train a classifier,sklearn,sklearn.ensemble.HistGradientBoostingClassifier,table,model,export,1,Accurate and fast on large tables

@@ -542,6 +542,7 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "regions_of_similar_neighbours": {"regions": 2, "fields": "{num:q}, {whole:q}"},
     "factorize_into_parts": {"fields": "{whole:q}, {length:q}, {low:q}", "parts": 2},
     "find_similar_places": {"size": 5},
+    "export_training_chips": {"size": 16},
 }
 
 INPUTS: dict[str, dict[str, str]] = {
@@ -590,6 +591,8 @@ INPUTS: dict[str, dict[str, str]] = {
     "import_raster_file": {"file": "heights.tif"},
     # Bands that say the same cannot be used, so the images must not be equal.
     "maximum_likelihood_classification": {"images": "picture+heights"},
+    "augment_training_chips": {"file": "chips.zip"},
+    "export_training_chips": {"image": "picture"},
     "combine_classifiers": {"models": "classifiers"},
     "compare_models": {"models": "classifiers"},
     "evaluate_regression": {"model": "regression"},
@@ -1161,6 +1164,15 @@ class Data:
             path.write_bytes(made.path.read_bytes())
         elif name == "heights.tif":
             path.write_bytes(self.raster("heights").path.read_bytes())
+        elif name == "chips.zip":
+            made = tools.export_training_chips(
+                self.raster("picture"),
+                self.vector("polygons"),
+                class_field="grp",
+                size=16,
+                context=self.context(),
+            )
+            path.write_bytes(made.path.read_bytes())
         elif name == "towns.zip":
             with zipfile.ZipFile(path, "w") as archive:
                 archive.writestr("towns.geojson", TOWNS)

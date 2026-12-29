@@ -876,7 +876,7 @@ def check_effort(model: Model) -> None:
 
 
 class _Quiet:
-    """Hides the warnings of scikit-learn; they are checked in another way.
+    """Hides warnings of libraries that are checked in another way, or do not matter.
 
     Python keeps the filters for all threads together, so overlapping runs must not
     restore the wrong ones.
@@ -902,7 +902,8 @@ class _Quiet:
                 self._saved.__exit__(None, None, None)
 
 
-_quiet = _Quiet()
+quiet = _Quiet()
+"""Use it as ``with quiet:``."""
 
 
 @contextlib.contextmanager
@@ -914,7 +915,7 @@ def learning(what: str = "The model cannot be trained") -> Generator[None]:
     """
     try:
         with (
-            _quiet,
+            quiet,
             np.errstate(all="ignore"),
             threadpoolctl.threadpool_limits(JOBS, user_api="openmp"),
         ):

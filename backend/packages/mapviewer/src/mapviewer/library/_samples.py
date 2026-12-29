@@ -900,3 +900,32 @@ def by_size(numbers: Numbers) -> Numbers:
     for new, i in enumerate(order, 1):
         result[numbers == used[i]] = new
     return result
+
+
+@dataclasses.dataclass(slots=True, frozen=True)
+class AreaLabels:
+    """The classes of a layer.
+
+    Attributes:
+        names: The classes in order.
+        of: Class by id of the feature; features without one are left out.
+    """
+
+    names: tuple[str, ...]
+    of: dict[int, str]
+
+
+def labels_of_areas(rows: Rows, field: str) -> AreaLabels:
+    """Return the class of each feature of a layer.
+
+    Raises:
+        ToolError: If there is no class.
+    """
+    query = sql.SQL("SELECT t.fid, {} FROM {} AS t").format(
+        text_value(rows, field), rows.source
+    )
+    found = {fid: value for fid, value in rows.query(query) if value is not None}
+    if not found:
+        raise ToolError(f'"{field}" is empty in all rows')
+    names = sorted_labels(rows.column(field), sorted(set(found.values()))).names
+    return AreaLabels(names, found)
