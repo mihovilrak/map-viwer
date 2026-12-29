@@ -738,6 +738,20 @@ for _unit, (_kind, *_) in UNITS.items():
     TOGETHER["unit_conversion", "from_unit", _unit] = {"to_unit": _same}
     TOGETHER["unit_conversion", "to_unit", _unit] = {"from_unit": _same}
 
+BANDS_OF_AN_IMAGE: dict[str, str] = {
+    **dict.fromkeys(
+        (
+            *("burn_features_into_raster", "align_image_to_reference"),
+            "register_by_keypoints",
+        ),
+        "the result has all bands",
+    ),
+    "template_matching": "the piece has to have the same bands",
+    "raster_histogram": "the number of the band is in the result",
+    "pansharpening": "the band is that of the second raster",
+}
+"""Tools for which a raster with one band cannot give the same result, and why."""
+
 NEEDS_OTHER_DATA: dict[tuple[str, str], str] = {
     ("georeference_image", "transformation"): "some need more points",
     ("alternative_paths", "connect"): "with line ends only, parts are not connected",
@@ -1259,6 +1273,26 @@ class Data:
                 file.write_colormap(1, colours)
             file.write(cells)
         return Raster(path, "Raster")
+
+    def with_other_bands(self, raster: Raster, *, before: int) -> Raster:
+        """Return the first band of a raster, with other bands before it."""
+
+        def make() -> Raster:
+            with rasterio.open(raster.path) as source:
+                cells = source.read(1)
+                profile = {
+                    key: source.profile[key]
+                    for key in ("driver", "dtype", "nodata", "width", "height", "crs")
+                } | {"transform": source.transform}
+            path = self.folder / f"bands{len(self.made)}.tif"
+            other = np.roll(cells, (3, 5), axis=(0, 1))
+            with rasterio.open(
+                path, "w", **{**profile, "count": before + 1, "alpha": "UNSPECIFIED"}
+            ) as target:
+                target.write(np.stack([*[other] * before, cells]))
+            return Raster(path, "Bands")
+
+        return self._cached(("bands", str(raster.path), before), make)
 
     # --- files and web addresses
 
