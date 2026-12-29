@@ -757,19 +757,19 @@ kernel_density_estimate,Kernel density estimate,Interpolation and density,Densit
 density_contours,Density contours,Interpolation and density,Density,gdal,gdal_contour,vector,vector,new|export,2,Lines around dense areas
 home_range_convex_polygon,Home range (convex polygon),Interpolation and density,Density,postgis,ST_ConvexHull,vector,vector,new|export,3,Range from a share of points
 home_range_kernel,Home range (kernel),Interpolation and density,Density,scipy,scipy.stats.gaussian_kde,vector,vector,new|export,3,Range from density
-contrast_stretch,Contrast stretch,Image processing,Enhance,numpy,numpy.percentile,raster,raster,new|export,1,Cuts extremes and stretches the rest
-histogram_equalization,Histogram equalization,Image processing,Enhance,opencv,cv2.equalizeHist,raster,raster,new|export,1,Evens out the brightness
-adaptive_histogram_equalization,Adaptive histogram equalization,Image processing,Enhance,opencv,cv2.createCLAHE,raster,raster,new|export,1,Local contrast without glare
+contrast_stretch,Contrast stretch,Image processing,Enhance,numpy,numpy.bincount|numpy.clip,raster,raster,new|export,1,Cuts extremes and stretches the rest
+histogram_equalization,Histogram equalization,Image processing,Enhance,numpy,numpy.bincount|numpy.cumsum,raster,raster,new|export,1,Evens out the brightness
+adaptive_histogram_equalization,Adaptive histogram equalization,Image processing,Enhance,numpy,numpy.bincount|numpy.cumsum,raster,raster,new|export,1,Local contrast without glare
 histogram_matching,Histogram matching,Image processing,Enhance,numpy,numpy.interp,raster|raster,raster,new|export,2,Matches colours to a reference
-gamma_correction,Gamma correction,Image processing,Enhance,opencv,cv2.LUT,raster,raster,new|export,2,Brightens or darkens midtones
-brightness_and_contrast,Brightness and contrast,Image processing,Enhance,opencv,cv2.convertScaleAbs,raster,raster,new|export,2,Simple linear change
+gamma_correction,Gamma correction,Image processing,Enhance,numpy,numpy.power,raster,raster,new|export,2,Brightens or darkens midtones
+brightness_and_contrast,Brightness and contrast,Image processing,Enhance,numpy,numpy.clip,raster,raster,new|export,2,Simple linear change
 sharpen,Sharpen,Image processing,Enhance,opencv,cv2.filter2D,raster,raster,new|export,1,Emphasizes edges
 unsharp_mask,Unsharp mask,Image processing,Enhance,opencv,cv2.GaussianBlur,raster,raster,new|export,2,Sharpens with a blurred copy
-invert_image,Invert image,Image processing,Enhance,opencv,cv2.bitwise_not,raster,raster,new|export,3,Negative image
-white_balance,White balance,Image processing,Enhance,numpy,numpy.mean,raster,raster,new|export,3,Removes a colour cast
+invert_image,Invert image,Image processing,Enhance,numpy,numpy.subtract,raster,raster,new|export,3,Negative image
+white_balance,White balance,Image processing,Enhance,numpy,numpy.mean|numpy.multiply,raster,raster,new|export,3,Removes a colour cast
 decorrelation_stretch,Decorrelation stretch,Image processing,Enhance,numpy,numpy.linalg.eigh,raster,raster,new|export,3,Exaggerates colour differences
 colour_space_conversion,Colour space conversion,Image processing,Enhance,opencv,cv2.cvtColor,raster,raster,new|export,2,"RGB, HSV, Lab and greyscale"
-posterize,Posterize,Image processing,Enhance,opencv,cv2.LUT,raster,raster,new|export,3,Fewer tones per band
+posterize,Posterize,Image processing,Enhance,numpy,numpy.floor,raster,raster,new|export,3,Fewer tones per band
 box_blur,Box blur,Image processing,Noise filters,opencv,cv2.blur,raster,raster,new|export,2,Simple average
 gaussian_blur,Gaussian blur,Image processing,Noise filters,opencv,cv2.GaussianBlur,raster,raster,new|export,1,Soft blur
 median_blur,Median blur,Image processing,Noise filters,opencv,cv2.medianBlur,raster,raster,new|export,1,Removes single bad pixels
