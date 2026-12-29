@@ -25,6 +25,9 @@ is about 78 kB gzipped.
   change it: `Enter`, `Tab` or leaving the cell saves, `Esc` cancels. Selected features are yellow on the map. The filter
   affects the table only. Field changes are saved in the database for everyone
   and cannot be undone.
+- **Tools** (`T`): a panel with all GIS and table tools, see [below](#tools).
+- **Tables** without geometry (`.csv`, `.xlsx`, `.ods`, `.dbf`) are listed with a
+  table icon. They are not on the map; double-click one to open its rows.
 - **Geometry editing** for vector layers, see [below](#editing-geometries).
 - **Map tools:** pan, zoom in/out by box, full extent, previous/next extent,
   identify (vector attributes and raster pixel values with class names),
@@ -60,6 +63,13 @@ is about 78 kB gzipped.
 | `src/components/MapToolbar.tsx`, `StatusBar.tsx`, `IdentifyPanel.tsx` | Map tools, status bar, identify results |
 | `src/components/Swatch.tsx` | Symbol swatches and raster legend rows |
 | `src/components/UploadDialog.tsx` | Validated upload with progress and job polling |
+| `src/components/ToolsPanel.tsx` | Tools panel: tree, search, recently used tools, runs |
+| `src/components/ToolDialog.tsx`, `ToolInputs.tsx`, `ToolParams.tsx` | Dialog of a tool, made from its description |
+| `src/components/ToolRunView.tsx`, `ToolReport.tsx`, `ToolHelp.tsx` | Progress, log and results; tables and charts of reports; help |
+| `src/tools/useTools.ts`, `runs.ts` | State of the panel, the dialog and the runs; polling |
+| `src/tools/form.ts`, `catalogue.ts`, `chart.ts` | Defaults, checks and requests; tree and search; chart axes, without a user interface |
+| `src/toolsApi.ts` | Typed client for the tools |
+| `src/fileTypes.ts` | File types and the size limit for uploads |
 | `src/api.ts` | Typed axios client and tile URL helpers |
 | `src/toast.tsx` | Minimal toast notifications (no third-party dependency) |
 
@@ -108,6 +118,35 @@ Good to know:
 - With more than `MAX_EDIT_FEATURES` features in view, zoom in to edit or snap.
 - New vertices in 3D layers get the height 0.
 
+## Tools
+
+The **Tools** button in the header, or `T`, opens the tools panel. It lists the tools of
+the [catalogue](../backend/tools.md) by category and group. The search looks at names,
+descriptions and categories. Tools that are planned but cannot run yet are hidden; turn
+off **Available only** to see them. In the tree, use the arrow keys to move and to open
+or close a row, and `Enter` to open a tool.
+
+The dialog of a tool is generated from its description, so a new tool needs no change in
+the frontend:
+
+| Section | Contents |
+| --- | --- |
+| Settings | Inputs: a layer, only its selected features, or a file from the computer, which is sent to the server for this purpose only. One control for each kind of setting. What to do with the result. |
+| Results | New or changed layers, files, reports with tables and charts, and the items of a batch. Only shown once there are any. |
+| Log | Messages of the run, with a time and a level |
+| Help | What the tool does, its inputs, settings and results, and the software behind it |
+
+- **Save as a new layer**, **Change the input layer** or **Export to this computer**:
+  each tool offers what makes sense for it. Changing the input layer asks first, because
+  it cannot be undone. It is not possible for files, for selected features only, or while
+  the layer's geometry is being edited.
+- **Run as batch** runs the tool with the same settings for each chosen layer or file. An
+  item that fails does not stop the others.
+- A run goes on when its dialog is closed; a message tells when it is done. All runs since
+  the page was opened are listed at the bottom of the panel. Click one to see its log and
+  results, or to run it again with other settings.
+- Extents are in EPSG:3857, like the map. **Use map view** and **Use layer** fill them in.
+
 See the [TypeScript API reference](/docs/frontend/api-reference) for the
 generated TypeDoc pages.
 
@@ -123,13 +162,13 @@ export type LayerMetadata = {
   id: string; // UUID
   name: string; // display name
   source: string; // original upload file name
-  provider: "postgis" | "cog"; // how tiles are served
-  geom_type: string | null; // e.g. MULTIPOLYGON; null for rasters
-  srid: number; // always 3857 (normalised at ingest)
+  provider: "postgis" | "cog" | "table"; // how it is stored and drawn
+  geom_type: string | null; // e.g. MULTIPOLYGON; null for tables
+  srid: number | null; // EPSG code of the stored data
   bbox: BBox | null; // EPSG:3857 extent
   bbox_lonlat: BBox | null; // EPSG:4326 extent [w, s, e, n]
   created_at: string; // ISO 8601
-  data_version: number; // increases when attributes or geometries change
+  data_version: number; // increases when the data changes
 };
 ```
 
@@ -139,8 +178,10 @@ export type LayerMetadata = {
   `/tiles/vector/{id}/{z}/{x}/{y}.pbf` (PostGIS `ST_AsMVT`, source-layer `layer`).
 - **`cog`** – raster converted to a Cloud Optimized GeoTIFF; tiles come from
   `/tiles/raster/{id}/{z}/{x}/{y}.png` (rio-tiler).
+- **`table`** – rows without geometry in `layer_data.vec_<id>`. It has no tiles and
+  no extent, and the map ignores it.
 
-Use `vectorTileUrl(id, dataVersion)` / `rasterTileUrl(id, colormap)` from `src/api.ts`
+Use `vectorTileUrl(id, dataVersion)` / `rasterTileUrl(id, colormap, dataVersion)` from `src/api.ts`
 instead of building URLs by hand. The map zooms to `bbox` (EPSG:3857, the map
 projection); `bbox_lonlat` is used for quick point-in-extent checks.
 
@@ -156,7 +197,7 @@ calls `getPixelValues(id, lon, lat)`.
   "source": "roads.gpkg",
   "provider": "postgis",
   "geom_type": "MULTILINESTRING",
-  "srid": 3857,
+  "srid": 3765,
   "bbox": [1712000.0, 5732000.0, 1780000.0, 5800000.0],
   "bbox_lonlat": [15.38, 45.69, 15.99, 46.12],
   "created_at": "2026-01-01T00:00:00Z",

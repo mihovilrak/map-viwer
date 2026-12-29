@@ -1,4 +1,4 @@
-"""Integration: sample datasets in various CRSs end up in EPSG:3857."""
+"""Integration: sample datasets keep the coordinate system of their source."""
 
 from __future__ import annotations
 
@@ -18,14 +18,26 @@ pytestmark = pytest.mark.integration
 
 
 @pytest.mark.parametrize(
-    ("filename", "geom_type", "count", "lonlat"),
+    ("filename", "geom_type", "count", "srid", "lonlat"),
     [
         # Croatian cities, Pula to Osijek and Dubrovnik to Varaždin.
-        ("points_wgs84.geojson", "MultiPoint", 13, (13.85, 42.65, 18.70, 46.31)),
+        ("points_wgs84.geojson", "MultiPoint", 13, 4326, (13.85, 42.65, 18.7, 46.31)),
         # Motorways in UTM 33N.
-        ("lines_utm33n.geojson", "MultiLineString", 5, (14.46, 43.07, 19.08, 46.39)),
+        (
+            "lines_utm33n.geojson",
+            "MultiLineString",
+            5,
+            32633,
+            (14.46, 43.07, 19.08, 46.39),
+        ),
         # National parks, already Web Mercator.
-        ("polygons_3857.geojson", "MultiPolygon", 8, (13.72, 42.73, 17.63, 45.47)),
+        (
+            "polygons_3857.geojson",
+            "MultiPolygon",
+            8,
+            3857,
+            (13.72, 42.73, 17.63, 45.47),
+        ),
     ],
 )
 def test_sample_dataset(
@@ -35,6 +47,7 @@ def test_sample_dataset(
     filename: str,
     geom_type: str,
     count: int,
+    srid: int,
     lonlat: tuple[float, float, float, float],
 ) -> None:
     layer_id = uuid.uuid4().hex
@@ -49,7 +62,7 @@ def test_sample_dataset(
     pg_repo.add(layer)  # registered so the fixture drops the table afterwards
 
     assert layer.geom_type == geom_type
-    assert layer.srid == 3857
+    assert layer.srid == srid
     assert layer.bbox is not None
     got = bbox_to_lonlat(layer.bbox)
     assert got == pytest.approx(lonlat, abs=0.15)
@@ -73,8 +86,10 @@ def test_sample_dataset(
             "SELECT indexdef FROM pg_indexes WHERE schemaname = %s AND tablename = %s",
             (SCHEMA, layer.table_name),
         ).fetchall()
-    assert srids == [(3857,)]
+    assert srids == [(srid,)]
     assert n is not None
     assert n[0] == count
     assert {"fid", "geom", "name"} <= columns
-    assert any("gist" in r[0].lower() for r in indexes)
+    gist = [r[0].lower() for r in indexes if "gist" in r[0].lower()]
+    assert len(gist) == (1 if srid == 3857 else 2)
+    assert any("st_transform" in definition for definition in gist) is (srid != 3857)

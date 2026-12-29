@@ -41,7 +41,7 @@ def test_vector_upload_tile_delete(
     layer = _ingest(pg_client, SAMPLE_DIR / "points_wgs84.geojson", "Points")
     assert layer["provider"] == "postgis"
     assert layer["geom_type"] == "MultiPoint"
-    assert layer["srid"] == 3857
+    assert layer["srid"] == 4326
     table = f"vec_{layer['id']}"
     assert _table_exists(pg_pool, table)
 

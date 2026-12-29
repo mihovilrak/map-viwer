@@ -64,7 +64,7 @@ def vector_tile(
     if not layer.table_name:
         raise fastapi.HTTPException(status_code=404, detail="Layer not found")
     try:
-        data = vector_tiles.render_mvt(pool, layer.table_name, z, x, y)
+        data = vector_tiles.render_mvt(pool, layer.table_name, z, x, y, layer.srid)
     except pg_errors.UndefinedTable:
         # Metadata row without data (e.g. pre-``layer_data`` legacy layers).
         raise fastapi.HTTPException(

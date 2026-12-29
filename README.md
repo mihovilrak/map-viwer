@@ -6,9 +6,10 @@ Upload vector or raster geodata and view it on a web map.
   FlatGeobuf) are loaded into PostGIS with `ogr2ogr`. The backend serves them
   as Mapbox Vector Tiles built with `ST_AsMVT`.
 - **Rasters** (GeoTIFF, `.img`, JPEG2000) are converted to Cloud Optimized
-  GeoTIFFs with `gdalwarp`. The backend serves them as PNG XYZ tiles with
+  GeoTIFFs with `gdal_translate`. The backend serves them as PNG XYZ tiles with
   rio-tiler.
-- All data is reprojected to EPSG:3857 when it is ingested.
+- Data keeps its own coordinate system. It is transformed to EPSG:3857 only to
+  draw it on the map.
 - Vector layers have a QGIS-style attribute table: sort, select and filter with
   expressions, edit cells, add, rename and delete fields, a field calculator
   that saves to PostGIS, and CSV export.

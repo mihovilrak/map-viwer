@@ -48,6 +48,11 @@ describe("URLs", () => {
     expect(rasterTileUrl("r1", "viridis")).toBe(
       `${apiBase}/tiles/raster/r1/{z}/{x}/{y}.png?colormap=viridis`,
     );
+    // Tiles of a changed raster must not come from the cache.
+    expect(rasterTileUrl("r1", "viridis", 2)).toMatch(
+      /\?colormap=viridis&v=2$/,
+    );
+    expect(rasterTileUrl("r1", null, 2)).toMatch(/\.png\?v=2$/);
     expect(MVT_SOURCE_LAYER).toBe("layer");
   });
 });

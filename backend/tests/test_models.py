@@ -4,7 +4,13 @@ import pytest
 
 from app.db.models import LayerMetadata
 from app.schemas import LayerOut
-from app.utils.geo import MAX_LAT, bbox_to_lonlat, mercator_to_lonlat
+from app.utils.geo import (
+    MAX_LAT,
+    WORLD_HALF_SIZE_M,
+    bbox_to_lonlat,
+    clamp_to_world,
+    mercator_to_lonlat,
+)
 
 
 def test_layer_metadata_defaults() -> None:
@@ -41,3 +47,11 @@ def test_layer_out_without_bbox(make_layer) -> None:
     out = LayerOut.from_metadata(make_layer(bbox=None))
     assert out.bbox is None
     assert out.bbox_lonlat is None
+
+
+def test_clamp_to_world() -> None:
+    """Data that reaches the poles gets an extent the map can show."""
+    half = WORLD_HALF_SIZE_M
+    inf = float("inf")
+    assert clamp_to_world((-3e7, -inf, 1.0, 2.4e8)) == (-half, -half, 1.0, half)
+    assert clamp_to_world((1.0, 2.0, 3.0, 4.0)) == (1.0, 2.0, 3.0, 4.0)

@@ -4,7 +4,9 @@
 
 ### EPSG:3857 (Web Mercator)
 
-**Standard for web mapping**. All geometries in this system must be in EPSG:3857.
+**Standard for web mapping**. Map tiles, extents and the geometry editing API use
+it. Layers are stored in the coordinate system of their source; do not measure
+in 3857, where lengths are stretched.
 
 - **Units**: Meters
 - **Bounds**: Approximately -20037508.34 to 20037508.34 in both X and Y

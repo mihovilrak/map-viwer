@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-24 (v0.2.0, unreleased).
+Last updated: 2026-12-29 (v0.2.0, unreleased).
 
 ## Decisions
 
@@ -8,7 +8,9 @@ Last updated: 2026-12-24 (v0.2.0, unreleased).
   `layer_data` schema. Tegola was removed.
 - Raster tiles are rendered on the fly from Cloud Optimized GeoTIFFs with
   rio-tiler.
-- All data is reprojected to EPSG:3857 once, at ingest time.
+- Layers keep the coordinate system of their source, so that rasters are not
+  resampled and tools can measure correctly. Tiles, extents and the geometry
+  editing API use EPSG:3857. Layers ingested before 2026-12-28 stay in 3857.
 - Ingestion runs as a FastAPI background task; job state is kept in JSON files
   on the backend data volume, so the backend runs as a single replica.
 - Alembic owns the database schema; migrations run when the backend starts.
@@ -24,7 +26,7 @@ Last updated: 2026-12-24 (v0.2.0, unreleased).
 
 - [x] Upload with progress, background ingestion, job polling, stale-job
       recovery.
-- [x] Vector (ogr2ogr) and raster (gdalwarp to COG) ingestion with hardening:
+- [x] Vector (ogr2ogr) and raster (GDAL to COG) ingestion with hardening:
       size limits, zip limits, safe file names, subprocess timeouts.
 - [x] Vector and raster tile endpoints; layer list, bbox and delete.
 - [x] Production stack: nginx with tile cache, rate limiting, security
@@ -45,7 +47,22 @@ Last updated: 2026-12-24 (v0.2.0, unreleased).
       move, copy, rotate, scale, split, reshape, merge, rings, parts, offset,
       simplify; snapping, topological editing, construction panel; new empty
       layers.
+- [x] Tables without geometry as layers: upload of CSV, XLSX, ODS and DBF.
+- [x] Tools sidebar with categories and search, and a dialog with settings, log and
+      help. Results are saved as a new layer, replace the input, or are exported.
+- [x] API to run tools, batches and pipelines, with progress, log and cancelling.
+- [x] 475 GIS and table tools (330 of the 451 in stage 1): vector geometry, overlay,
+      selection, geometry checks, attributes, tables, charts, rasters, terrain,
+      hydrology, spectral indices and simple interpolation.
 - [x] Regenerated sample data (`tools/make_sample_data.py`).
+
+## In progress
+
+- The other tools of the catalogue of 1,165 (`docs/docs/backend/tools.md`). In stage 1,
+  121 are left: spatial statistics, projections, import and export need nothing new;
+  image processing, network analysis and machine learning need libraries; point
+  clouds need a new layer type and come last.
+- Later: scripting and a visual model builder, both on the `mapviewer` package.
 
 ## Possible next steps
 

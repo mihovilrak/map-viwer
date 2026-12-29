@@ -11,6 +11,7 @@ import {
   type LayerStyle,
   withAlpha,
 } from "../map/symbology";
+import { Icon } from "./Icons";
 
 /** Props of {@link Swatch}. */
 export type SwatchProps = {
@@ -49,6 +50,9 @@ export function Swatch({ kind, style, legend, size = 16 }: SwatchProps) {
     viewBox: "0 0 16 16",
     "aria-hidden": true as const,
   };
+  if (kind === "table") {
+    return <Icon name="table" size={size} class="swatch" />;
+  }
   if (kind === "point") {
     const r = Math.max(2.5, Math.min(style.pointSize, 6.5) - sw / 2);
     return (

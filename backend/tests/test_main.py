@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from app import __version__, main
 from app.core import config
 from app.services.ingestion_job import IngestionJobService
+from app.services.toolbox.runs import RunStore
 
 
 def test_health(client: TestClient) -> None:
@@ -28,6 +29,8 @@ def test_openapi_has_routes(client: TestClient) -> None:
     assert "/api/layers/{layer_id}" in paths
     assert "/tiles/vector/{layer_id}/{z}/{x}/{y}.pbf" in paths
     assert "/tiles/raster/{layer_id}/{z}/{x}/{y}.png" in paths
+    assert "/api/tools/{tool_id}/run" in paths
+    assert "/api/pipelines/run" in paths
 
 
 @pytest.mark.parametrize(
@@ -55,6 +58,7 @@ def test_lifespan_opens_and_closes_pool(
     stale = jobs.create_job(
         upload_id="0" * 32, filename="a.geojson", kind="vector", layer_name="a"
     )
+    run = RunStore(settings.runs_dir).create("buffer", "Buffer")
     orphan = settings.uploads_dir / ("1" * 32)
     orphan.mkdir()
     monkeypatch.setattr(config, "get_settings", lambda: settings)
@@ -63,6 +67,7 @@ def test_lifespan_opens_and_closes_pool(
         app = main.create_app()
         with TestClient(app) as tc:
             assert app.state.pool is pool
+            assert tc.get(f"/api/tools/runs/{run.id}").json()["status"] == "failed"
             assert tc.get("/health").status_code == 200
     create.assert_called_once_with(settings)
     pool.open.assert_called_once_with(wait=False)
@@ -93,6 +98,19 @@ def test_housekeeping_survives_errors(
     jobs.purge_finished_jobs.assert_called_with(24)
     assert "Purged 3" in caplog.text
     assert "housekeeping failed" in caplog.text
+
+
+def test_tool_housekeeping_survives_errors(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    runner = mock.MagicMock()
+    runner.housekeeping.side_effect = [RuntimeError("database"), None]
+    sleep = mock.AsyncMock(side_effect=[None, asyncio.CancelledError])
+    monkeypatch.setattr(main.asyncio, "sleep", sleep)
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(main._tool_housekeeping(runner, mock.MagicMock()))
+    assert runner.housekeeping.call_count == 2
+    assert "Tool housekeeping failed" in caplog.text
 
 
 def test_pool_missing_returns_503(settings: config.Settings) -> None:

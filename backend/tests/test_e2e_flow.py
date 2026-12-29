@@ -1,6 +1,6 @@
 """End-to-end raster flow through the API with real GDAL (no database).
 
-upload GeoTIFF -> background job (gdalwarp -> COG) -> layer listed -> tile
+upload GeoTIFF -> background job (GDAL -> COG) -> layer listed -> tile
 rendered -> layer deleted (COG removed).
 """
 
@@ -28,7 +28,7 @@ def test_raster_upload_to_tile(client: TestClient, settings: Settings) -> None:
 
     layer = job["layer"]
     assert layer["provider"] == "cog"
-    assert layer["srid"] == 3857
+    assert layer["srid"] == 3765
     cog = settings.raster_cache_dir / f"{layer['id']}.tif"
     assert cog.is_file()
 

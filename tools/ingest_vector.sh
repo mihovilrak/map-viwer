@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # Ingest a vector file into PostGIS database.
-# Transforms the input vector data to EPSG:3857 (Web Mercator) during ingestion.
+# The data keeps its coordinate system.
 #
 # Requires GDAL/OGR installed and DATABASE_URL environment variable set.
 #
@@ -35,12 +35,12 @@ main() {
   fi
 
   if ! ogr2ogr -f "PostgreSQL" "${DATABASE_URL}" "${input}" -nln "${layer}" \
-    -lco GEOMETRY_NAME=geom -t_srs EPSG:3857 -overwrite; then
+    -lco GEOMETRY_NAME=geom -overwrite; then
     err "Failed to ingest vector file"
     exit 1
   fi
 
-  echo "Ingested ${input} into ${layer} (transformed to EPSG:3857)"
+  echo "Ingested ${input} into ${layer}"
 }
 
 main "$@"

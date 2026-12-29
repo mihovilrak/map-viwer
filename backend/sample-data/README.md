@@ -4,13 +4,13 @@ Small datasets for manual testing, demos and the integration tests.
 
 ## CRS samples
 
-Each tests reprojection to EPSG:3857 at ingest time:
+Each keeps its coordinate system and is transformed for the map:
 
 | File                    | Geometry    | Source CRS                      |
 | ----------------------- | ----------- | ------------------------------- |
 | `points_wgs84.geojson`  | Points      | EPSG:4326 (WGS 84)              |
 | `lines_utm33n.geojson`  | LineStrings | EPSG:32633 (UTM zone 33N)       |
-| `polygons_3857.geojson` | Polygons    | EPSG:3857 (already the target)  |
+| `polygons_3857.geojson` | Polygons    | EPSG:3857 (as the map)          |
 
 All samples cover Croatia (cities, motorways, national parks, airports, a
 synthetic elevation model and a land-cover raster), so they overlap on the
