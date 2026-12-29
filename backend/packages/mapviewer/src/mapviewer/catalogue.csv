@@ -549,12 +549,12 @@ remove_small_patches,Remove small patches,Raster management,Values and nodata,gd
 mask_raster,Mask raster,Raster management,Values and nodata,numpy,numpy.where,raster|raster,raster,new|export,1,Keeps pixels where a mask is set
 burn_features_into_raster,Burn features into raster,Raster management,Values and nodata,gdal,gdal_rasterize,raster|vector,raster,new|in_place|export,1,Writes values under features
 constant_raster,Constant raster,Raster management,Create rasters,gdal,gdal_create,vector,raster,new|export,1,Same value everywhere
-random_raster_uniform,Random raster (uniform),Raster management,Create rasters,numpy,numpy.random.Generator.uniform,vector,raster,new|export,2,Random values in a range
-random_raster_normal,Random raster (normal),Raster management,Create rasters,numpy,numpy.random.Generator.normal,vector,raster,new|export,2,Random values around a mean
-random_raster_other_distribution,Random raster (other distribution),Raster management,Create rasters,numpy,numpy.random.Generator.poisson,vector,raster,new|export,3,"Poisson, gamma, binomial or exponential"
-row_and_column_raster,Row and column raster,Raster management,Create rasters,numpy,numpy.indices,raster,raster,new|export,3,Pixel coordinates as values
-latitude_and_longitude_raster,Latitude and longitude raster,Raster management,Create rasters,numpy,numpy.meshgrid,raster,raster,new|export,3,Coordinates as values
-pixel_area_raster,Pixel area raster,Raster management,Create rasters,numpy,numpy.cos,raster,raster,new|export,2,True ground area of each pixel
+random_raster_uniform,Random raster (uniform),Raster management,Create rasters,numpy,numpy.random.PCG64,vector,raster,new|export,2,Random values in a range
+random_raster_normal,Random raster (normal),Raster management,Create rasters,scipy,numpy.random.PCG64|scipy.special.ndtri,vector,raster,new|export,2,Random values around a mean
+random_raster_other_distribution,Random raster (other distribution),Raster management,Create rasters,scipy,numpy.random.PCG64|scipy.special.pdtr|scipy.special.gammaincinv,vector,raster,new|export,3,"Poisson, gamma, binomial or exponential"
+row_and_column_raster,Row and column raster,Raster management,Create rasters,numpy,numpy.arange,raster,raster,new|export,3,Pixel coordinates as values
+latitude_and_longitude_raster,Latitude and longitude raster,Raster management,Create rasters,rasterio,rasterio.warp.transform,raster,raster,new|export,3,Coordinates as values
+pixel_area_raster,Pixel area raster,Raster management,Create rasters,numpy,numpy.sin|numpy.arctanh,raster,raster,new|export,2,True ground area of each pixel
 convert_raster_format,Convert raster format,Raster management,"Files, metadata and pyramids",gdal,gdal_translate,raster,file,export,1,"GeoTIFF, PNG, JPEG 2000 and more"
 create_cloud_optimized_geotiff,Create cloud optimized GeoTIFF,Raster management,"Files, metadata and pyramids",gdal,gdal_translate,raster,file,export,1,File for fast web access
 compress_raster,Compress raster,Raster management,"Files, metadata and pyramids",gdal,gdal_translate,raster,raster,new|export,1,"Smaller file, with or without loss"
