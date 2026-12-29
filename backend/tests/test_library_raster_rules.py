@@ -107,6 +107,7 @@ CASES = [
     Case("shift_raster", {"east": 0}),
     Case("rotate_raster", {"angle": 0}),
     Case("expand_raster_canvas", {"north": 1, "south": -1}, empties=True, moves=True),
+    Case("set_band_names", {"names": "a"}),
     Case("core_area", {"depth": 10, "count_border": True}, empties=True, metric=True),
     Case("boundary_clean", {"priority": "lower value", "both_ways": True}),
 ]

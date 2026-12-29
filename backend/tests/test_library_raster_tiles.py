@@ -434,7 +434,7 @@ class TestCanvas:
         [
             ({}, "at least one side"),
             ({"north": -1, "south": -1}, "Nothing of the raster"),
-            ({"east": 1_000_000, "north": 1_000_000}, "too large"),
+            ({"east": 100_000, "north": 100_000}, "too large"),
         ],
     )
     def test_refused(

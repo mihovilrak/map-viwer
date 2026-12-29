@@ -580,8 +580,8 @@ def _side(name: str) -> Param:
         name,
         "integer",
         0,
-        minimum=-1_000_000,
-        maximum=1_000_000,
+        minimum=-100_000,
+        maximum=100_000,
         help=f"Cells to add on the {name} side; negative numbers cut cells off",
     )
 

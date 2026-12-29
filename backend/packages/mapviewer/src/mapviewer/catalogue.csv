@@ -531,15 +531,15 @@ set_raster_extent,Set raster extent,Raster management,Resolution and grid,raster
 extract_bands,Extract bands,Raster management,Bands,gdal,gdal_translate,raster,raster,new|export,1,Keeps chosen bands
 stack_bands,Stack bands,Raster management,Bands,gdal,gdalbuildvrt,raster+,raster,new|export,1,Several rasters as bands
 rearrange_bands,Rearrange bands,Raster management,Bands,gdal,gdal_translate,raster,raster,new|export,1,Changes the band order
-add_alpha_band,Add alpha band,Raster management,Bands,gdal,gdalwarp,raster,raster,new|export,2,Transparency from nodata
-split_bands,Split bands,Raster management,Bands,gdal,gdal_translate,raster,raster+,new|export,2,One raster per band
-rgb_to_palette,RGB to palette,Raster management,Bands,gdal,rgb2pct,raster,raster,new|export,2,Reduces to a colour table
-palette_to_rgb,Palette to RGB,Raster management,Bands,gdal,pct2rgb,raster,raster,new|export,2,Expands a colour table
-attach_colour_table,Attach colour table,Raster management,Bands,gdal,gdalattachpct,raster,raster,new|export,3,Adds a colour table
-set_band_names,Set band names,Raster management,Bands,gdal,gdal_edit,raster,raster,in_place,2,Descriptions of the bands
-set_colour_interpretation,Set colour interpretation,Raster management,Bands,gdal,gdal_edit,raster,raster,in_place,3,"Marks red, green, blue and alpha"
+add_alpha_band,Add alpha band,Raster management,Bands,numpy,numpy.any,raster,raster,new|export,2,Transparency from nodata
+split_bands,Split bands,Raster management,Bands,rasterio,rasterio.DatasetReader.read,raster,raster+,new|export,2,One raster per band
+rgb_to_palette,RGB to palette,Raster management,Bands,scipy,numpy.unique|scipy.spatial.cKDTree,raster,raster,new|export,2,Reduces to a colour table
+palette_to_rgb,Palette to RGB,Raster management,Bands,numpy,numpy.take,raster,raster,new|export,2,Expands a colour table
+attach_colour_table,Attach colour table,Raster management,Bands,rasterio,rasterio.DatasetWriter.write_colormap,raster,raster,new|export,3,Adds a colour table
+set_band_names,Set band names,Raster management,Bands,rasterio,rasterio.DatasetWriter.set_band_description,raster,raster,in_place,2,Descriptions of the bands
+set_colour_interpretation,Set colour interpretation,Raster management,Bands,gdal,gdal_translate,raster,raster,in_place,3,"Marks red, green, blue and alpha"
 set_nodata_value,Set nodata value,Raster management,Values and nodata,gdal,gdal_translate,raster,raster,new|in_place|export,1,Marks a value as empty
-remove_nodata_value,Remove nodata value,Raster management,Values and nodata,gdal,gdal_edit,raster,raster,in_place,2,Treats all pixels as valid
+remove_nodata_value,Remove nodata value,Raster management,Values and nodata,rasterio,rasterio.DatasetReader.read,raster,raster,in_place,2,Treats all pixels as valid
 fill_nodata,Fill nodata,Raster management,Values and nodata,gdal,gdal_fillnodata,raster,raster,new|in_place|export,1,Interpolates empty pixels
 fill_nodata_with_constant,Fill nodata with constant,Raster management,Values and nodata,numpy,numpy.where,raster,raster,new|in_place|export,1,Replaces empty pixels
 values_to_nodata,Values to nodata,Raster management,Values and nodata,numpy,numpy.where,raster,raster,new|in_place|export,1,Empties pixels by value or range
