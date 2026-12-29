@@ -249,15 +249,26 @@ def test_classes_of_odd_images(
 
 
 def test_all_cells_move_the_centres(tmp_path: Path, context: RunContext) -> None:
-    """With more passes, the centre comes close to the average of its cells."""
+    """The centres come close to the average of their cells, and move in each pass."""
     random = np.random.default_rng(1)
-    values = np.concatenate([random.normal(0, 1, 5000), random.normal(20, 1, 5000)])
-    raster = make_raster(tmp_path, values.reshape(100, 100))
-    tools.cluster_large_rasters(
-        raster, clusters=2, passes=3, same_spread=False, seed=1, context=context
-    )
-    line = next(x for x in messages(context).splitlines() if x.startswith("Class 2"))
-    assert float(line.split()[-1]) == pytest.approx(values[5000:].mean(), abs=0.1)
+    values = np.concatenate([random.normal(0, 1, 50_000), random.normal(3, 1, 50_000)])
+    raster = make_raster(tmp_path, random.permutation(values).reshape(250, 400))
+    found = []
+    for passes in (1, 6):
+        tools.cluster_large_rasters(
+            raster,
+            clusters=2,
+            passes=passes,
+            same_spread=False,
+            seed=1,
+            context=context,
+        )
+        lines = [x for x in messages(context).splitlines() if x.startswith("Class ")]
+        found.append([float(line.split()[-1]) for line in lines[-2:]])
+    middle = np.mean(found[1])
+    low, high = values[values < middle], values[values >= middle]
+    assert found[1] == pytest.approx([low.mean(), high.mean()], abs=0.05)
+    assert found[0] != found[1]
 
 
 def test_a_random_part_of_the_cells(

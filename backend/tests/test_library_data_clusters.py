@@ -466,6 +466,10 @@ def test_two_dimensions(workspace: Workspace, context: RunContext) -> None:
     assert (truth[distances.argmin(axis=1)] == truth).all()
     again = tools.reduce_to_two_dimensions(table, neighbours=8, seed=1, context=context)
     np.testing.assert_array_equal(read(workspace, again, "axis_1", "axis_2"), found)
+    wider = tools.reduce_to_two_dimensions(
+        table, neighbours=14, seed=1, context=context
+    )
+    assert not np.allclose(read(workspace, wider, "axis_1", "axis_2"), found)
     few = dataclasses.replace(table, fids=(1, 2, 20, 21, 40))
     result = tools.reduce_to_two_dimensions(few, seed=1, context=context)
     assert len(read(workspace, result, "axis_1")) == 5
