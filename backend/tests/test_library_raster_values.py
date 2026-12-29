@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+import contextlib
 import itertools
 import math
-from collections.abc import Callable
+import subprocess
+import zipfile
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any, cast
 
 import numpy as np
 import pytest
 import rasterio
-from mapviewer import RunContext, ToolError, Vector, library, tools
+from mapviewer import File, RunContext, ToolError, Vector, library, tools
 from mapviewer.library import _raster
 from mapviewer.postgis import Workspace
 from scipy import ndimage
@@ -914,3 +917,155 @@ class TestInterpolationValues:
         away, _ = self.distances(result)
         shares = np.maximum(0, 1 - (away / 50) ** 2) ** 2 * 3 / (math.pi * 50**2)
         same(result, shares @ np.arange(1, 6) * 1e6, rtol=1e-4, atol=1e-6)
+
+
+# --- files
+
+
+@contextlib.contextmanager
+def opened(file: File) -> Iterator[rasterio.DatasetReader]:
+    """Open an exported raster, also in a zip file with others next to it."""
+    path = str(file.path)
+    if path.endswith(".zip"):
+        with zipfile.ZipFile(path) as archive:
+            names = archive.namelist()
+        [name] = [n for n in names if not n.endswith(BESIDE)]
+        path = f"/vsizip/{path}/{name}"
+    with rasterio.open(path) as source:
+        yield source
+
+
+def needs_driver(format_: str) -> None:
+    """Skip a test if this installation of GDAL cannot write a format."""
+    if format_ == "JPEG 2000":
+        formats = subprocess.run(
+            ["gdal_translate", "--formats"], capture_output=True, text=True, check=True
+        )
+        if "JP2OpenJPEG" not in formats.stdout:
+            pytest.skip("GDAL without JPEG 2000")
+
+
+BESIDE = (".xml", ".wld", ".prj", ".pgw", ".jgw")
+
+
+@requires_gdal
+@pytest.mark.parametrize(
+    ("format_", "type_"),
+    [
+        *((name, "float32") for name in ("GeoTIFF", "Esri ASCII grid")),
+        ("Erdas Imagine (.img)", "float32"),
+        ("JPEG 2000", "int16"),
+        ("PNG", "uint16"),
+        ("GeoPackage", "uint8"),
+    ],
+)
+def test_formats_keep_values_and_place(
+    make: Maker, run: RunContext, format_: str, type_: str
+) -> None:
+    needs_driver(format_)
+    values = np.arange(300).reshape(15, 20) % 251 + 1
+    raster = make(values, type_)
+    file = tools.convert_raster_format(raster, format=format_, quality=100, context=run)
+    with opened(file) as source, rasterio.open(raster.path) as original:
+        assert source.bounds == pytest.approx(original.bounds)
+        found = source.read(1)
+    if format_ == "GeoPackage":  # stored in tiles of a fixed size
+        found = found[:15, :20]
+    np.testing.assert_allclose(found, values, atol=2 if format_ == "JPEG 2000" else 0)
+
+
+@requires_gdal
+@pytest.mark.parametrize("format_", ["JPEG", "WebP", "JPEG 2000"])
+def test_quality_of_pictures(make: Maker, run: RunContext, format_: str) -> None:
+    """A lower quality makes a smaller file that differs more."""
+    needs_driver(format_)
+    noise = np.random.default_rng(1).integers(0, 80, (3, 128, 128))
+    values = noise + np.arange(128)
+    raster = make(values, "uint8")
+    sizes, errors = [], []
+    for quality in (5, 50, 100):
+        file = tools.convert_raster_format(
+            raster, format=format_, quality=quality, context=run
+        )
+        with opened(file) as source:
+            errors.append(np.abs(source.read([1, 2, 3]) - values.astype(float)).mean())
+        sizes.append(file.path.stat().st_size)
+    assert sizes[0] < sizes[1] < sizes[2]
+    assert errors[0] > errors[1] > errors[2]
+
+
+@requires_gdal
+def test_quality_of_compressed_rasters(make: Maker, run: RunContext) -> None:
+    values = np.random.default_rng(1).integers(0, 80, (256, 256)) + np.arange(256) // 2
+    raster = make(values, "uint8")
+    results = [
+        tools.compress_raster(raster, method="JPEG", quality=quality, context=run)
+        for quality in (5, 95)
+    ]
+    low, high = (np.abs(cells(r) - values).mean() for r in results)
+    assert low > high
+    assert results[0].path.stat().st_size < results[1].path.stat().st_size
+
+
+def smaller(values: np.ndarray, method: str) -> np.ndarray | None:
+    """Return each square of 2 by 2 cells as one, if there is one right answer."""
+    rows, columns = values.shape
+    squares = values.reshape(rows // 2, 2, columns // 2, 2).swapaxes(1, 2)
+    squares = squares.reshape(rows // 2, columns // 2, 4)
+    if method == "average":
+        return squares.mean(axis=2)
+    if method == "mode":
+        return np.median(squares, axis=2)
+    return None
+
+
+@requires_gdal
+@pytest.mark.parametrize(
+    "method", ["average", "nearest", "bilinear", "cubic", "gauss", "mode"]
+)
+def test_smaller_copies(make: Maker, run: RunContext, method: str) -> None:
+    """Three cells of each square have one value, and the fourth is 100 more."""
+    rng = np.random.default_rng(3)
+    values = np.kron(rng.integers(0, 9, (300, 300)), np.ones((2, 2)))
+    values[::2, 1::2] += 100
+    raster = make(values)
+    results = [tools.build_overviews(raster, method=method, context=run).path]
+    if method != "gauss":
+        results.append(
+            tools.create_cloud_optimized_geotiff(
+                raster, overviews=method, context=run
+            ).path
+        )
+    for path in results:
+        with rasterio.open(path) as source:
+            assert source.overviews(1) == [2]
+            np.testing.assert_array_equal(source.read(1), values)
+        with rasterio.open(path, overview_level=0) as source:
+            small = source.read(1)
+        assert small.shape == (300, 300)
+        expected = smaller(values, method)
+        if expected is not None:
+            np.testing.assert_allclose(small, expected, atol=1e-4)
+        elif method == "nearest":
+            assert np.isin(small, values).all()
+        else:
+            # A mix of the cells, in the same place.
+            assert not np.isin(small, values).all()
+            average = smaller(values, "average")
+            assert np.corrcoef(small.ravel(), np.ravel(average))[0, 1] > 0.5
+
+
+@requires_gdal
+@pytest.mark.parametrize("compression", ["DEFLATE", "ZSTD", "LZW", "NONE"])
+def test_compression_of_cloud_optimized(
+    make: Maker, run: RunContext, compression: str
+) -> None:
+    values = np.arange(400).reshape(20, 20)
+    file = tools.create_cloud_optimized_geotiff(
+        make(values), compression=compression, context=run
+    )
+    with rasterio.open(file.path) as source:
+        found = source.compression
+        assert (found.value.upper() if found else "NONE") == compression
+        np.testing.assert_array_equal(source.read(1), values)
+        assert source.tags(ns="IMAGE_STRUCTURE")["LAYOUT"] == "COG"
