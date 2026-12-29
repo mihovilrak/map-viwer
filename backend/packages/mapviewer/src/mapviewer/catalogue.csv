@@ -110,14 +110,14 @@ homogenize_collections,Homogenize collections,Vector geometry,Geometry type and 
 normalize_geometries,Normalize geometries,Vector geometry,Geometry type and dimensions,postgis,ST_Normalize,vector,vector,new|in_place|export,3,Standard vertex and part order
 drop_z_and_m_values,Drop Z and M values,Vector geometry,Geometry type and dimensions,postgis,ST_Force2D,vector,vector,new|in_place|export,1,Makes features two-dimensional
 add_z_dimension,Add Z dimension,Vector geometry,Geometry type and dimensions,postgis,ST_Force3DZ,vector,vector,new|export,2,Adds a constant Z value
-add_m_dimension,Add M dimension,Vector geometry,Geometry type and dimensions,postgis,ST_Force3DM,vector,vector,new|export,3,Adds a constant M value
+add_m_dimension,Add M dimension,Vector geometry,Geometry type and dimensions,postgis,ST_Force3DM|ST_Force4D,vector,vector,new|export,3,Adds a constant M value
 set_z_from_field,Set Z from field,Vector geometry,Geometry type and dimensions,postgis,ST_Force3DZ|ST_Translate,vector,vector,new|export,2,Z values read from a field
 drape_on_raster,Drape on raster,Vector geometry,Geometry type and dimensions,rasterio,rasterio.sample.sample_gen,vector|raster,vector,new|export,1,Z values read from an elevation raster
-set_m_from_raster,Set M from raster,Vector geometry,Geometry type and dimensions,rasterio,rasterio.sample.sample_gen,vector|raster,vector,new|export,3,M values read from a raster
+set_m_from_raster,Set M from raster,Vector geometry,Geometry type and dimensions,rasterio,rasterio.io.DatasetReader.read,vector|raster,vector,new|export,3,M values read from a raster
 extract_z_values,Extract Z values,Vector geometry,Geometry type and dimensions,postgis,ST_Z|ST_ZMin|ST_ZMax,vector,vector,new|in_place|export,2,Writes Z statistics to fields
 extract_m_values,Extract M values,Vector geometry,Geometry type and dimensions,postgis,ST_M|ST_MMin|ST_MMax,vector,vector,new|in_place|export,3,Writes M statistics to fields
-filter_vertices_by_m,Filter vertices by M,Vector geometry,Geometry type and dimensions,postgis,ST_FilterByM,vector,vector,new|in_place|export,3,Removes vertices outside an M range
-filter_vertices_by_z,Filter vertices by Z,Vector geometry,Geometry type and dimensions,postgis,ST_DumpPoints|ST_MakeLine,vector,vector,new|in_place|export,3,Removes vertices outside a Z range
+filter_vertices_by_m,Filter vertices by M,Vector geometry,Geometry type and dimensions,numpy,numpy.isfinite,vector,vector,new|in_place|export,3,Removes vertices outside an M range
+filter_vertices_by_z,Filter vertices by Z,Vector geometry,Geometry type and dimensions,numpy,numpy.isfinite,vector,vector,new|in_place|export,3,Removes vertices outside a Z range
 geometry_by_expression,Geometry by expression,Vector geometry,Geometry type and dimensions,postgis,ST_GeomFromText,vector,vector,new|in_place|export,2,New geometry from an expression
 drop_geometries,Drop geometries,Vector geometry,Geometry type and dimensions,postgresql,CREATE TABLE AS,vector,table,new|export,1,"Attributes only, as a table"
 remove_null_geometries,Remove null geometries,Vector geometry,Geometry type and dimensions,postgis,ST_IsEmpty,vector,vector,new|in_place|export,1,Drops features without a geometry
