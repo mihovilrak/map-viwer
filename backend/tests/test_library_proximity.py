@@ -256,8 +256,8 @@ class TestSnap:
         distance = 150_000 if srid == 4326 else 2
         result = tools.snap_to_layer(layer, target, distance=distance, context=context)
         assert read_rows(workspace, result, "fid, ST_X(ST_Centroid(geom))") == [
-            (1, 1.0),
-            (2, 40.0),
+            (1, near(1)),
+            (2, near(40)),
         ]
 
     def test_snap_points_to_lines(

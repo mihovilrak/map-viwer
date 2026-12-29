@@ -271,6 +271,21 @@ class TestSplit:
         rows = read_rows(workspace, lines, "ST_Length(geom), name")
         assert sorted(rows) == [(pytest.approx(3), "f1"), (pytest.approx(7), "f1")]
 
+    def test_line_crossed_twice_and_shared(
+        self, workspace: Workspace, make_vector: MakeVector, context: RunContext
+    ) -> None:
+        # Shared from 4 to 6, and crossed at 8.
+        result = tools.split_with_lines(
+            make_vector("LINESTRING(0 0, 10 0)", "LINESTRING(0 50, 10 50)"),
+            make_vector("LINESTRING(4 0, 6 0)", "LINESTRING(8 -1, 8 1)"),
+            context=context,
+        )
+        lengths = sorted(read_rows(workspace, result, "name, ST_Length(geom)"))
+        assert lengths == [
+            *(("f1", pytest.approx(v)) for v in (2, 2, 2, 4)),
+            ("f2", pytest.approx(10)),
+        ]
+
     def test_line_along_the_cutting_line(
         self, workspace: Workspace, make_vector: MakeVector, context: RunContext
     ) -> None:

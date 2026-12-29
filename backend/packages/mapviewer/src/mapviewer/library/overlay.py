@@ -500,8 +500,8 @@ def _split(
         condition: Which of its features cut ``a``, besides intersecting it.
     """
     attributes, _ = ws.attributes(layer, "a")
-    # ST_Split fails for a line that runs along the cutting line. The overlay
-    # functions split both kinds of pieces at the same points and can do that.
+    # ST_Split fails for a line that runs along the cutting line, so the stretches
+    # they share are taken out first and added as pieces of their own.
     return ws.create_vector(
         sql.SQL(
             "SELECT a.fid, g.geom {attributes} FROM {layer} AS a"
@@ -512,8 +512,12 @@ def _split(
             " WHERE u.geom IS NULL OR ST_Dimension(a.geom) = 0"
             " UNION ALL SELECT d.geom FROM ST_Dump(CASE WHEN ST_Dimension(a.geom) = 2"
             " THEN ST_Split(a.geom, u.geom) END) AS d"
-            " UNION ALL SELECT d.geom FROM ST_Dump(CASE WHEN ST_Dimension(a.geom) = 1"
-            " THEN ST_CollectionExtract(ST_Difference(a.geom, u.geom), 2) END) AS d"
+            " UNION ALL SELECT d.geom FROM (SELECT ST_CollectionExtract("
+            "ST_Difference(a.geom, u.geom), 2) AS geom"
+            " WHERE ST_Dimension(a.geom) = 1 AND u.geom IS NOT NULL) AS x"
+            " CROSS JOIN LATERAL ST_Dump(CASE WHEN ST_IsEmpty(x.geom)"
+            " OR ST_Relate(x.geom, u.geom, '1********') THEN x.geom"
+            " ELSE ST_Split(x.geom, u.geom) END) AS d"
             " UNION ALL SELECT d.geom FROM ST_Dump(CASE WHEN ST_Dimension(a.geom) = 1"
             " THEN ST_CollectionExtract(ST_Intersection(a.geom, u.geom), 2) END) AS d"
             ") AS g"

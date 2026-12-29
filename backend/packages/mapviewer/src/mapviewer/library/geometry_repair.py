@@ -114,7 +114,8 @@ def fix_geometries(context: RunContext, layer: Vector, method: str) -> Vector:
 def make_lines_simple(context: RunContext, layer: Vector) -> Vector:
     """Split lines where they cross themselves.
 
-    Such a line becomes a feature with several parts that meet at the crossing.
+    Such a line becomes a feature with several parts that meet at the crossing. A
+    loop becomes two parts.
     Stretches that a line runs along twice are kept once. Other lines are not
     changed.
     """
@@ -127,7 +128,14 @@ def make_lines_simple(context: RunContext, layer: Vector) -> Vector:
         context,
         layer,
         sql.SQL(
-            "CASE WHEN ST_IsSimple(a.geom) THEN a.geom ELSE ST_UnaryUnion(a.geom) END"
+            # A closed loop has no ends, so other parts would touch it in its
+            # middle, which is not simple: cut it in two halves.
+            "CASE WHEN ST_IsSimple(a.geom) THEN a.geom ELSE (SELECT ST_Collect(p.geom)"
+            " FROM ST_Dump(ST_UnaryUnion(a.geom)) AS d CROSS JOIN LATERAL"
+            " (SELECT d.geom WHERE NOT ST_IsClosed(d.geom) UNION ALL"
+            " SELECT ST_LineSubstring(d.geom, h.start, h.start + 0.5)"
+            " FROM (VALUES (0.0::float8), (0.5::float8)) AS h(start)"
+            " WHERE ST_IsClosed(d.geom)) AS p) END"
         ),
         "simple",
     )
@@ -477,7 +485,10 @@ def clean_coverage(
         ws,
         context,
         layer,
-        sql.SQL("ST_Transform(c.geom, {})").format(sql.Literal(layer.srid)),
+        # The coverage functions drop the coordinate system.
+        sql.SQL("ST_Transform(ST_SetSRID(c.geom, {}), {})").format(
+            sql.Literal(metric), sql.Literal(layer.srid)
+        ),
         "clean",
         joins=sql.SQL(
             "JOIN (SELECT s.fid, ST_CoverageClean(ST_Transform(s.geom, {}), {}, -1,"
@@ -526,7 +537,10 @@ def simplify_coverage(
         ws,
         context,
         layer,
-        sql.SQL("ST_Transform(c.geom, {})").format(sql.Literal(layer.srid)),
+        # The coverage functions drop the coordinate system.
+        sql.SQL("ST_Transform(ST_SetSRID(c.geom, {}), {})").format(
+            sql.Literal(metric), sql.Literal(layer.srid)
+        ),
         "simplified",
         joins=sql.SQL(
             "JOIN (SELECT s.fid, ST_CoverageSimplify(ST_Transform(s.geom, {}), {}, {})"

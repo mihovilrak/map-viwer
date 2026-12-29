@@ -67,9 +67,11 @@ def test_make_lines_simple(
     result = tools.make_lines_simple(layer, context=context)
     columns = "fid, ST_IsSimple(geom), ST_NumGeometries(geom), ST_Length(geom)"
     assert read_rows(workspace, result, columns) == [
-        (1, True, 3, near(30)),
+        (1, True, 4, near(30)),
         (2, True, 1, near(1)),
     ]
+    problems = tools.check_self_intersections(result, context=context)
+    assert read_rows(workspace, problems, "feature_id") == []
 
 
 @pytest.mark.integration
@@ -95,9 +97,9 @@ def test_delete_duplicates(
 @pytest.mark.parametrize(
     ("keep", "expected"),
     [
-        ("lowest id", [100, 60, 30]),
-        ("largest", [60, 100, 40]),
-        ("smallest", [100, 40, 50]),
+        ("lowest id", [100, 60, 0]),
+        ("largest", [100, 60, 0]),
+        ("smallest", [90, 20, 50]),
     ],
 )
 def test_delete_overlaps(
@@ -107,14 +109,9 @@ def test_delete_overlaps(
     keep: str,
     expected: list[int],
 ) -> None:
-    # The first two are equally large; the third covers 20 of the second, and
-    # 10 of these are shared by all.
+    # The first two are equally large and share 40; the third lies within the second
+    # and shares 10 with the first. Together they always cover 160.
     layer = make_vector(box(0, 0, 10, 10), box(6, 0, 10, 10), box(9, 0, 5, 10))
-    expected = {
-        "lowest id": [100, 60, 0],
-        "largest": [100, 60, 0],
-        "smallest": [90, 30, 50],
-    }[keep]
     result = tools.delete_overlaps(layer, keep=keep, context=context)
     assert read_rows(workspace, result, "fid, ST_Area(geom)") == [
         (fid, near(area)) for fid, area in enumerate(expected, 1) if area

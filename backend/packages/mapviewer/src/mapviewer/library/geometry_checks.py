@@ -885,10 +885,11 @@ def check_polygon_coverage(
         sql.SQL(
             "SELECT s.fid AS feature_id,"
             " 'Border does not match a neighbour'::text AS problem,"
-            " ST_Transform(s.edges, {}) AS geom FROM (SELECT a.fid,"
+            " ST_Transform(ST_SetSRID(s.edges, {}), {}) AS geom FROM (SELECT a.fid,"
             " ST_CoverageInvalidEdges(ST_Transform(a.geom, {}), {}) OVER () AS edges"
             " FROM {} AS a) AS s WHERE s.edges IS NOT NULL"
         ).format(
+            sql.Literal(metric),  # the coverage functions drop it
             sql.Literal(layer.srid),
             sql.Literal(metric),
             sql.Literal(gap_width),
