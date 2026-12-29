@@ -44,9 +44,10 @@ jobs:
         run: uv run ty check
 
       # Integration tests start PostGIS through testcontainers (Docker is
-      # available on ubuntu runners), so no service container is needed.
+      # available on ubuntu runners), so no service container is needed. Each
+      # process starts its own.
       - name: Tests (pytest, unit + integration)
-        run: uv run pytest --cov-report=xml
+        run: uv run pytest -n auto --cov-report=xml
 
       - name: Docs (Sphinx, warnings are errors)
         run: uv run sphinx-build -W --keep-going -b html docs/source docs/build/html
