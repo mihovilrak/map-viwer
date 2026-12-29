@@ -572,13 +572,13 @@ netcdf_information,NetCDF information,Raster management,"Files, metadata and pyr
 raster_to_polygons,Raster to polygons,Raster management,Raster and vector,gdal,gdal_polygonize,raster,vector,new|export,1,Polygons of equal value
 rasterize_vector,Rasterize vector,Raster management,Raster and vector,gdal,gdal_rasterize,vector,raster,new|export,1,Raster from a field or constant
 raster_to_points,Raster to points,Raster management,Raster and vector,rasterio,rasterio.transform.xy,raster,vector,new|export,1,A point for each pixel
-raster_to_pixel_polygons,Raster to pixel polygons,Raster management,Raster and vector,rasterio,rasterio.transform.xy,raster,vector,new|export,2,A square for each pixel
+raster_to_pixel_polygons,Raster to pixel polygons,Raster management,Raster and vector,rasterio,rasterio.Affine,raster,vector,new|export,2,A square for each pixel
 raster_to_lines,Raster to lines,Raster management,Raster and vector,opencv,cv2.ximgproc.thinning,raster,vector,new|export,2,Centre lines of thin shapes
-rasterize_coverage_share,Rasterize coverage share,Raster management,Raster and vector,gdal,gdal_rasterize,vector,raster,new|export,3,Part of each pixel covered
+rasterize_coverage_share,Rasterize coverage share,Raster management,Raster and vector,rasterio,rasterio.features.rasterize,vector,raster,new|export,3,Part of each pixel covered
 extract_values_to_points,Extract values to points,Raster management,Raster and vector,rasterio,rasterio.sample.sample_gen,vector|raster,vector,new|in_place|export,1,Pixel values at points
 extract_values_from_several_rasters,Extract values from several rasters,Raster management,Raster and vector,rasterio,rasterio.sample.sample_gen,vector|raster+,vector,new|in_place|export,1,One field per raster
 raster_value_profile,Raster value profile,Raster management,Raster and vector,scipy,scipy.ndimage.map_coordinates,vector|raster,table,new|export,1,Values along a line
-raster_boundary_lines,Raster boundary lines,Raster management,Raster and vector,gdal,gdal_contour,raster,vector,new|export,3,Lines between classes
+raster_boundary_lines,Raster boundary lines,Raster management,Raster and vector,postgis,ST_LineMerge,raster,vector,new|export,3,Lines between classes
 raster_calculator,Raster calculator,Raster analysis,Algebra,numexpr,numexpr.evaluate,raster+,raster,new|export,1,Formula on one or more rasters
 raster_difference,Raster difference,Raster analysis,Algebra,numpy,numpy.subtract,raster|raster,raster,new|export,1,Change between two rasters
 raster_ratio,Raster ratio,Raster analysis,Algebra,numpy,numpy.divide,raster|raster,raster,new|export,2,One raster divided by another

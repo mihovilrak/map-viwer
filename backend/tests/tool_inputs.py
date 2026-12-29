@@ -584,6 +584,8 @@ INPUTS: dict[str, dict[str, str]] = {
     "rgb_to_palette": {"raster": "picture"},
     "set_band_names": {"raster": "picture"},
     "set_colour_interpretation": {"raster": "picture"},
+    "raster_boundary_lines": {"raster": "classes"},
+    "raster_to_lines": {"raster": "classes"},
     "expand_regions": {"raster": "classes"},
     "least_cost_corridor": {"ends": "lines:one"},
     "shrink_regions": {"raster": "classes"},
