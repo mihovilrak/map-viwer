@@ -95,6 +95,10 @@ The `README.md` of the package has examples.
   the layer in the meantime. This cannot be undone.
 - **Features without a geometry** are left out of results that have new shapes, and
   kept by tools that change attributes.
+- **Rasters beyond 180°.** Rasters in degrees may cross the 180th meridian or go from
+  0° to 360°. Tools find the same places in them as in rasters and layers from -180° to
+  180°. An extent can only cut out one piece, so if it covers both ends of such a
+  raster, the larger part is used.
 - **Limits.** Hydrology and cost tools take rasters up to 9 million cells, other tools
   that need the whole raster up to 50 million. Two runs work at the same time
   (`MAX_CONCURRENT_RUNS`); others wait.
@@ -111,10 +115,6 @@ The `README.md` of the package has examples.
 - **Point clouds** need a layer type and storage.
 - **Models from others.** Only ONNX files may be imported. Python's pickle files
   can run any code when they are opened, so they must never be accepted.
-- **Rasters beyond 180°.** Rasters in degrees that cross the 180th meridian, or go from
-  0° to 360°, lose the part beyond 180° without a warning if a tool reads them on the
-  cells of a raster in another coordinate system or range of longitudes (align, merge
-  and the like). "Reproject raster" handles them.
 
 ## Dependencies to add
 

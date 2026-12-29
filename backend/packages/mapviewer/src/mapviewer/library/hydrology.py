@@ -654,7 +654,7 @@ def flood_extent_by_water_level(
         reader.grid.limit(IN_MEMORY)
         grid = reader.grid
         cells = reader.read_all(band)
-    shapes = list(read_shapes(ws, source, grid.crs))
+    shapes = list(read_shapes(ws, source, grid.crs, grid=grid))
     if not shapes:
         raise ToolError("The source has no features")
     context.progress(0.2)

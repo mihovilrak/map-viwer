@@ -239,7 +239,7 @@ def _zone_statistics(
 
 
 def _polygons(ws: Workspace, zones: Vector, reader: Reader) -> Iterator[Shape]:
-    for shape in read_shapes(ws, zones, reader.grid.crs):
+    for shape in read_shapes(ws, zones, reader.grid.crs, grid=reader.grid):
         if shape.geometry["type"] not in ("Polygon", "MultiPolygon"):
             raise ToolError(f"Feature {shape.fid} is not a polygon")
         yield shape
