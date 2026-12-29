@@ -771,3 +771,11 @@ def test_selected_lines_only(workspace: Workspace, context: RunContext) -> None:
     result = tools.critical_links(layer, context=context)
     assert read_rows(workspace, result, "name") == [("r1",), ("r5",)]
     assert network_structure.SAMPLE.default == 1000
+
+
+def test_lines_with_measures(
+    workspace: Workspace, make_vector: MakeVector, context: RunContext
+) -> None:
+    layer = make_vector("LINESTRING M (0 0 1, 9 0 2)", "LINESTRING M (9 0 1, 9 9 2)")
+    result = tools.build_network(layer, context=context)
+    assert len(read_rows(workspace, result["nodes"], "fid")) == 3

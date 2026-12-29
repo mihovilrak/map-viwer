@@ -402,7 +402,7 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "fill_missing_dates": {"field": "{day}"},
     "time_bins": {"field": "{day}"},
     "combine_date_and_time": {"time_field": "{clock}"},
-    "field_calculator": {"field_name": "{num}", "expression": "{num:q} * 2"},
+    "field_calculator": {"field_name": "novo", "expression": "{num:q} * 2"},
     "drop_fields": {"fields": "{num:q}"},
     "keep_fields": {"fields": "{num:q}, {name:q}"},
     "rename_fields": {"names": "{num:q} = novo ime"},
@@ -483,8 +483,8 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "snap_to_layer": {"distance": 20},
     "service_areas_by_straight_distance": {"distance": 50},
     "collect_values_in_polygons": {"value_field": "{grp}"},
-    "raster_calculator": {"formula": "A * 2 + 1"},
-    "conditional_raster": {"condition": "A > 100"},
+    "raster_calculator": {"formula": "A * 2 + B"},
+    "conditional_raster": {"condition": "A > B"},
     "compare_with_value": {"value": 100},
     "weighted_sum": {"weights": "2, 1"},
     "weighted_overlay": {"weights": "60, 40"},
@@ -527,6 +527,7 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "sort_table": {"fields": "{grp:q}, {num:q} desc"},
     "create_table": {"fields": "name: text; pop: integer", "empty_rows": 2},
     "delete_rows_by_condition": {"condition": "{num:q} > 3"},
+    "remove_small_patches": {"size": 2},
     "densify_by_interval": {"interval": 20},
     "snap_points_to_grid": {"size": 25},
     "reduce_precision": {"size": 1},
@@ -704,6 +705,9 @@ TOGETHER: dict[tuple[str | None, str, Any], dict[str, Any]] = {
     ("fill_empty_values", "fill_with", "other field"): {"other_field": "{whole}"},
     ("change_field_type", "type", "date"): {"fields": "{day:q}"},
     ("change_field_type", "type", "datetime"): {"fields": "{until:q}"},
+    ("field_calculator", "type", "boolean"): {"expression": "{num:q} > 3"},
+    ("field_calculator", "type", "date"): {"expression": "{until:q}"},
+    ("field_calculator", "type", "datetime"): {"expression": "{day:q}"},
     ("number_to_text", "thousands_separator", "point"): {"decimal_separator": "comma"},
     ("export_to_csv", "decimal_comma", True): {"delimiter": "semicolon"},
     ("import_from_url", "format", "Shapefile (zip)"): {"url": "/towns.zip"},
@@ -772,6 +776,7 @@ NO_EFFECT: dict[tuple[str, str], str] = {
     ("k_means_colours", "same_weight"): "the bands have about the same range",
     ("register_by_keypoints", "movement"): "the images are the same",
     ("register_by_keypoints", "resampling"): "the images are the same",
+    ("merge_rasters", "resampling"): "the second is only used at the border",
     ("merge_lines", "keep_direction"): "all lines go the same way",
 }
 """Settings that change nothing with the test data, and why. The tests of the tool have
@@ -795,6 +800,16 @@ UNITS_OF_THE_LAYER: dict[str, str] = {
     ),
     "assign_points_to_facilities": "several assignments are as good",
     "isochrone_contours": "the cells are at other places",
+    **dict.fromkeys(
+        ("split_with_lines", "node_lines"),
+        "places on a line are a tiny bit beside it in another system",
+    ),
+    **dict.fromkeys(
+        ("voronoi_polygons", "voronoi_lines", "home_range_kernel"),
+        "the rectangle around the points is another one",
+    ),
+    "hub_lines": "the point inside a polygon can be another one",
+    "snap_to_layer": "of two corners that are as near, the other one can be used",
     "create_stationing": "0 degrees can also be 359",
 }
 """Tools that measure differently in a layer in degrees, and why."""
@@ -1111,7 +1126,7 @@ class Data:
             kind: ``heights``, ``four bands``, ``drawing``, ``classes``, ``picture``,
                 or ``@`` and the name of an input of the hydrology tools.
             variant: One of :data:`RASTER_VARIANTS`; an ordinary raster if empty.
-            moved: Move the cells of an ordinary raster 4 m to the east.
+            moved: Move the cells of an ordinary raster 7 m to the east.
         """
         if kind.startswith("@"):
             return self._cached(
@@ -1122,7 +1137,7 @@ class Data:
         moved = moved and not variant
         return self._cached(
             ("raster", kind, variant, moved),
-            lambda: self._write(kind, variant, 4 if moved else 0),
+            lambda: self._write(kind, variant, 7 if moved else 0),
         )
 
     def _derived(self, kind: str, variant: str) -> Callable[[], Raster]:
