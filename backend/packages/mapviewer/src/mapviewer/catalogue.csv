@@ -735,97 +735,97 @@ runoff_curve_number,Runoff (curve number),Terrain and hydrology,Hydrology,numpy,
 inverse_distance_weighting,Inverse distance weighting,Interpolation and density,Interpolation,gdal,gdal_grid,vector,raster,new|export,1,Nearby points count more
 idw_with_search_radius,IDW with search radius,Interpolation and density,Interpolation,gdal,gdal_grid,vector,raster,new|export,1,Uses only nearest points
 nearest_neighbour_interpolation,Nearest neighbour interpolation,Interpolation and density,Interpolation,gdal,gdal_grid,vector,raster,new|export,1,Value of the closest point
-moving_average_interpolation,Moving average interpolation,Interpolation and density,Interpolation,gdal,gdal_grid,vector,raster,new|export,2,Average inside an ellipse
+moving_average_interpolation,Moving average interpolation,Interpolation and density,Interpolation,gdal,gdal_grid,vector,raster,new|export,2,Average inside a circle or ellipse
 linear_interpolation_tin,Linear interpolation (TIN),Interpolation and density,Interpolation,gdal,gdal_grid,vector,raster,new|export,1,Flat triangles between points
 data_metrics_grid,Data metrics grid,Interpolation and density,Interpolation,gdal,gdal_grid,vector,raster,new|export,3,"Count, range or distance of points"
 cubic_interpolation,Cubic interpolation,Interpolation and density,Interpolation,scipy,scipy.interpolate.CloughTocher2DInterpolator,vector,raster,new|export,2,Smooth surface through points
 thin_plate_spline,Thin plate spline,Interpolation and density,Interpolation,scipy,scipy.interpolate.RBFInterpolator,vector,raster,new|export,1,Smooth surface with least bending
 radial_basis_functions,Radial basis functions,Interpolation and density,Interpolation,scipy,scipy.interpolate.RBFInterpolator,vector,raster,new|export,2,Several kernel types
 bivariate_spline,Bivariate spline,Interpolation and density,Interpolation,scipy,scipy.interpolate.SmoothBivariateSpline,vector,raster,new|export,3,Spline with a smoothing factor
-natural_neighbour,Natural neighbour,Interpolation and density,Interpolation,scipy,scipy.spatial.Voronoi,vector,raster,new|export,3,Weights from Voronoi areas
-ordinary_kriging,Ordinary kriging,Interpolation and density,Interpolation,scipy,scipy.linalg.solve,vector,raster,new|export,1,Best estimate with its error
-universal_kriging,Universal kriging,Interpolation and density,Interpolation,scipy,scipy.linalg.solve,vector,raster,new|export,3,Kriging with a trend
-indicator_kriging,Indicator kriging,Interpolation and density,Interpolation,scipy,scipy.linalg.solve,vector,raster,new|export,3,Probability above a limit
-regression_kriging,Regression kriging,Interpolation and density,Interpolation,scipy,scipy.linalg.solve,vector|raster,raster,new|export,3,Kriging helped by other rasters
-variogram,Variogram,Interpolation and density,Interpolation,scipy,scipy.optimize.curve_fit,vector,report,report|export,1,"Similarity by distance, with a model"
-topographic_surface_from_contours,Topographic surface from contours,Interpolation and density,Interpolation,scipy,scipy.interpolate.LinearNDInterpolator,vector,raster,new|export,2,Elevation raster from contour lines
-interpolation_cross_validation,Interpolation cross-validation,Interpolation and density,Interpolation,scipy,scipy.interpolate.RBFInterpolator,vector,report,report|export,2,Compares methods by error
+natural_neighbour,Natural neighbour,Interpolation and density,Interpolation,scipy,scipy.spatial.Delaunay,vector,raster,new|export,3,Weights from Voronoi areas
+ordinary_kriging,Ordinary kriging,Interpolation and density,Interpolation,scipy,scipy.optimize.least_squares|numpy.linalg.solve,vector,raster,new|export,1,Best estimate with its error
+universal_kriging,Universal kriging,Interpolation and density,Interpolation,scipy,scipy.optimize.least_squares|numpy.linalg.solve,vector,raster,new|export,3,Kriging with a trend
+indicator_kriging,Indicator kriging,Interpolation and density,Interpolation,scipy,scipy.optimize.least_squares|numpy.linalg.solve,vector,raster,new|export,3,Probability above a limit
+regression_kriging,Regression kriging,Interpolation and density,Interpolation,scipy,numpy.linalg.lstsq|numpy.linalg.solve,vector|raster+,raster,new|export,3,Kriging helped by other rasters
+variogram,Variogram,Interpolation and density,Interpolation,scipy,scipy.spatial.distance.pdist|scipy.optimize.least_squares,vector,report,report|export,1,"Similarity by distance, with a model"
+topographic_surface_from_contours,Topographic surface from contours,Interpolation and density,Interpolation,scipy,scipy.interpolate.LinearNDInterpolator|scipy.interpolate.CloughTocher2DInterpolator,vector,raster,new|export,2,Elevation raster from contour lines
+interpolation_cross_validation,Interpolation cross-validation,Interpolation and density,Interpolation,scipy,scipy.interpolate.RBFInterpolator|scipy.spatial.Delaunay|numpy.linalg.solve,vector,report,report|export,2,Compares methods by error
 kernel_density_heatmap,Kernel density (heatmap),Interpolation and density,Density,scipy,scipy.ndimage.gaussian_filter,vector,raster,new|export,1,Smooth point density
-point_density,Point density,Interpolation and density,Density,scipy,scipy.ndimage.convolve,vector,raster,new|export,2,Points per area in a window
+point_density,Point density,Interpolation and density,Density,numpy,numpy.add,vector,raster,new|export,2,Points per area in a window
 line_density,Line density,Interpolation and density,Density,scipy,scipy.ndimage.convolve,vector,raster,new|export,1,Line length per area
-kernel_density_estimate,Kernel density estimate,Interpolation and density,Density,scipy,scipy.stats.gaussian_kde,vector,raster,new|export,3,Automatic bandwidth
+kernel_density_estimate,Kernel density estimate,Interpolation and density,Density,numpy,numpy.exp,vector,raster,new|export,3,Width follows from the points
 density_contours,Density contours,Interpolation and density,Density,gdal,gdal_contour,vector,vector,new|export,2,Lines around dense areas
 home_range_convex_polygon,Home range (convex polygon),Interpolation and density,Density,postgis,ST_ConvexHull,vector,vector,new|export,3,Range from a share of points
-home_range_kernel,Home range (kernel),Interpolation and density,Density,scipy,scipy.stats.gaussian_kde,vector,vector,new|export,3,Range from density
-contrast_stretch,Contrast stretch,Image processing,Enhance,numpy,numpy.percentile,raster,raster,new|export,1,Cuts extremes and stretches the rest
-histogram_equalization,Histogram equalization,Image processing,Enhance,opencv,cv2.equalizeHist,raster,raster,new|export,1,Evens out the brightness
-adaptive_histogram_equalization,Adaptive histogram equalization,Image processing,Enhance,opencv,cv2.createCLAHE,raster,raster,new|export,1,Local contrast without glare
+home_range_kernel,Home range (kernel),Interpolation and density,Density,gdal,gdal_contour,vector,vector,new|export,3,Range from density
+contrast_stretch,Contrast stretch,Image processing,Enhance,numpy,numpy.bincount|numpy.clip,raster,raster,new|export,1,Cuts extremes and stretches the rest
+histogram_equalization,Histogram equalization,Image processing,Enhance,numpy,numpy.bincount|numpy.cumsum,raster,raster,new|export,1,Evens out the brightness
+adaptive_histogram_equalization,Adaptive histogram equalization,Image processing,Enhance,numpy,numpy.bincount|numpy.cumsum,raster,raster,new|export,1,Local contrast without glare
 histogram_matching,Histogram matching,Image processing,Enhance,numpy,numpy.interp,raster|raster,raster,new|export,2,Matches colours to a reference
-gamma_correction,Gamma correction,Image processing,Enhance,opencv,cv2.LUT,raster,raster,new|export,2,Brightens or darkens midtones
-brightness_and_contrast,Brightness and contrast,Image processing,Enhance,opencv,cv2.convertScaleAbs,raster,raster,new|export,2,Simple linear change
+gamma_correction,Gamma correction,Image processing,Enhance,numpy,numpy.power,raster,raster,new|export,2,Brightens or darkens midtones
+brightness_and_contrast,Brightness and contrast,Image processing,Enhance,numpy,numpy.clip,raster,raster,new|export,2,Simple linear change
 sharpen,Sharpen,Image processing,Enhance,opencv,cv2.filter2D,raster,raster,new|export,1,Emphasizes edges
 unsharp_mask,Unsharp mask,Image processing,Enhance,opencv,cv2.GaussianBlur,raster,raster,new|export,2,Sharpens with a blurred copy
-invert_image,Invert image,Image processing,Enhance,opencv,cv2.bitwise_not,raster,raster,new|export,3,Negative image
-white_balance,White balance,Image processing,Enhance,numpy,numpy.mean,raster,raster,new|export,3,Removes a colour cast
+invert_image,Invert image,Image processing,Enhance,numpy,numpy.subtract,raster,raster,new|export,3,Negative image
+white_balance,White balance,Image processing,Enhance,numpy,numpy.mean|numpy.multiply,raster,raster,new|export,3,Removes a colour cast
 decorrelation_stretch,Decorrelation stretch,Image processing,Enhance,numpy,numpy.linalg.eigh,raster,raster,new|export,3,Exaggerates colour differences
 colour_space_conversion,Colour space conversion,Image processing,Enhance,opencv,cv2.cvtColor,raster,raster,new|export,2,"RGB, HSV, Lab and greyscale"
-posterize,Posterize,Image processing,Enhance,opencv,cv2.LUT,raster,raster,new|export,3,Fewer tones per band
-box_blur,Box blur,Image processing,Noise filters,opencv,cv2.blur,raster,raster,new|export,2,Simple average
+posterize,Posterize,Image processing,Enhance,numpy,numpy.floor,raster,raster,new|export,3,Fewer tones per band
+box_blur,Box blur,Image processing,Noise filters,opencv,cv2.boxFilter,raster,raster,new|export,2,Simple average
 gaussian_blur,Gaussian blur,Image processing,Noise filters,opencv,cv2.GaussianBlur,raster,raster,new|export,1,Soft blur
-median_blur,Median blur,Image processing,Noise filters,opencv,cv2.medianBlur,raster,raster,new|export,1,Removes single bad pixels
-bilateral_filter,Bilateral filter,Image processing,Noise filters,opencv,cv2.bilateralFilter,raster,raster,new|export,1,Smooths but keeps edges
-non_local_means,Non-local means,Image processing,Noise filters,opencv,cv2.fastNlMeansDenoising,raster,raster,new|export,2,Strong noise removal
-wiener_filter,Wiener filter,Image processing,Noise filters,scipy,scipy.signal.wiener,raster,raster,new|export,3,Adapts to local noise
-lee_speckle_filter,Lee speckle filter,Image processing,Noise filters,scipy,scipy.ndimage.uniform_filter,raster,raster,new|export,2,Radar speckle removal
-frost_speckle_filter,Frost speckle filter,Image processing,Noise filters,scipy,scipy.ndimage.generic_filter,raster,raster,new|export,3,Radar speckle with distance weights
+median_blur,Median blur,Image processing,Noise filters,opencv,cv2.medianBlur|numpy.sort,raster,raster,new|export,1,Removes single bad pixels
+bilateral_filter,Bilateral filter,Image processing,Noise filters,numpy,numpy.exp,raster,raster,new|export,1,Smooths but keeps edges
+non_local_means,Non-local means,Image processing,Noise filters,opencv,cv2.boxFilter|numpy.exp,raster,raster,new|export,2,Strong noise removal
+wiener_filter,Wiener filter,Image processing,Noise filters,opencv,cv2.boxFilter,raster,raster,new|export,3,Adapts to local noise
+lee_speckle_filter,Lee speckle filter,Image processing,Noise filters,opencv,cv2.boxFilter,raster,raster,new|export,2,Radar speckle removal
+frost_speckle_filter,Frost speckle filter,Image processing,Noise filters,opencv,cv2.boxFilter|numpy.exp,raster,raster,new|export,3,Radar speckle with distance weights
 mean_shift_filter,Mean shift filter,Image processing,Noise filters,opencv,cv2.pyrMeanShiftFiltering,raster,raster,new|export,2,Flattens similar colours
-remove_stripes,Remove stripes,Image processing,Noise filters,numpy,numpy.fft.fft2,raster,raster,new|export,3,Removes scanner stripes
+remove_stripes,Remove stripes,Image processing,Noise filters,scipy,scipy.ndimage.correlate1d,raster,raster,new|export,3,Removes scanner stripes
 inpaint_gaps,Inpaint gaps,Image processing,Noise filters,opencv,cv2.inpaint,raster,raster,new|export,2,Fills damaged areas
-haze_removal,Haze removal,Image processing,Noise filters,opencv,cv2.erode,raster,raster,new|export,3,Clears hazy images
+haze_removal,Haze removal,Image processing,Noise filters,opencv,cv2.erode|cv2.boxFilter,raster,raster,new|export,3,Clears hazy images
 canny_edges,Canny edges,Image processing,Edges and features,opencv,cv2.Canny,raster,raster,new|export,1,"Thin, connected edges"
-sobel_gradient,Sobel gradient,Image processing,Edges and features,opencv,cv2.Sobel,raster,raster,new|export,2,Strength of change in X and Y
-scharr_gradient,Scharr gradient,Image processing,Edges and features,opencv,cv2.Scharr,raster,raster,new|export,3,More accurate small gradient
-laplacian,Laplacian,Image processing,Edges and features,opencv,cv2.Laplacian,raster,raster,new|export,2,Second derivative
+sobel_gradient,Sobel gradient,Image processing,Edges and features,opencv,cv2.filter2D,raster,raster,new|export,2,Strength of change in X and Y
+scharr_gradient,Scharr gradient,Image processing,Edges and features,opencv,cv2.filter2D,raster,raster,new|export,3,More accurate directions
+laplacian,Laplacian,Image processing,Edges and features,opencv,cv2.filter2D,raster,raster,new|export,2,Second derivative
 difference_of_gaussians,Difference of Gaussians,Image processing,Edges and features,opencv,cv2.GaussianBlur,raster,raster,new|export,3,Edges at one scale
-corner_detection,Corner detection,Image processing,Edges and features,opencv,cv2.goodFeaturesToTrack,raster,vector,new|export,2,Strong corners as points
+corner_detection,Corner detection,Image processing,Edges and features,opencv,cv2.goodFeaturesToTrackWithQuality,raster,vector,new|export,2,Strong corners as points
 keypoints_orb,Keypoints (ORB),Image processing,Edges and features,opencv,cv2.ORB_create,raster,vector,new|export,3,Distinctive points
-line_detection,Line detection,Image processing,Edges and features,opencv,cv2.HoughLinesP,raster,vector,new|export,1,Straight lines as vectors
+line_detection,Line detection,Image processing,Edges and features,opencv,cv2.Canny|cv2.HoughLinesP,raster,vector,new|export,1,Straight lines as vectors
 circle_detection,Circle detection,Image processing,Edges and features,opencv,cv2.HoughCircles,raster,vector,new|export,2,Round objects such as tanks
 blob_detection,Blob detection,Image processing,Edges and features,opencv,cv2.SimpleBlobDetector_create,raster,vector,new|export,2,Compact spots such as trees
-contours_to_polygons,Contours to polygons,Image processing,Edges and features,opencv,cv2.findContours,raster,vector,new|export,1,Outlines of a mask
+contours_to_polygons,Contours to polygons,Image processing,Edges and features,rasterio,rasterio.features.shapes,raster,vector,new|export,1,Outlines of a mask
 template_matching,Template matching,Image processing,Edges and features,opencv,cv2.matchTemplate,raster|raster,vector,new|export,2,Finds copies of a small image
 find_text_areas,Find text areas,Image processing,Edges and features,opencv,cv2.MSER_create,raster,vector,new|export,3,Likely labels on scanned maps
 erode,Erode,Image processing,Morphology,opencv,cv2.erode,raster,raster,new|export,1,Shrinks bright areas
 dilate,Dilate,Image processing,Morphology,opencv,cv2.dilate,raster,raster,new|export,1,Grows bright areas
-open,Open,Image processing,Morphology,opencv,cv2.morphologyEx,raster,raster,new|export,1,Removes small bright spots
-close,Close,Image processing,Morphology,opencv,cv2.morphologyEx,raster,raster,new|export,1,Closes small dark gaps
-morphological_gradient,Morphological gradient,Image processing,Morphology,opencv,cv2.morphologyEx,raster,raster,new|export,3,Outline of shapes
-top_hat,Top hat,Image processing,Morphology,opencv,cv2.morphologyEx,raster,raster,new|export,2,Small bright details
-black_hat,Black hat,Image processing,Morphology,opencv,cv2.morphologyEx,raster,raster,new|export,2,Small dark details
-fill_mask_holes,Fill mask holes,Image processing,Morphology,scipy,scipy.ndimage.binary_fill_holes,raster,raster,new|export,1,Closes holes in a mask
+open,Open,Image processing,Morphology,opencv,cv2.erode|cv2.dilate,raster,raster,new|export,1,Removes small bright spots
+close,Close,Image processing,Morphology,opencv,cv2.dilate|cv2.erode,raster,raster,new|export,1,Closes small dark gaps
+morphological_gradient,Morphological gradient,Image processing,Morphology,opencv,cv2.dilate|cv2.erode,raster,raster,new|export,3,Outline of shapes
+top_hat,Top hat,Image processing,Morphology,opencv,cv2.erode|cv2.dilate,raster,raster,new|export,2,Small bright details
+black_hat,Black hat,Image processing,Morphology,opencv,cv2.dilate|cv2.erode,raster,raster,new|export,2,Small dark details
+fill_mask_holes,Fill mask holes,Image processing,Morphology,opencv,cv2.connectedComponentsWithStats,raster,raster,new|export,1,Closes holes in a mask
 remove_small_objects,Remove small objects,Image processing,Morphology,opencv,cv2.connectedComponentsWithStats,raster,raster,new|export,1,Drops groups below a size
 skeletonize,Skeletonize,Image processing,Morphology,opencv,cv2.ximgproc.thinning,raster,raster,new|export,2,Centre line of shapes
-watershed_segmentation,Watershed segmentation,Image processing,Segmentation,opencv,cv2.watershed,raster,raster,new|export,2,Separates touching objects
+watershed_segmentation,Watershed segmentation,Image processing,Segmentation,opencv,cv2.distanceTransform|numpy.lexsort,raster,raster,new|export,2,Separates touching objects
 k_means_colours,K-means colours,Image processing,Segmentation,opencv,cv2.kmeans,raster,raster,new|export,1,Groups pixels by colour
 grabcut_foreground,GrabCut foreground,Image processing,Segmentation,opencv,cv2.grabCut,raster|vector,raster,new|export,3,Cuts an object from its background
 flood_fill,Flood fill,Image processing,Segmentation,opencv,cv2.floodFill,raster|vector,raster,new|export,2,Area similar to a start point
 superpixels,Superpixels,Image processing,Segmentation,opencv,cv2.ximgproc.createSuperpixelSLIC,raster,vector,new|export,2,Small uniform segments
-connected_components,Connected components,Image processing,Segmentation,opencv,cv2.connectedComponents,raster,raster,new|export,1,Numbers separate objects
+connected_components,Connected components,Image processing,Segmentation,opencv,cv2.connectedComponentsWithStats,raster,raster,new|export,1,Numbers separate objects
 count_objects,Count objects,Image processing,Segmentation,opencv,cv2.connectedComponentsWithStats,raster,vector,new|export,1,Objects with area and centre
-georeference_image,Georeference image,Image processing,Registration and geometry,gdal,gdalwarp,file,raster,new|export,1,Places an image with control points
-align_image_to_reference,Align image to reference,Image processing,Registration and geometry,opencv,cv2.findTransformECC,raster|raster,raster,new|export,2,Fine alignment of two images
-register_by_keypoints,Register by keypoints,Image processing,Registration and geometry,opencv,cv2.findHomography,raster|raster,raster,new|export,2,Alignment from matching points
-phase_correlation_shift,Phase correlation shift,Image processing,Registration and geometry,opencv,cv2.phaseCorrelate,raster|raster,report,report|export,3,Offset between two images
+georeference_image,Georeference image,Image processing,Registration and geometry,gdal,gdal_translate|gdalwarp,file,raster,new|export,1,Places an image with control points
+align_image_to_reference,Align image to reference,Image processing,Registration and geometry,opencv,cv2.findTransformECCWithMask,raster|raster,raster,new|export,2,Fine alignment of two images
+register_by_keypoints,Register by keypoints,Image processing,Registration and geometry,opencv,cv2.SIFT_create|cv2.findHomography,raster|raster,raster,new|export,2,Alignment from matching points
+phase_correlation_shift,Phase correlation shift,Image processing,Registration and geometry,opencv,cv2.phaseCorrelate|cv2.findTransformECCWithMask,raster|raster,report,report|export,3,Offset between two images
 displacement_field,Displacement field,Image processing,Registration and geometry,opencv,cv2.calcOpticalFlowFarneback,raster|raster,raster,new|export,3,Movement between two images
-correct_lens_distortion,Correct lens distortion,Image processing,Registration and geometry,opencv,cv2.undistort,raster,raster,new|export,3,Straightens camera images
-perspective_correction,Perspective correction,Image processing,Registration and geometry,opencv,cv2.warpPerspective,raster,raster,new|export,2,Straightens an oblique image
+correct_lens_distortion,Correct lens distortion,Image processing,Registration and geometry,numpy,numpy.meshgrid,raster,raster,new|export,3,Straightens camera images
+perspective_correction,Perspective correction,Image processing,Registration and geometry,numpy,numpy.linalg.solve,raster,raster,new|export,2,Straightens an oblique image
 stitch_photos,Stitch photos,Image processing,Registration and geometry,opencv,cv2.Stitcher_create,file+,file,export,3,Panorama from overlapping photos
-texture_co_occurrence,Texture (co-occurrence),Image processing,Texture and frequency,numpy,numpy.histogram2d,raster,raster,new|export,2,"Contrast, homogeneity and entropy"
+texture_co_occurrence,Texture (co-occurrence),Image processing,Texture and frequency,opencv,cv2.boxFilter,raster,raster,new|export,2,"Contrast, homogeneity and entropy"
 local_binary_pattern,Local binary pattern,Image processing,Texture and frequency,numpy,numpy.greater_equal,raster,raster,new|export,3,Compact texture code
-gabor_filter,Gabor filter,Image processing,Texture and frequency,opencv,cv2.getGaborKernel,raster,raster,new|export,3,Texture in a direction
-fourier_spectrum,Fourier spectrum,Image processing,Texture and frequency,numpy,numpy.fft.fft2,raster,raster,new|export,3,Frequencies of an image
-low_pass_filter,Low-pass filter,Image processing,Texture and frequency,numpy,numpy.fft.ifft2,raster,raster,new|export,3,Keeps broad shapes
-high_pass_filter,High-pass filter,Image processing,Texture and frequency,numpy,numpy.fft.ifft2,raster,raster,new|export,3,Keeps fine detail
+gabor_filter,Gabor filter,Image processing,Texture and frequency,opencv,cv2.filter2D,raster,raster,new|export,3,Texture in a direction
+fourier_spectrum,Fourier spectrum,Image processing,Texture and frequency,scipy,scipy.fft.fft2,raster,raster,new|export,3,Frequencies of an image
+low_pass_filter,Low-pass filter,Image processing,Texture and frequency,scipy,scipy.fft.rfft2|scipy.fft.irfft2,raster,raster,new|export,3,Keeps broad shapes
+high_pass_filter,High-pass filter,Image processing,Texture and frequency,scipy,scipy.fft.rfft2|scipy.fft.irfft2,raster,raster,new|export,3,Keeps fine detail
 ndvi,NDVI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,1,"Green vegetation, from red and near infrared"
 evi,EVI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,1,Vegetation in dense canopy
 evi2,EVI2,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,2,EVI without a blue band
@@ -893,30 +893,30 @@ change_detection_difference,Change detection (difference),Remote sensing,Transfo
 change_vector_analysis,Change vector analysis,Remote sensing,Transform and classify,numpy,numpy.arctan2,raster|raster,raster,new|export,3,Size and direction of change
 change_detection_pca,Change detection (PCA),Remote sensing,Transform and classify,numpy,numpy.linalg.eigh,raster|raster,raster,new|export,3,Change from principal components
 regression_from_samples,Regression from samples,Remote sensing,Transform and classify,sklearn,sklearn.ensemble.RandomForestRegressor,raster|vector,raster,new|export,3,Predicts a continuous value
-build_network,Build network,Network analysis,Routing,scipy,scipy.sparse.csr_matrix,vector,vector,new|export,1,Nodes and edges with costs
-shortest_path_between_points,Shortest path between points,Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector,vector,new|export,1,Fastest or shortest route
-shortest_path_from_layer_to_point,Shortest path from layer to point,Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector,vector,new|export,1,Routes to one destination
-shortest_path_from_point_to_layer,Shortest path from point to layer,Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector,vector,new|export,1,Routes to many destinations
-alternative_paths,Alternative paths,Network analysis,Routing,scipy,scipy.sparse.csgraph.yen,vector,vector,new|export,2,The K best routes
+build_network,Build network,Network analysis,Routing,scipy,scipy.spatial.KDTree|ST_DWithin,vector,vector+,new|export,1,Nodes and edges with costs
+shortest_path_between_points,Shortest path between points,Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector,vector,new|export,1,Fastest or shortest route through points in order
+shortest_path_from_layer_to_point,Shortest path from layer to point,Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector|vector,vector,new|export,1,Routes to one destination
+shortest_path_from_point_to_layer,Shortest path from point to layer,Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector|vector,vector,new|export,1,Routes to many destinations
+alternative_paths,Alternative paths,Network analysis,Routing,scipy,scipy.sparse.csgraph.yen,vector|vector,vector,new|export,2,The K best routes
 closest_facility,Closest facility,Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector|vector,vector,new|export,1,Nearest facility over the network
 origin_and_destination_matrix,Origin and destination matrix,Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector|vector,table,new|export,1,Network costs between all pairs
 round_trip,Round trip,Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector,vector,new|export,2,Order of stops for a short tour
 service_area_lines,Service area (lines),Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector,vector,new|export,1,Roads reached within a cost
-service_area_polygons,Service area (polygons),Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector,vector,new|export,1,Area reached within a cost
-snap_points_to_network,Snap points to network,Network analysis,Routing,postgis,ST_ClosestPoint,vector|vector,vector,new|in_place|export,1,Moves points to the nearest edge
+service_area_polygons,Service area (polygons),Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra|ST_Buffer,vector|vector,vector,new|export,1,Area reached within a cost
+snap_points_to_network,Snap points to network,Network analysis,Routing,postgis,ST_DWithin|ST_Translate,vector|vector,vector,new|in_place|export,1,Moves points to the nearest edge
 location_allocation,Location-allocation,Network analysis,Routing,scipy,scipy.optimize.milp,vector|vector|vector,vector,new|export,3,Best places for facilities
-assign_points_to_facilities,Assign points to facilities,Network analysis,Routing,scipy,scipy.optimize.linear_sum_assignment,vector|vector,table,new|export,3,Assignment with the least cost
+assign_points_to_facilities,Assign points to facilities,Network analysis,Routing,scipy,scipy.optimize.linear_sum_assignment,vector|vector|vector,table,new|export,3,Assignment with the least cost
 network_components,Network components,Network analysis,Network structure,scipy,scipy.sparse.csgraph.connected_components,vector,vector,new|in_place|export,1,Finds separate network parts
-one_way_dead_ends,One-way dead ends,Network analysis,Network structure,scipy,scipy.sparse.csgraph.connected_components,vector,vector,new|export,2,Parts that cannot be left or reached
+one_way_dead_ends,One-way dead ends,Network analysis,Network structure,scipy,scipy.sparse.csgraph.connected_components|scipy.sparse.csgraph.breadth_first_order,vector,vector,new|export,2,Parts that cannot be left or reached
 minimum_spanning_network,Minimum spanning network,Network analysis,Network structure,scipy,scipy.sparse.csgraph.minimum_spanning_tree,vector,vector,new|export,2,Cheapest network joining all nodes
-maximum_flow,Maximum flow,Network analysis,Network structure,scipy,scipy.sparse.csgraph.maximum_flow,vector,table,new|export,3,Capacity between two nodes
-upstream_trace,Upstream trace,Network analysis,Network structure,scipy,scipy.sparse.csgraph.breadth_first_order,vector|vector,vector,new|export,2,Everything that flows to a point
-downstream_trace,Downstream trace,Network analysis,Network structure,scipy,scipy.sparse.csgraph.breadth_first_order,vector|vector,vector,new|export,2,Everything reached from a point
-node_degree,Node degree,Network analysis,Network structure,postgresql,GROUP BY,vector,vector,new|export,2,Number of lines at each node
-betweenness_centrality,Betweenness centrality,Network analysis,Network structure,scipy,scipy.sparse.csgraph.dijkstra,vector,vector,new|in_place|export,3,Edges used by most routes
+maximum_flow,Maximum flow,Network analysis,Network structure,scipy,scipy.sparse.csgraph.maximum_flow,vector|vector,vector,new|export,3,Largest flow between two points and its bottleneck
+upstream_trace,Upstream trace,Network analysis,Network structure,scipy,scipy.sparse.csgraph.dijkstra,vector|vector,vector,new|export,2,Everything that flows to a point
+downstream_trace,Downstream trace,Network analysis,Network structure,scipy,scipy.sparse.csgraph.dijkstra,vector|vector,vector,new|export,2,Everything reached from a point
+node_degree,Node degree,Network analysis,Network structure,scipy,scipy.spatial.KDTree,vector,vector,new|export,2,Number of lines at each node
+betweenness_centrality,Betweenness centrality,Network analysis,Network structure,scipy,scipy.sparse.csgraph.dijkstra|scipy.sparse.linalg.spsolve_triangular,vector,vector,new|export,3,Edges used by most routes
 closeness_centrality,Closeness centrality,Network analysis,Network structure,scipy,scipy.sparse.csgraph.dijkstra,vector,vector,new|export,3,Nodes nearest to all others
-critical_links,Critical links,Network analysis,Network structure,scipy,scipy.sparse.csgraph.connected_components,vector,vector,new|export,3,Edges whose loss splits the network
-isochrone_contours,Isochrone contours,Network analysis,Network structure,scipy,scipy.interpolate.LinearNDInterpolator,vector|vector,vector,new|export,2,Lines of equal travel time
+critical_links,Critical links,Network analysis,Network structure,scipy,scipy.sparse.csgraph.breadth_first_order,vector,vector,new|export,3,Edges whose loss splits the network
+isochrone_contours,Isochrone contours,Network analysis,Network structure,scipy,scipy.interpolate.LinearNDInterpolator|gdal_contour,vector|vector,vector,new|export,2,Lines of equal travel time
 point_cloud_information,Point cloud information,Point clouds,Manage,pdal,info,point_cloud,report,report|export,1,"Count, extent, system and fields"
 convert_point_cloud,Convert point cloud,Point clouds,Manage,pdal,translate,point_cloud,point_cloud,new|export,1,"LAS, LAZ, COPC and text"
 create_cloud_optimized_point_cloud,Create cloud optimized point cloud,Point clouds,Manage,pdal,writers.copc,point_cloud,point_cloud,new|export,1,File for fast web access
@@ -1073,7 +1073,7 @@ vacuum_and_analyze,Vacuum and analyze,Database,Maintenance,postgresql,VACUUM,tab
 analyze_table,Analyze table,Database,Maintenance,postgresql,ANALYZE,table,table,in_place,2,Updates statistics for the planner
 rebuild_indexes,Rebuild indexes,Database,Maintenance,postgresql,REINDEX,table,table,in_place,2,Repairs bloated indexes
 cluster_by_index,Cluster by index,Database,Maintenance,postgresql,CLUSTER,table,table,in_place,3,Stores rows in index order
-table_size_report,Table size report,Database,Maintenance,postgresql,pg_total_relation_size,table,report,report|export,1,Space used by data and indexes
+table_size_report,Table size report,Database,Maintenance,postgresql,pg_table_size|pg_indexes_size,table+,report,report|export,1,Space used by data and indexes
 index_usage_report,Index usage report,Database,Maintenance,postgresql,pg_stat_user_indexes,table,report,report|export,3,Indexes that are not used
 explain_query,Explain query,Database,Maintenance,postgresql,EXPLAIN,table+,report,report|export,3,How a query is executed
 check_stored_geometry_types,Check stored geometry types,Database,Maintenance,postgis,ST_GeometryType,vector,report,report|export,2,Types and systems in a layer

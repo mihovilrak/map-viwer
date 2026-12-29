@@ -330,6 +330,148 @@ def linear_interpolation_tin(
         ) from exc
 
 
+ELLIPSE = (
+    Param(
+        "radius",
+        "number",
+        1000,
+        minimum=1e-6,
+        help="Points within this distance of a cell count, in metres",
+    ),
+    Param(
+        "second_radius",
+        "number",
+        None,
+        minimum=1e-6,
+        help="For an ellipse instead of a circle: its other half axis, in metres. The"
+        " first one points east, unless there is an angle",
+    ),
+    Param(
+        "angle",
+        "number",
+        0,
+        minimum=0,
+        maximum=360,
+        help="Turns the ellipse against the clock, in degrees",
+    ),
+)
+MINIMUM_POINTS = Param(
+    "minimum_points",
+    "integer",
+    1,
+    minimum=1,
+    maximum=1_000_000,
+    help="Leave cells empty that have fewer points around them",
+)
+
+
+def _ellipse(radius: float, second: float | None, angle: float, points: int) -> str:
+    """Return the options of ``gdal_grid`` for the points around a cell."""
+    second = radius if second is None else second
+    return f"radius1={radius!r}:radius2={second!r}:angle={angle!r}:min_points={points}"
+
+
+@tools.tool(
+    "moving_average_interpolation",
+    "Moving average interpolation",
+    inputs=[POINTS],
+    outputs=[RESULT],
+    params=[FIELD, CELL_SIZE, MARGIN, *ELLIPSE, MINIMUM_POINTS],
+)
+def moving_average_interpolation(
+    context: RunContext,
+    points: Vector,
+    field: str,
+    cell_size: float,
+    margin: float,
+    radius: float,
+    second_radius: float | None,
+    angle: float,
+    minimum_points: int,
+) -> Raster:
+    """Give each cell the average of the points around it.
+
+    All points in the circle or ellipse count the same, so the surface does not go
+    through the points and has small steps. Cells without enough points stay empty. The
+    raster is in the system of the points if that is projected in metres, otherwise in
+    the UTM zone in their middle.
+    """
+    return _grid(
+        context,
+        points,
+        field,
+        cell_size,
+        margin,
+        "average:" + _ellipse(radius, second_radius, angle, minimum_points),
+        "moving average",
+        work=5e10,
+    )
+
+
+METRICS = {
+    "count": "count",
+    "minimum": "minimum",
+    "maximum": "maximum",
+    "range": "range",
+    "mean distance": "average_distance",
+    "mean distance between points": "average_distance_pts",
+}
+
+
+@tools.tool(
+    "data_metrics_grid",
+    "Data metrics grid",
+    inputs=[POINTS],
+    outputs=[RESULT],
+    params=[
+        FIELD,
+        Param(
+            "metric",
+            "choice",
+            "count",
+            choices=tuple(METRICS),
+            help="Number of points, lowest or highest value, their difference, the mean"
+            " distance from the cell to the points, or that between the points",
+        ),
+        CELL_SIZE,
+        MARGIN,
+        *ELLIPSE,
+        MINIMUM_POINTS,
+    ],
+)
+def data_metrics_grid(
+    context: RunContext,
+    points: Vector,
+    field: str,
+    metric: str,
+    cell_size: float,
+    margin: float,
+    radius: float,
+    second_radius: float | None,
+    angle: float,
+    minimum_points: int,
+) -> Raster:
+    """Describe the points around each cell, for example to judge an interpolation.
+
+    Few points, a large distance or a large range mean that interpolated values are
+    uncertain there. Distances are in metres. Cells without enough points stay empty;
+    the distance between points needs at least two. The raster is in the system of the
+    points if that is projected in metres, otherwise in the UTM zone in their middle.
+    """
+    if metric == "mean distance between points":
+        minimum_points = max(minimum_points, 2)
+    return _grid(
+        context,
+        points,
+        field,
+        cell_size,
+        margin,
+        f"{METRICS[metric]}:" + _ellipse(radius, second_radius, angle, minimum_points),
+        metric,
+        work=5e10 if metric != "mean distance between points" else 5e9,
+    )
+
+
 # --- density
 
 

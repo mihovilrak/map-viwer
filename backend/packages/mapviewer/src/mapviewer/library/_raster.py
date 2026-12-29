@@ -1335,8 +1335,8 @@ def add_fields(
         ws.relation(layer),
         table,
     )
-    if geometry and isinstance(layer, Vector):
-        return ws.create_vector(query, srid=layer.srid, name=name, context=context)
+    if geometry:
+        return ws.create_like(layer, query, name=name, context=context)
     return ws.create_table(query, name=name)
 
 
