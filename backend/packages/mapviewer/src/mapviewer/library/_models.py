@@ -63,6 +63,7 @@ from sklearn.tree import DecisionTreeClassifier
 from mapviewer.context import RunContext
 from mapviewer.data import File
 from mapviewer.errors import ToolError
+from mapviewer.files import MODEL_SUFFIX
 from mapviewer.postgis import Workspace
 from mapviewer.tools import Param
 
@@ -72,7 +73,7 @@ Missing = Literal["leave out", "fill in"]
 
 FORMAT = 1
 """Version of the file format."""
-SUFFIX = ".mvmodel"
+SUFFIX = MODEL_SUFFIX
 
 MAX_ROWS = 50_000
 """Most training samples that are used and stored."""

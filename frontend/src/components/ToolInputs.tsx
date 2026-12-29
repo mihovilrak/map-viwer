@@ -22,6 +22,7 @@ import type { ToolDataType, ToolPort } from "../toolsApi";
 import { Icon } from "./Icons";
 import { ToolButton } from "./ToolButton";
 import {
+  MODEL_EXTENSIONS,
   RASTER_EXTENSIONS,
   TABLE_EXTENSIONS,
   VECTOR_EXTENSIONS,
@@ -34,6 +35,7 @@ const ACCEPT: Partial<Record<ToolDataType, string[]>> = {
   vector: VECTOR_EXTENSIONS,
   raster: RASTER_EXTENSIONS,
   table: [...TABLE_EXTENSIONS, ...VECTOR_EXTENSIONS],
+  model: MODEL_EXTENSIONS,
 };
 
 /** Props of {@link ToolInput}. */
