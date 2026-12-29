@@ -48,10 +48,10 @@ INF = math.inf
 COLUMNS: dict[str, tuple[str, list[Any]]] = {
     "name": (
         "text",
-        ["Ana", "Čakovec", "Žuti", "O'Brien", 'a "b"', "100 %", "x_y\\z", "ana"],
+        ["Ana", "Čakovec", "Žuti", "O'Brien", 'a "b"', "100 %", " x_y\\  z", "ana"],
     ),
-    "grp": ("text", ["A", "B", "A", "B", "A", "A", "B", "B"]),
-    "num": ("double precision", [3.5, -1.25, 10, 4, 4, 7.75, 0.5, 22]),
+    "grp": ("text", ["B", "A", "B", "A", "A", "B", "B", "B"]),
+    "num": ("double precision", [3.5, -1.25, 10, 4, 6, None, 4, 22]),
     "whole": ("integer", [5, 3, 8, 1, 7, 2, 6, 4]),
     "money": ("numeric(12,2)", [10, 20.5, 3.33, 0, -4.1, 100, 7, 8]),
     "day": (
@@ -259,7 +259,7 @@ def _shapes(kind: str, variant: str) -> list[str | None]:
 
 ROWS, COLS = 40, 45
 CELL = 10.0
-CORNER = (X - 50.0, Y + 350.0)
+CORNER = (X - 53.0, Y + 347.0)
 
 RASTER_VARIANTS = (
     *("no data", "nan", "infinite", "constant", "cell", "row", "column", "bytes"),
@@ -316,7 +316,7 @@ FIELDS: dict[str, str] = {
     "height_field": "length",
     "amount_field": "whole",
     "count_field": "whole",
-    "name_field": "name",
+    "name_field": "csv",
     "description_field": "csv",
     "category_field": "grp",
     "row_field": "grp",
@@ -346,8 +346,12 @@ EXTENT = (1_836_828.0, 5_643_641.0, 1_837_111.0, 5_643_783.0)
 """200 by 100 m, 40 m from the south-west corner of the layers, in EPSG:3857."""
 _POINT = "'POINT(' || \"{x:s}\" || ' ' || \"{y:s}\" || ')'"
 
+NAMES = {"field": "{name}", "other_field": "{name}"}
+
 SETTINGS: dict[str, dict[str, Any]] = {
-    "fill_empty_values": {"value": "5"},
+    "fill_empty_values": {"fill_with": "mean", "value": "5"},
+    "fill_from_previous_row": {"field": "{num}"},
+    "delete_duplicate_rows": {"fields": "{grp:q}"},
     "text_to_date": {"field": "{dates}"},
     "date_difference": {"end_field": "{until}"},
     "clamp_values": {"minimum": 1, "maximum": 5},
@@ -367,13 +371,13 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "change_field_type": {"fields": "{num:q}", "type": "text"},
     "copy_field": {"to_field": "copy"},
     "row_statistics": {"fields": "{num:q}, {whole:q}"},
-    "custom_breaks": {"limits": "2, 5"},
-    "reclassify_values": {"rules": "..5 = low; 5.. = high"},
+    "custom_breaks": {"limits": "2, 4"},
+    "reclassify_values": {"rules": "..5 = low; 5..9 = high"},
     "category_codes": {"field": "{grp}"},
     "find_and_replace": {"find": "a"},
     "replace_with_pattern": {"field": "{name}", "pattern": "[a-c]+"},
     "extract_with_pattern": {"field": "{name}", "pattern": "[a-c]+"},
-    "validate_with_pattern": {"field": "{name}", "pattern": "[a-c]+"},
+    "validate_with_pattern": {"field": "{name}", "pattern": "a.*"},
     "split_text_to_fields": {"field": "{csv}"},
     "split_text_to_rows": {"field": "{csv}"},
     "join_fields": {"fields": "{name:q}, {num:q}"},
@@ -391,8 +395,8 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "frequency_table": {"field": "{grp}"},
     "most_common_value": {"field": "{grp}"},
     "concatenate_per_group": {"field": "{name}"},
-    "select_by_attribute": {"value": "4"},
-    "extract_by_attribute": {"value": "4"},
+    "select_by_attribute": {"field": "{name}", "value": "ana"},
+    "extract_by_attribute": {"field": "{name}", "value": "ana"},
     "select_by_expression": {"expression": "{num:q} > 3"},
     "extract_by_expression": {"expression": "{num:q} > 3"},
     "select_within_distance": {"distance": 20},
@@ -426,7 +430,7 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "rearrange_bands": {"order": "4, 1, 3, 2"},
     "set_nodata_value": {"value": -1},
     "values_to_nodata": {"minimum": 0, "maximum": 100},
-    "change_data_type": {"type": "decimal numbers, 32 bit"},
+    "change_data_type": {"type": "whole numbers, 8 bit (0 to 255)"},
     "find_projection": {"longitude": 16.5, "latitude": 45.1},
     "reproject_vector": {"crs": 32633},
     "assign_vector_projection": {"crs": 32633},
@@ -434,9 +438,12 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "assign_raster_projection": {"crs": 32633},
     "transform_coordinate_table": {"from_crs": SRID, "to_crs": 4326},
     "near_table": {"distance": 20},
+    "join_by_nearest": {"maximum_distance": 20},
+    "digital_numbers_to_reflectance": {"gain": 0.01},
+    "line_substring": {"start": 10, "end": 40},
     "snap_to_layer": {"distance": 20},
     "service_areas_by_straight_distance": {"distance": 50},
-    "collect_values_in_polygons": {"value_field": "{name}"},
+    "collect_values_in_polygons": {"value_field": "{grp}"},
     "raster_calculator": {"formula": "A * 2 + 1"},
     "conditional_raster": {"condition": "A > 100"},
     "compare_with_value": {"value": 100},
@@ -466,14 +473,14 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "nbr": {"near_infrared": 1, "shortwave_infrared": 2},
     "custom_normalized_difference": {"first_band": 1, "second_band": 2},
     "dnbr_burn_severity": {"near_infrared": 1, "shortwave_infrared": 2},
-    "join_by_field": {"field": "{whole}"},
-    "join_by_several_fields": {"fields": "{grp:q}, {whole:q}"},
-    "flatten_relationship": {"field": "{grp}", "other_field": "{grp}"},
-    "keep_matching_rows": {"field": "{whole}"},
-    "find_unmatched_rows": {"field": "{whole}"},
-    "full_join": {"field": "{whole}"},
-    "check_relationship": {"field": "{whole}"},
-    "lookup_values": {"field": "{whole}"},
+    "join_by_field": NAMES,
+    "join_by_several_fields": {"fields": "{name:q}"},
+    "flatten_relationship": NAMES,
+    "keep_matching_rows": NAMES,
+    "find_unmatched_rows": NAMES,
+    "full_join": NAMES,
+    "check_relationship": NAMES,
+    "lookup_values": {"field": "{name}", "code_field": "{name}"},
     "pivot": {"row_fields": "{grp:q}"},
     "unpivot": {"fields": "{num:q}, {whole:q}", "keep_fields": "{name:q}"},
     "date_series": {"start": "2026-01-31", "end": "2026-04-01"},
@@ -494,13 +501,13 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "buffer": {"distance": 10},
     "single_sided_buffer": {"distance": 10},
     "wedge_buffer": {"radius": 50},
-    "square_grid": {"size": 100},
-    "rectangular_grid": {"width": 100, "height": 50},
+    "square_grid": {"size": 70},
+    "rectangular_grid": {"width": 70, "height": 40},
     "hexagon_grid": {"side": 50},
     "point_grid": {"width": 100, "height": 50},
-    "line_grid": {"width": 100, "height": 50},
+    "line_grid": {"width": 70, "height": 40},
     "graticule": {"interval": 0.001},
-    "map_tile_grid": {"zoom": 16},
+    "map_tile_grid": {"zoom": 18},
     "split_lines_by_maximum_length": {"length": 30},
     "points_along_lines": {"spacing": 25},
     "eliminate_small_polygons": {"area": 3000},
@@ -519,6 +526,12 @@ SETTINGS: dict[str, dict[str, Any]] = {
 
 INPUTS: dict[str, dict[str, str]] = {
     "flow_accumulation": {"direction": "@direction"},
+    "buffer": {"layer": "lines"},
+    "fix_geometries": {"layer": "polygons:invalid"},
+    "join_by_location": {"join": "points"},
+    "join_by_location_summary": {"join": "points"},
+    "join_by_nearest": {"join": "points"},
+    "change_data_type": {"raster": "four bands"},
     "clean_coverage": {"layer": "coverage"},
     "simplify_coverage": {"layer": "coverage"},
     "dissolve_coverage": {"layer": "coverage"},
@@ -624,6 +637,48 @@ NEEDS_OTHER_DATA: dict[tuple[str, str], str] = {
 }
 """Settings with choices that are refused with the test data, and why. The tests of the
 tool have to try these choices."""
+
+NO_EFFECT: dict[tuple[str, str], str] = {
+    ("fill_empty_values", "other_field"): "only used with another choice",
+    ("find_outliers", "group_field"): "there are few values",
+    ("import_dxf", "blocks"): "there are no blocks in the drawing",
+    ("import_dxf", "encoding"): "there are no special letters in the drawing",
+    ("simplify_coverage", "outer_border"): "the squares cannot be simpler",
+    ("flood_extent_by_water_level", "diagonal"): "all low cells share edges",
+    ("reproject_raster", "cell_unit"): "only used with a cell size",
+    ("join_by_largest_overlap", "keep_unmatched"): "all polygons overlap others",
+    ("create_cloud_optimized_geotiff", "overviews"): "the raster is too small",
+    ("build_overviews", "method"): "the raster is too small",
+    ("local_morans_i", "correct_for_many_tests"): "nothing is significant",
+    ("cloud_mask_from_quality_band", "hide_water"): "there is no water",
+    ("cloud_mask_from_quality_band", "hide_snow"): "there is no snow",
+    ("line_of_sight", "curvature"): "the lines are too short",
+    ("fast_simplify", "keep_small"): "no shape disappears",
+    ("concave_hull", "holes"): "there are no holes",
+    ("merge_lines", "keep_direction"): "all lines go the same way",
+}
+"""Settings that change nothing with the test data, and why. The tests of the tool have
+to show what they do."""
+
+UNITS_OF_THE_LAYER: dict[str, str] = {
+    **dict.fromkeys(("find_projection", "best_local_projection"), "lists systems"),
+    "assign_vector_projection": "gives the coordinates another meaning",
+    "swap_x_and_y": "swaps other coordinates",
+    "feature_extent_fields": "writes the coordinates of the layer",
+    "reduce_precision": "rounds the coordinates of the layer",
+    "main_orientation": "squares have two directions that are as good",
+    "concave_hull_of_layer": "chooses among triangles that are as good",
+    **dict.fromkeys(
+        ("square_grid", "rectangular_grid", "hexagon_grid", "line_grid"),
+        "the extent has other corners in another system",
+    ),
+    **dict.fromkeys(
+        ("transects", "points_along_lines", "regular_points_in_polygons"),
+        "some places are exactly at the end of a line, or on a border",
+    ),
+    "create_stationing": "0 degrees can also be 359",
+}
+"""Tools that measure differently in a layer in degrees, and why."""
 
 SLOW: dict[tuple[str, str], tuple[float, float]] = {
     ("find_projection", "within"): (0, 100),
@@ -793,8 +848,8 @@ class Data:
             one = self.table(variant, extra=extra, moved=number > 0, odd=odd)
             return [one, self.table(moved=True)] if port.many else one
         if port.type == "raster":
-            one = self.raster(kind, variant)
-            return [one, self.raster(kind)] if port.many else one
+            one = self.raster(kind, variant, moved=number > 0)
+            return [one, self.raster(kind, moved=True)] if port.many else one
         return self.file(kind)
 
     # --- layers and tables
@@ -811,7 +866,9 @@ class Data:
             elif variant == "extreme values":
                 values = EXTREMES[type_]
             elif moved and key in ("num", "whole", "id"):
-                values = [value + 3 for value in values]
+                values = [None if value is None else value + 3 for value in values]
+            elif moved and key == "name":
+                values = [value.lower() for value in values]
             texts = [_text(value) for value in values]
             columns.append(
                 sql.SQL("({}::text[])[i] AS {}").format(
@@ -875,7 +932,7 @@ class Data:
             kind: One of :data:`SHAPES`.
             variant: One of :data:`VARIANTS`; an ordinary layer if empty.
             extra: Names of more text fields.
-            moved: Move it 30 m to the east and 20 m to the north.
+            moved: Move it 31 m to the east and 17 m to the north.
             odd: Give the fields odd names.
         """
 
@@ -884,7 +941,7 @@ class Data:
             srid = 4326 if variant in ("degrees", "date line") else SRID
             geometry = sql.SQL("ST_GeomFromText(w, {})").format(sql.Literal(SRID))
             if moved:
-                geometry = sql.SQL("ST_Translate({}, 30, 20)").format(geometry)
+                geometry = sql.SQL("ST_Translate({}, 31, 17)").format(geometry)
             if variant in ("z", "zm"):
                 geometry = sql.SQL("ST_Force3DZ({}, 100 + i)").format(geometry)
             if variant in ("m", "zm"):
@@ -925,13 +982,16 @@ class Data:
 
     # --- rasters
 
-    def raster(self, kind: str = "heights", variant: str = "") -> Raster:
+    def raster(
+        self, kind: str = "heights", variant: str = "", *, moved: bool = False
+    ) -> Raster:
         """Return a raster.
 
         Args:
             kind: ``heights``, ``four bands``, ``classes``, ``picture``, or ``@`` and
                 the name of an input of the hydrology tools.
             variant: One of :data:`RASTER_VARIANTS`; an ordinary raster if empty.
+            moved: Move the cells of an ordinary raster 4 m to the east.
         """
         if kind.startswith("@"):
             return self._cached(
@@ -939,8 +999,10 @@ class Data:
             )
         if variant:
             kind = ""
+        moved = moved and not variant
         return self._cached(
-            ("raster", kind, variant), lambda: self._write(kind, variant)
+            ("raster", kind, variant, moved),
+            lambda: self._write(kind, variant, 4 if moved else 0),
         )
 
     def _derived(self, kind: str, variant: str) -> Callable[[], Raster]:
@@ -962,11 +1024,11 @@ class Data:
 
         return make
 
-    def _write(self, kind: str, variant: str) -> Raster:
+    def _write(self, kind: str, variant: str, east: float) -> Raster:
         base = _surface()
         options: dict[str, Any] = {"nodata": None}
         colours: dict[int, Any] | None = None
-        transform = Affine(CELL, 0, CORNER[0], 0, -CELL, CORNER[1])
+        transform = Affine(CELL, 0, CORNER[0] + east, 0, -CELL, CORNER[1])
         crs = CRS.from_epsg(SRID)
         cells: np.ndarray = _bands(base)
         match kind or variant:
@@ -980,6 +1042,9 @@ class Data:
                 cells = np.stack([base, base[::-1], base[:, ::-1]]).astype("uint8")
             case "classes" | "palette":
                 cells = (base[None] // 20 % 5).astype("uint8")
+                # Two cells that only touch at a corner.
+                cells[0, 30:34, 5:9] = 0
+                cells[0, 31, 6] = cells[0, 32, 7] = 3
                 if variant == "palette":
                     colours = {i: (40 * i, 0, 255 - 40 * i, 255) for i in range(5)}
                 else:
