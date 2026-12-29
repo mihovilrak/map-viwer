@@ -824,3 +824,38 @@ def test_statistics_over_time(
     )
     [values] = report.charts[0].series.values()
     assert values == [close(expected(statistic, group)) for group in "abc"]
+
+
+# --- types of new fields
+
+STORED: dict[str, tuple[str, str, Any]] = {
+    # Type in the database, and an expression with its value.
+    "text": ("text", "'a' || g", "ax"),
+    "integer": ("bigint", "v * 3 + 0.2", 5),
+    "decimal": ("double precision", "v * 3", 4.5),
+    "boolean": ("boolean", "v > 1", True),
+    "date": ("date", "d", datetime.date(2026, 2, 3)),
+    "datetime": ("timestamp without time zone", "d", datetime.datetime(2026, 2, 3)),
+}
+
+
+def test_types_of_new_fields(workspace: Workspace, context: RunContext) -> None:
+    rows = table(workspace, "g text, v float8, d date", ("x", 1.5, "2026-02-03"))
+    choices = tools.field_calculator.params[2].choices
+    assert set(choices) == set(STORED)
+    for type_, (kind, expression, value) in STORED.items():
+        empty = tools.add_field(rows, new_field="n", type=type_, context=context)
+        assert read_rows(workspace, empty, "n, pg_typeof(n)::text") == [(None, kind)]
+        result = tools.field_calculator(
+            rows, field_name="n", expression=expression, type=type_, context=context
+        )
+        assert read_rows(workspace, result, "n, pg_typeof(n)::text") == [(value, kind)]
+
+
+def test_fill_with_the_lowest(workspace: Workspace, context: RunContext) -> None:
+    rows = table(workspace, "v float8", (3,), (None,), (-2,))
+    for way, value in (("minimum", -2), ("maximum", 3)):
+        result = tools.fill_empty_values(
+            rows, field="v", fill_with=way, context=context
+        )
+        assert read_rows(workspace, result, "v") == [(3,), (value,), (-2,)]

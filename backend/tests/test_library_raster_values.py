@@ -8,7 +8,7 @@ import itertools
 import math
 import subprocess
 import zipfile
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from pathlib import Path
 from typing import Any, cast
 
@@ -165,15 +165,29 @@ def test_stack_bands_with_another_grid(
     same(result, [expected] * 3, band=2, atol=1e-6)
 
 
-@pytest.mark.parametrize("resampling", ["bilinear", "average"])
-def test_merge_with_another_grid(make: Maker, run: RunContext, resampling: str) -> None:
-    left = make([[5, 5]] * 3, "float64")
-    right = make([[10, 20, 30]] * 3, "float64", corner=(X + 16, Y))
+@pytest.mark.parametrize(
+    ("resampling", "expected"),
+    [
+        # The cells from 20 on: 0.6 of a cell and 0.4 of the next one.
+        ("bilinear", [14, 24]),
+        ("average", [14, 24]),
+        ("nearest", [10, 20]),
+        # Between four values on a line; there are only three for the first cell.
+        ("cubic", [None, 24]),
+    ],
+)
+def test_merge_with_another_grid(
+    make: Maker, run: RunContext, resampling: str, expected: list[float | None]
+) -> None:
+    left = make([[5, 5]] * 5, "float64")
+    right = make([[10, 20, 30, 40]] * 5, "float64", corner=(X + 16, Y))
     result = cells(
         tools.merge_rasters([left, right], resampling=resampling, context=run)
     )
-    # The cells from 20 on: 0.6 of a cell and 0.4 of the next one.
-    assert result[1, :4] == pytest.approx([5, 5, 14, 24], abs=1e-6)
+    assert result[2, :2] == pytest.approx([5, 5], abs=1e-6)
+    for value, wanted in zip(result[2, 2:4], expected, strict=True):
+        if wanted is not None:
+            assert value == pytest.approx(wanted, abs=1e-6)
 
 
 # --- values and types
@@ -983,7 +997,7 @@ class TestInterpolationValues:
 
 
 @contextlib.contextmanager
-def opened(file: File) -> Iterator[rasterio.DatasetReader]:
+def opened(file: File) -> Generator[rasterio.DatasetReader]:
     """Open an exported raster, also in a zip file with others next to it."""
     path = str(file.path)
     if path.endswith(".zip"):
@@ -1111,8 +1125,8 @@ def test_smaller_copies(make: Maker, run: RunContext, method: str) -> None:
         else:
             # A mix of the cells, in the same place.
             assert not np.isin(small, values).all()
-            average = smaller(values, "average")
-            assert np.corrcoef(small.ravel(), np.ravel(average))[0, 1] > 0.5
+            average = np.asarray(smaller(values, "average"))
+            assert np.corrcoef(small.ravel(), average.ravel())[0, 1] > 0.5
 
 
 @requires_gdal

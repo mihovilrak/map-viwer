@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import collections
 import itertools
 import math
 import random
@@ -997,3 +998,62 @@ def test_curves_go_through_the_old_vertices(
         )
         assert len(found) == segments * 4 + 1
         assert found[::segments] == [pytest.approx(corner) for corner in corners]
+
+
+# --- random choices
+
+
+@pytest.mark.parametrize(
+    ("method", "amount", "all_", "groups"),
+    [
+        ("number", 4, 4, [4, 3, 4]),
+        ("percent", 50, 15, [10, 2, 4]),
+        ("percent", 100, 31, [20, 3, 8]),
+        ("number", 500, 31, [20, 3, 8]),
+    ],
+)
+def test_random_choices(
+    workspace: Workspace,
+    context: RunContext,
+    method: str,
+    amount: float,
+    all_: int,
+    groups: list[int],
+) -> None:
+    """Groups of 20, 3 and 8 points; a half of three is rounded."""
+    layer = workspace.create_vector(
+        sql.SQL(
+            "SELECT row_number() OVER ()::int AS fid, g,"
+            " ST_SetSRID(ST_MakePoint(g, i), 3765) AS geom FROM (VALUES (1, 20),"
+            " (2, 3), (3, 8)) AS s(g, n), generate_series(1, n) AS i"
+        ),
+        srid=3765,
+    )
+    options: dict[str, Any] = {"method": method, "amount": amount, "context": context}
+    fields = dict(read_rows(workspace, layer, "fid, g"))
+
+    def chosen(tool: str, seed: int, **more: Any) -> list[int]:
+        result = tools[tool](layer, seed=seed, **options, **more)
+        if "extract" in tool:
+            return [row[0] for row in read_rows(workspace, result, "fid")]
+        return sorted(result.fids)
+
+    for tool, grouped in (
+        ("select_by_random_sample", "random_selection_within_groups"),
+        ("random_extract", "random_extract_within_groups"),
+    ):
+        fids = chosen(tool, 1)
+        assert len(fids) == len(set(fids))
+        assert abs(len(fids) - all_) <= 1
+        assert fids == chosen(tool, 1)
+        within = chosen(grouped, 1, group_field="g")
+        counts = [sum(fields[f] == g for f in within) for g in (1, 2, 3)]
+        assert all(abs(a - b) <= (b == 2) for a, b in zip(counts, groups, strict=True))
+    if len(fids) < 31:
+        # Each point has the same chance.
+        often = collections.Counter(
+            f for seed in range(60) for f in chosen("select_by_random_sample", seed)
+        )
+        share = len(fids) / 31
+        spread = math.sqrt(60 * share * (1 - share))
+        assert all(abs(often[f] - 60 * share) < 4.5 * spread for f in fields)

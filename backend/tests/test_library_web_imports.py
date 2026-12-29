@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -135,6 +136,83 @@ def test_types_of_files(
     )
 
 
+FORMATS: dict[str, tuple[tuple[str, ...], str, str]] = {
+    # How GDAL writes it, its ending, and its type on the web.
+    "GeoJSON": (("-f", "GeoJSON"), ".geojson", "application/geo+json"),
+    "GeoPackage": (("-f", "GPKG"), ".gpkg", "application/geopackage+sqlite3"),
+    "KML": (("-f", "LIBKML"), ".kml", "application/vnd.google-earth.kml+xml"),
+    "KMZ": (("-f", "LIBKML"), ".kmz", "application/vnd.google-earth.kmz"),
+    "GML": (("-f", "GML"), ".gml", "application/gml+xml"),
+    "GPX": (("-f", "GPX"), ".gpx", "application/gpx+xml"),
+    "DXF": (("-f", "DXF"), ".dxf", "image/vnd.dxf"),
+    "FlatGeobuf": (("-f", "FlatGeobuf"), ".fgb", "application/vnd.flatgeobuf"),
+    "CSV": (("-f", "CSV", "-lco", "GEOMETRY=AS_XY"), ".csv", "text/csv"),
+    "Excel": (("-f", "XLSX"), ".xlsx", ""),
+}
+
+
+@pytest.mark.parametrize("format_", list(FORMATS))
+def test_every_format(
+    workspace: Workspace,
+    context: RunContext,
+    site: WebServer,
+    tmp_path: Path,
+    format_: str,
+) -> None:
+    options, ending, type_ = FORMATS[format_]
+    fields: dict[str, Any] = {} if format_ == "DXF" else {"name": "Šćž"}
+    if format_ == "Excel":
+        fields |= {"x": 16.5, "y": 45.25}
+    point = _feature(1, 16.5, 45.25, properties=fields)
+    source = tmp_path / "source.geojson"
+    source.write_text(json.dumps({"type": "FeatureCollection", "features": [point]}))
+    path = tmp_path / f"a{ending}"
+    subprocess.run(
+        ["ogr2ogr", *options, str(path), str(source), "-nln", "waypoints"],
+        check=True,
+        capture_output=True,
+    )
+    settings: dict[str, Any] = {"context": context}
+    if format_ == "GPX":
+        settings["layer_name"] = "waypoints"
+    if format_ == "DXF":
+        settings["crs"] = 4326
+    site.routes["/unknown"] = Answer(path.read_bytes(), "application/octet-stream")
+    url = site.url("/unknown")
+    results = [tools.import_from_url(url=url, format=format_, **settings)]
+    if type_:
+        site.routes["/typed"] = Answer(path.read_bytes(), type_)
+        results.append(tools.import_from_url(url=site.url("/typed"), **settings))
+    for layer in results:
+        assert layer.srid == 4326
+        assert read_rows(workspace, layer, XY) == approx([(16.5, 45.25)])
+        if format_ != "DXF":
+            [(text,)] = read_rows(workspace, layer, "t::text")
+            assert "Šćž" in text
+
+
+def test_layer_of_a_file(
+    workspace: Workspace, context: RunContext, site: WebServer, tmp_path: Path
+) -> None:
+    path = tmp_path / "a.gpkg"
+    for number, name in enumerate(("ceste", "rijeke")):
+        source = tmp_path / f"{name}.geojson"
+        data = {"type": "FeatureCollection", "features": [_feature(number)]}
+        source.write_text(json.dumps(data))
+        subprocess.run(
+            ["ogr2ogr", "-f", "GPKG", "-update", "-append", path, source, "-nln", name],
+            check=True,
+            capture_output=True,
+        )
+    site.routes["/a.gpkg"] = Answer(path.read_bytes())
+    url = site.url("/a.gpkg")
+    layer = tools.import_from_url(url=url, layer_name="rijeke", context=context)
+    assert read_rows(workspace, layer, "n") == [(1,)]
+    layer = tools.import_from_url(url=url, context=context)
+    assert read_rows(workspace, layer, "n") == [(0,)]
+    assert "rijeke" in " ".join(e.message for e in context.entries)
+
+
 def test_hostile_downloads(
     workspace: Workspace, context: RunContext, site: WebServer, tmp_path: Path
 ) -> None:
@@ -223,6 +301,13 @@ def test_choice_of_collections(context: RunContext, site: WebServer) -> None:
     site.routes["/collections"] = _json({"collections": many})
     with pytest.raises(ToolError, match=r"Choose a collection: c0, c1, .* and 10 more"):
         tools.import_from_ogc_api(url=site.url(""), context=context)
+    site.routes["/collections/c3/items"] = _collection(_feature(3))
+    layer = tools.import_from_ogc_api(
+        url=site.url(""), collection="c3", context=context
+    )
+    assert layer.name == "c3"
+    with pytest.raises(ToolError, match="404"):
+        tools.import_from_ogc_api(url=site.url(""), collection="c99", context=context)
     site.routes["/collections"] = _json({"collections": "x"})
     with pytest.raises(ToolError, match="offers no collection"):
         tools.import_from_ogc_api(url=site.url(""), context=context)
@@ -371,6 +456,21 @@ def test_wfs_choice_of_layers(context: RunContext, site: WebServer) -> None:
         tools.import_from_wfs(url=url, context=context)
     with pytest.raises(ToolError, match='no layer "x"; choose one of: rh:gradovi'):
         tools.import_from_wfs(url=url, layer_name="x", context=context)
+
+
+def test_wfs_with_a_limit(
+    workspace: Workspace, context: RunContext, site: WebServer
+) -> None:
+    asked = _wfs(site, _capabilities(), GetFeature=_numbered(2500, numberMatched=2500))
+    layer = tools.import_from_wfs(
+        url=site.url("/wfs"),
+        layer_name="gradovi",
+        maximum_features=1200,
+        context=context,
+    )
+    assert len(read_rows(workspace, layer, "fid")) == 1200
+    assert len(asked) == 2
+    assert "1200" in warnings(context)[0].replace(",", "")
 
 
 def test_wfs_without_paging(

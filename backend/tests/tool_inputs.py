@@ -495,7 +495,11 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "collect_values_in_polygons": {"value_field": "{grp}"},
     "raster_calculator": {"formula": "A * 2 + B"},
     "conditional_raster": {"condition": "A > B"},
-    "reclassify_by_layer": {"from_field": "{id}", "value_field": "{num}"},
+    "reclassify_by_layer": {
+        "from_field": "{id}",
+        "value_field": "{num}",
+        "other_values": "keep",
+    },
     "accuracy_assessment": {"field": "{whole}"},
     "rotate_raster": {"angle": 30},
     "attach_colour_table": {"colours": "1=red; 3=#00ff00"},
@@ -505,6 +509,7 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "set_colour_interpretation": {"colours": "red, green, blue"},
     "set_raster_extent": {"west": X, "south": Y, "east": X + 400, "north": Y + 400},
     "expand_raster_canvas": {"north": 3, "west": -2},
+    "least_cost_corridor": {"tolerance": 300},
     "expand_regions": {"classes": "3"},
     "shrink_regions": {"classes": "1"},
     "pixel_trend_over_time": {"least_values": 2},
@@ -556,8 +561,8 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "snap_points_to_grid": {"size": 25},
     "reduce_precision": {"size": 1},
     "remove_small_parts": {"width": 25, "height": 25},
-    "rotate": {"angle": 30, **AROUND},
-    "scale": AROUND,
+    "rotate": {"angle": 30},
+    "scale": {"x_factor": 2, "y_factor": 0.5},
     "array_of_translated_features": {"east": 50},
     "extend_lines": {"start": 10},
     "connect_points_by_table": {"from_field": "{id}", "to_field": "{parent}"},
@@ -704,6 +709,7 @@ INPUTS: dict[str, dict[str, str]] = {
     "find_text_areas": DRAWING,
     "template_matching": {"raster": "drawing", "template": "piece"},
     "register_by_keypoints": {"raster": "drawing", "reference": "drawing"},
+    "align_image_to_reference": {"raster": "drawing", "reference": "drawing"},
     "perspective_correction": {"raster": "drawing"},
     "bivariate_spline": MANY,
     "regression_kriging": MANY,
@@ -789,6 +795,7 @@ PORTS: dict[tuple[str, str], str] = {
 TOGETHER: dict[tuple[str | None, str, Any], dict[str, Any]] = {
     # For all tools with these settings.
     (None, "cost", "time"): {"default_speed": 50},
+    (None, "around", "point"): AROUND,
     (None, "cost", "field"): {"cost_field": "{whole}"},
     (None, "cost_field", "whole"): {"cost": "field"},
     ("isochrone_contours", "cost", "time"): {"default_speed": 1, "interval": 0.5},
@@ -844,19 +851,11 @@ BANDS_OF_AN_IMAGE: dict[str | tuple[str, str], str] = {
     "template_matching": "the piece has to have the same bands",
     "raster_histogram": "the number of the band is in the result",
     "pansharpening": "the band is that of the second raster",
+    "change_detection_difference": "the band is that of both rasters",
     "fill_mask_holes": "there are no holes",
     **dict.fromkeys(
-        ("unique_values_report", "raster_surface_volume"),
+        ("unique_values_report", "raster_surface_volume", "landscape_diversity"),
         "the other band has the same values",
-    ),
-    **dict.fromkeys(
-        (
-            ("canopy_height_model", "ground_band"),
-            ("raster_difference", "subtract_band"),
-            ("phase_correlation_shift", "second_band"),
-            ("displacement_field", "second_band"),
-        ),
-        "with several bands, GDAL also fills empty cells that touch others",
     ),
 }
 """Tools for which a raster with one band cannot give the same result, and why."""
@@ -904,6 +903,8 @@ NO_EFFECT: dict[tuple[str, str], str] = {
     ("merge_rasters", "resampling"): "the second is only used at the border",
     ("translate", "up"): "the layer has no heights",
     ("wkt_field", "decimals"): "the coordinates are whole numbers",
+    ("betweenness_centrality", "seed"): "all nodes are used",
+    ("find_projection", "limit"): "few systems fit",
     ("import_from_ogc_api", "extent"): "the test server ignores it",
     ("import_from_wfs", "extent"): "the test server ignores it",
     ("check_polygon_coverage", "gap_width"): "there is no gap",
@@ -955,6 +956,32 @@ NO_EFFECT: dict[tuple[str, str], str] = {
     ("lowest_position", "skip_empty"): "all rasters have the same gaps",
     ("fill_gaps_in_time_series", "method"): "all rasters have the same gaps",
     ("fill_gaps_in_time_series", "extend"): "all rasters have the same gaps",
+    ("highest_position", "tie"): "no two rasters have the same value",
+    ("lowest_position", "tie"): "no two rasters have the same value",
+    **dict.fromkeys(
+        (
+            ("count_of_values_equal", "value"),
+            ("count_of_values_above", "value"),
+            ("count_of_values_below", "value"),
+        ),
+        "the limits come from the second input",
+    ),
+    ("fill_gaps_in_time_series", "longest_gap"): "all rasters have the same gaps",
+    ("add_alpha_band", "transparent_value"): "no cell has one of the values",
+    **dict.fromkeys(
+        (
+            *(
+                ("random_raster_other_distribution", name)
+                for name in ("shape", "attempts", "probability")
+            ),
+            *(
+                ("fuzzy_membership", name)
+                for name in ("midpoint", "width", "steepness")
+            ),
+            ("fuzzy_overlay", "gamma"),
+        ),
+        "only used with another choice than the usual one",
+    ),
     ("pixel_correlation", "method"): "two pairs are always on a line",
     ("pixel_correlation", "resampling"): "two pairs are always on a line",
     ("fuzzy_overlay", "resampling"): "the rasters have the same cells",
@@ -1508,8 +1535,8 @@ class Data:
 
         return self._cached(("model", kind, odd), make)
 
-    def with_other_bands(self, raster: Raster, *, before: int) -> Raster:
-        """Return the first band of a raster, with other bands before it."""
+    def with_other_band(self, raster: Raster, *, number: int) -> Raster:
+        """Return the first band of a raster as number 1 or 2, and another band."""
 
         def make() -> Raster:
             with rasterio.open(raster.path) as source:
@@ -1521,12 +1548,13 @@ class Data:
             path = self.folder / f"bands{len(self.made)}.tif"
             other = np.roll(cells, (3, 5), axis=(0, 1))
             with rasterio.open(
-                path, "w", **{**profile, "count": before + 1, "alpha": "UNSPECIFIED"}
+                path, "w", **{**profile, "count": 2, "alpha": "UNSPECIFIED"}
             ) as target:
-                target.write(np.stack([*[other] * before, cells]))
+                target.write(cells, number)
+                target.write(other, 3 - number)
             return Raster(path, "Bands")
 
-        return self._cached(("bands", str(raster.path), before), make)
+        return self._cached(("bands", str(raster.path), number), make)
 
     # --- files and web addresses
 

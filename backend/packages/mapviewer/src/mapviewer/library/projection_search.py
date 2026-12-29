@@ -29,6 +29,10 @@ _REGIONAL = 10_000
 """Systems made for more square degrees than this are for continents or the world."""
 
 
+MAX_SYSTEMS = 2500
+"""Most systems to try, which takes about a minute; North America has 2,400."""
+
+
 def _known(ws: Workspace) -> set[int]:
     """Return the EPSG codes that a layer can have."""
     with ws.connection() as conn:
@@ -332,6 +336,11 @@ def find_projection(
             kinds,
             margin=min(margin / max(0.1, math.cos(math.radians(box.north))), 180),
             contains=False,
+        )
+    if len(systems) > MAX_SYSTEMS:
+        raise ToolError(
+            f"{len(systems):,} systems are made for this place, which is too large to"
+            " tell them apart; choose a smaller one, or a known point"
         )
     context.log(f"{len(systems)} systems are made for this area")
     found = _search(systems, places, wanted, within * 1000, context)

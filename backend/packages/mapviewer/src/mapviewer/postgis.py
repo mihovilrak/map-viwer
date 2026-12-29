@@ -71,7 +71,7 @@ _UTM_WIDTH = 12.0
 """Widest layer, in degrees, that is measured in one UTM zone."""
 
 
-def _fill_unknown(conn: psycopg.Connection, table: sql.Identifier) -> bool:
+def fill_unknown_heights(conn: psycopg.Connection, table: sql.Identifier) -> bool:
     """Give all points of a table a height and a measure, if it has such.
 
     Newer versions of GEOS write NaN where they know none, such as for the points of
@@ -554,7 +554,7 @@ class Workspace:
                 raise ToolError("The result has coordinates that are too large")
             geom_type = _common_type([row[0] for row in kinds])
             dimensions = {(row[1], row[2]) for row in kinds}
-            if dimensions - {(2, False)} and not _fill_unknown(conn, target):
+            if dimensions - {(2, False)} and not fill_unknown_heights(conn, target):
                 dimensions.add((2, False))
             suffix = ""
             if dimensions == {(3, False)}:
@@ -699,6 +699,13 @@ class Workspace:
             raise ToolError(f"{program} took too long") from None
         lines = [line.strip() for line in done.stderr.splitlines() if line.strip()]
         if done.returncode != 0:
+            # A list of all formats can follow.
+            unknown = r"Output driver .(\w+). not (found|recognised)"
+            if missing := re.search(unknown, done.stderr):
+                raise ToolError(
+                    f"This server cannot write files of the type {missing[1]}; choose"
+                    " another format"
+                )
             errors = [line for line in lines if line.startswith(("ERROR", "FAILURE"))]
             reason = (errors or lines or [f"exit code {done.returncode}"])[-1]
             reason = re.sub(r"^(ERROR \d+|FAILURE|\w+): ", "", reason)
