@@ -802,7 +802,7 @@ def tabulate_intersection(
 
     The table has a row for every combination that occurs, with the area in
     square metres and the share of the zone in percent. Where polygons of one
-    class overlap, the area counts once. Use "Pivot table" to turn the classes
+    class overlap, the area counts once. Use "Pivot" to turn the classes
     into columns.
     """
     ws = Workspace.of(context)

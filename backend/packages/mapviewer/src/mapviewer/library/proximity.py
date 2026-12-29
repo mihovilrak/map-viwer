@@ -252,7 +252,7 @@ def distance_matrix(context: RunContext, layer: Vector, near: Vector) -> Table:
 
     The table has one row for each pair, with the ids of both and the distance
     in metres. At most 2 million pairs are possible; use "Near table" or
-    "K nearest neighbours" for larger layers. Use "Pivot table" to turn the
+    "K nearest neighbours" for larger layers. Use "Pivot" to turn the
     list into a matrix.
     """
     ws = Workspace.of(context)

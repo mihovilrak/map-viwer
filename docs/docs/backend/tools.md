@@ -3,8 +3,8 @@
 The tools sidebar, the API and scripts share one Python package,
 `backend/packages/mapviewer`; the model builder will use it too. It has the
 framework to define, pipe and batch tools, a list of 1,165 planned tools
-(`catalogue.csv`), and the tools themselves (`library/`). **475 of the planned
-tools can be run**, among them 330 of the 451 most important ones (stage 1).
+(`catalogue.csv`), and the tools themselves (`library/`). **510 of the planned
+tools can be run**, among them 365 of the 451 most important ones (stage 1).
 
 In the app, the "Tools" button in the header or the `T` key opens a panel with the
 tools. Planned tools are listed there too, but cannot be opened.
@@ -22,7 +22,7 @@ because the app has nothing they could work on.
 | Vector overlay and proximity | 46 | 41 | 28 | 28 |
 | Vector selection and extraction | 29 | 27 | 17 | 17 |
 | Vector creation and sampling | 35 | 24 | 12 | 12 |
-| Spatial statistics | 41 | 0 | 9 | 0 |
+| Spatial statistics | 41 | 9 | 9 | 9 |
 | Geometry checks and repair | 44 | 31 | 18 | 18 |
 | Attribute table | 94 | 73 | 46 | 44 |
 | Table tools | 59 | 47 | 26 | 25 |
@@ -35,11 +35,11 @@ because the app has nothing they could work on.
 | Network analysis | 24 | 0 | 10 | 0 |
 | Point clouds | 70 | 0 | 21 | 0 |
 | 3D | 20 | 0 | 2 | 0 |
-| Projections | 14 | 0 | 7 | 0 |
-| Import, export and web | 48 | 5 | 24 | 5 |
+| Projections | 14 | 7 | 7 | 7 |
+| Import, export and web | 48 | 24 | 24 | 24 |
 | Database | 19 | 0 | 2 | 0 |
 | Machine learning | 76 | 0 | 20 | 0 |
-| **Total** | **1,165** | **475** | **451** | **330** |
+| **Total** | **1,165** | **510** | **451** | **365** |
 
 Stage 1 is what most users need, stage 2 is regular GIS work, stage 3 is for
 specialists.
@@ -98,6 +98,11 @@ The `README.md` of the package has examples.
 - **Limits.** Hydrology and cost tools take rasters up to 9 million cells, other tools
   that need the whole raster up to 50 million. Two runs work at the same time
   (`MAX_CONCURRENT_RUNS`); others wait.
+- **Files from users** are only opened as the format their name says, and GDAL programs
+  cannot reach the network.
+- **Web addresses** are loaded by the package itself and never by GDAL. The host and
+  every redirect must be public, so tools cannot reach servers in the internal
+  network. Proxies are not used: a server that needs one cannot run the web tools.
 - **Conditions and formulas** typed by users go through the expression language or a
   strict list of allowed functions, never into SQL or Python directly.
 
@@ -106,8 +111,10 @@ The `README.md` of the package has examples.
 - **Point clouds** need a layer type and storage.
 - **Models from others.** Only ONNX files may be imported. Python's pickle files
   can run any code when they are opened, so they must never be accepted.
-- **Services.** Tools that read an address (WFS, URL) must not reach servers in the
-  internal network.
+- **Rasters beyond 180°.** Rasters in degrees that cross the 180th meridian, or go from
+  0° to 360°, lose the part beyond 180° without a warning if a tool reads them on the
+  cells of a raster in another coordinate system or range of longitudes (align, merge
+  and the like). "Reproject raster" handles them.
 
 ## Dependencies to add
 

@@ -69,7 +69,9 @@ docker compose -f infra/docker-compose.test.yml down -v
   in the backend's wheel. `tools.py` (tools, inputs, settings, registry),
   `pipeline.py`, `batch.py`, `context.py` (log, progress, cancelling), `data.py`
   (what tools exchange), `expressions.py`, `postgis.py` (`Workspace`: read layers, create results,
-  measure in metres), `library/` (the tools, a module per category),
+  measure in metres), `files.py`
+  (open files from users safely), `text_tables.py` (CSV), `web.py` (the only way to load
+  web addresses), `library/` (the tools, a module per category),
   `catalogue.csv` (all planned tools, see `docs/docs/backend/tools.md`).
   Only `expressions.py`, `postgis.py` and `library/` may import third-party packages. Python 3.13
   or later, own ruff settings.
@@ -118,6 +120,9 @@ docker compose -f infra/docker-compose.test.yml down -v
   `edgeCases.test.ts` (holes, touching corners, nearly equal borders).
 - **Subprocesses:** argument lists (no shell), timeout from settings, the DB
   password via `PGPASSWORD`, never on the command line.
+- **Files and addresses from users:** open files with `input_options()`, and run GDAL
+  programs through `run_process` or `Workspace.run_program`, which keep them off the
+  network. Load web addresses with `mapviewer.web.WebClient`, never with GDAL.
 - **API contract:** layers are listed oldest first; delete returns 204; empty
   vector tiles return 204; errors are `{"detail": ...}`. If you change the
   API, update `frontend/src/api.ts`, its tests and `docs/docs/backend/api.md`.

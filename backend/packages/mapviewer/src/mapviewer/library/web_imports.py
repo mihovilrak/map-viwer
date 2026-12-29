@@ -411,7 +411,7 @@ def import_from_ogc_api(
     """Save the features of a collection from a service with OGC API - Features.
 
     The features are loaded in pages until all are there or the limit is reached. They
-    come in EPSG:4326, which every such service offers; use "Reproject layer" for
+    come in EPSG:4326, which every such service offers; use "Reproject vector" for
     another system.
 
     Only public addresses work, without a password in them.

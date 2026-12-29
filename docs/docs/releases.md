@@ -43,7 +43,7 @@ rendered by PostGIS directly.
 - `DELETE /api/layers/{id}` removes a layer and its data.
 - Hardened uploads: size limit, safe file names, zip member and size limits,
   no zip extraction, subprocess timeouts, no database password on command
-  lines.
+  lines, and no access to the network for GDAL programs.
 - Production nginx: tile cache, rate limiting, security headers, gzip; runs
   as a non-root user.
 - Migrations run automatically when the backend container starts.
