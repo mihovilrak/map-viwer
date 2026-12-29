@@ -709,6 +709,9 @@ class Workspace:
         drivers = input_options(source)
         if not drivers:
             raise ToolError("This type of file is not supported")
+        if source.lower().endswith(".gpkg"):
+            # In other formats, ids can start at 0 or be used more than once.
+            options = [*options, "-preserve_fid", "-lco", "FID64=YES"]
         raw = self.new_table()
         target, env = self._ogr_target()
         self.run_program(

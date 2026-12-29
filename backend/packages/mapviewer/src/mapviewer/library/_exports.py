@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
+import codecs
 import re
 import unicodedata
 import zipfile
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from pathlib import Path
-from typing import LiteralString
 
 from psycopg import sql
 
@@ -70,10 +70,10 @@ def prepare(
     context: RunContext,
     data: Table,
     *,
-    fields: str = "",
+    fields: Sequence[str] | None = None,
     srid: int | None = None,
-    names: Callable[[Sequence[str]], Mapping[str, str]] | None = None,
-    dates_as_text: bool = False,
+    names: Mapping[str, str] | None = None,
+    as_text: Collection[str] = (),
 ) -> Table:
     """Return a table with only what is to be written.
 
@@ -82,44 +82,37 @@ def prepare(
     Args:
         context: The run.
         data: Input of the tool; only its selected rows are used.
-        fields: Names of the wanted fields, separated by commas; all if empty.
+        fields: The wanted fields; all if left out.
         srid: Coordinate system to transform to.
-        names: Returns new names for the fields, by their old names.
-        dates_as_text: Turn times into text, for formats that do not know them.
+        names: New names of fields by their old ones.
+        as_text: Fields to turn into text.
     """
     rows = Rows(context, data)
-    chosen = rows.fields(fields)
-    new = {name: name for name in chosen} | dict(names(chosen) if names else {})
+    chosen = rows.names if fields is None else list(fields)
+    names = {k: v for k, v in (names or {}).items() if k != v}
     source = data.srid if isinstance(data, Vector) else 0
-    move = isinstance(data, Vector) and srid is not None and srid != source
-    timed = [
-        name
-        for name in chosen
-        if dates_as_text and rows.column(name).kind in ("datetime", "other")
-    ]
+    target = source if srid is None else srid
     if (
         data.fids is None
-        and not move
-        and not timed
+        and target == source
         and chosen == rows.names
-        and all(old == name for old, name in new.items())
+        and not names
+        and not as_text
     ):
         return data
     parts: list[sql.Composable] = [sql.SQL("t.fid")]
     if isinstance(data, Vector):
-        geometry: sql.Composable = identifier("t", "geom")
-        if move and srid is not None:
-            geometry = transformed(geometry, source, srid)
+        geometry = transformed(sql.SQL("t.geom"), source, target)
         parts.append(sql.SQL("{} AS geom").format(geometry))
     for old in chosen:
-        value = rows.text(old) if old in timed else rows.ref(old)
-        parts.append(sql.SQL("{} AS {}").format(value, identifier(new[old])))
+        value = rows.text(old) if old in as_text else rows.ref(old)
+        parts.append(sql.SQL("{} AS {}").format(value, identifier(names.get(old, old))))
     query = sql.SQL("SELECT {} FROM {} AS t").format(
         sql.SQL(", ").join(parts), rows.source
     )
     if isinstance(data, Vector):
         return rows.ws.create_vector(
-            query, srid=srid or source, name=data.name, keep_empty=True
+            query, srid=target, name=data.name, keep_empty=True
         )
     return rows.ws.create_table(query, name=data.name)
 
@@ -281,36 +274,84 @@ def save_excel(
     ws.write_ogr(data, dest, ["-f", "XLSX", "-nln", name], context, query=query)
 
 
-def with_coordinates(
-    context: RunContext, data: Table, *, srid: int, digits: int | None
-) -> Table:
-    """Add the fields ``x`` and ``y`` with the position of each feature.
+def position(
+    data: Table, srid: int, digits: int | None
+) -> tuple[sql.Composable, sql.Composable]:
+    """Return SQL for the X and Y of the row ``t``.
 
     For lines and polygons this is a point on them.
+
+    Raises:
+        ToolError: If the data is a table without geometry.
     """
     if not isinstance(data, Vector):
         raise ToolError("A table has no coordinates; choose a layer")
-    ws = Workspace.of(context)
-    attributes, names = ws.attributes(data, "t")
-    x = unique_name("x", set(names))
-    y = unique_name("y", {*names, x})
-    value: LiteralString = "ST_{axis}(p.geom)"
-    if digits is not None:
-        value = "round(ST_{axis}(p.geom)::numeric, {digits})"
-    template = sql.SQL(value)
+    point = transformed(sql.SQL("ST_PointOnSurface(t.geom)"), data.srid, srid)
+    if digits is None:
+        return sql.SQL("ST_X({})").format(point), sql.SQL("ST_Y({})").format(point)
     rounded = sql.Literal(digits)
-    return ws.create_table(
-        sql.SQL(
-            "SELECT t.fid, {} AS {}, {} AS {} {} FROM {} AS t CROSS JOIN LATERAL"
-            " (SELECT {} AS geom) AS p"
-        ).format(
-            template.format(axis=sql.SQL("X"), digits=rounded),
-            identifier(x),
-            template.format(axis=sql.SQL("Y"), digits=rounded),
-            identifier(y),
-            attributes,
-            ws.relation(data),
-            transformed(sql.SQL("ST_PointOnSurface(t.geom)"), data.srid, srid),
-        ),
-        name=data.name,
+    return (
+        sql.SQL("round(ST_X({})::numeric, {})").format(point, rounded),
+        sql.SQL("round(ST_Y({})::numeric, {})").format(point, rounded),
     )
+
+
+def save_csv(
+    context: RunContext,
+    data: Table,
+    dest: Path,
+    *,
+    fields: Sequence[str] | None = None,
+    extra: Mapping[str, sql.Composable] | None = None,
+    delimiter: str = ",",
+    decimal_comma: bool = False,
+    encoding: str = "UTF8",
+    mark: bool = True,
+) -> None:
+    """Write the attributes of a table as text.
+
+    Args:
+        context: The run.
+        data: Input of the tool; only its selected rows are used.
+        dest: The file.
+        fields: The wanted fields; all if left out.
+        extra: Numbers or texts to write after the id, by wanted name.
+        delimiter: Character between the values.
+        decimal_comma: Write numbers with a comma.
+        encoding: Name of the encoding in PostgreSQL.
+        mark: Start with a byte order mark, which Excel needs to read UTF-8.
+    """
+    rows = Rows(context, data)
+    used = {"fid", *rows.names}
+    parts: list[sql.Composable] = [sql.SQL("t.fid")]
+    comma = sql.SQL("replace(({})::text, '.', ',')")
+    for wanted, value in (extra or {}).items():
+        name = unique_name(wanted, used)
+        used.add(name)
+        parts.append(
+            sql.SQL("{} AS {}").format(
+                comma.format(value) if decimal_comma and wanted != "wkt" else value,
+                identifier(name),
+            )
+        )
+    for name in rows.names if fields is None else fields:
+        column = rows.column(name)
+        value = rows.ref(name)
+        if column.kind == "boolean":  # "true", and not "t"
+            value = rows.text(name)
+        elif column.is_number and decimal_comma:
+            value = comma.format(value)
+        parts.append(sql.SQL("{} AS {}").format(value, identifier(name)))
+    statement = sql.SQL(
+        "COPY (SELECT {} FROM {} AS t ORDER BY t.fid)"
+        " TO STDOUT (FORMAT csv, HEADER true, DELIMITER %(delimiter)s,"
+        " ENCODING %(encoding)s)"
+    ).format(sql.SQL(", ").join(parts), rows.source)
+    # Without parameters, psycopg would not turn "%%" in names into "%" here.
+    params = {"delimiter": delimiter, "encoding": encoding}
+    with dest.open("wb") as file, rows.ws.connection() as conn:
+        if mark:
+            file.write(codecs.BOM_UTF8)
+        with conn.cursor() as cur, cur.copy(statement, params) as copy:
+            for block in copy:
+                file.write(block)
