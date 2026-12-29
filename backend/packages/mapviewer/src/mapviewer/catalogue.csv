@@ -894,16 +894,16 @@ change_vector_analysis,Change vector analysis,Remote sensing,Transform and class
 change_detection_pca,Change detection (PCA),Remote sensing,Transform and classify,numpy,numpy.linalg.eigh,raster|raster,raster,new|export,3,Change from principal components
 regression_from_samples,Regression from samples,Remote sensing,Transform and classify,sklearn,sklearn.ensemble.RandomForestRegressor,raster|vector,raster,new|export,3,Predicts a continuous value
 build_network,Build network,Network analysis,Routing,scipy,scipy.sparse.csr_matrix,vector,vector,new|export,1,Nodes and edges with costs
-shortest_path_between_points,Shortest path between points,Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector,vector,new|export,1,Fastest or shortest route
-shortest_path_from_layer_to_point,Shortest path from layer to point,Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector,vector,new|export,1,Routes to one destination
-shortest_path_from_point_to_layer,Shortest path from point to layer,Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector,vector,new|export,1,Routes to many destinations
-alternative_paths,Alternative paths,Network analysis,Routing,scipy,scipy.sparse.csgraph.yen,vector,vector,new|export,2,The K best routes
+shortest_path_between_points,Shortest path between points,Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector,vector,new|export,1,Fastest or shortest route through points in order
+shortest_path_from_layer_to_point,Shortest path from layer to point,Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector|vector,vector,new|export,1,Routes to one destination
+shortest_path_from_point_to_layer,Shortest path from point to layer,Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector|vector,vector,new|export,1,Routes to many destinations
+alternative_paths,Alternative paths,Network analysis,Routing,scipy,scipy.sparse.csgraph.yen,vector|vector,vector,new|export,2,The K best routes
 closest_facility,Closest facility,Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector|vector,vector,new|export,1,Nearest facility over the network
 origin_and_destination_matrix,Origin and destination matrix,Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector|vector,table,new|export,1,Network costs between all pairs
 round_trip,Round trip,Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector,vector,new|export,2,Order of stops for a short tour
 service_area_lines,Service area (lines),Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector,vector,new|export,1,Roads reached within a cost
-service_area_polygons,Service area (polygons),Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector,vector,new|export,1,Area reached within a cost
-snap_points_to_network,Snap points to network,Network analysis,Routing,postgis,ST_ClosestPoint,vector|vector,vector,new|in_place|export,1,Moves points to the nearest edge
+service_area_polygons,Service area (polygons),Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra|ST_Buffer,vector|vector,vector,new|export,1,Area reached within a cost
+snap_points_to_network,Snap points to network,Network analysis,Routing,postgis,ST_DWithin|ST_Translate,vector|vector,vector,new|in_place|export,1,Moves points to the nearest edge
 location_allocation,Location-allocation,Network analysis,Routing,scipy,scipy.optimize.milp,vector|vector|vector,vector,new|export,3,Best places for facilities
 assign_points_to_facilities,Assign points to facilities,Network analysis,Routing,scipy,scipy.optimize.linear_sum_assignment,vector|vector,table,new|export,3,Assignment with the least cost
 network_components,Network components,Network analysis,Network structure,scipy,scipy.sparse.csgraph.connected_components,vector,vector,new|in_place|export,1,Finds separate network parts
