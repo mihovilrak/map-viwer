@@ -443,6 +443,8 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "rotate_raster": {"angle": 30},
     "attach_colour_table": {"colours": "1=red; 2=#00ff00"},
     "set_band_names": {"names": "a, b, c"},
+    "edit_raster_metadata": {"changes": "SOURCE = Survey"},
+    "xyz_to_raster": {"crs": SRID},
     "set_colour_interpretation": {"colours": "red, green, blue"},
     "set_raster_extent": {"west": X, "south": Y, "east": X + 400, "north": Y + 400},
     "expand_raster_canvas": {"north": 3, "west": -2},
@@ -573,6 +575,7 @@ INPUTS: dict[str, dict[str, str]] = {
     "import_gpx": {"file": "trip.gpx"},
     "import_openstreetmap_file": {"file": "town.osm"},
     "import_raster_file": {"file": "heights.tif"},
+    "xyz_to_raster": {"file": "grid.xyz"},
     "reclassify_by_layer": {"raster": "classes"},
     "clean_near_black_collar": {"raster": "picture"},
     "add_alpha_band": {"raster": "picture"},
@@ -1191,6 +1194,7 @@ CAPABILITIES = """<?xml version="1.0"?>
 
 FILES = {
     "towns.geojson": TOWNS,
+    "grid.xyz": "0 0 1\n10 0 2.5\n0 10 3\n10 10 -4\n",
     "points.csv": "name,x,y\nČazma,16.6,45.7\nŽminj,13.9,45.1\n",
     "trip.gpx": """<?xml version="1.0"?>
 <gpx version="1.1" creator="x" xmlns="http://www.topografix.com/GPX/1/1">

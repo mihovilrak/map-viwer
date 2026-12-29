@@ -24,6 +24,7 @@ import rasterio.features
 import rasterio.warp
 from psycopg import sql
 from rasterio import Affine
+from rasterio._err import CPLE_BaseError
 from rasterio.crs import CRS
 from rasterio.enums import ColorInterp, MaskFlags, Resampling
 from rasterio.errors import RasterioError
@@ -1395,10 +1396,20 @@ class Track:
 
 
 def move_points(source: CRS, target: CRS, xs: Cells, ys: Cells) -> tuple[Cells, Cells]:
-    """Convert coordinates to another coordinate system."""
+    """Convert coordinates to another coordinate system.
+
+    Points that it cannot show become infinite.
+    """
     if source == target:
         return xs, ys
-    moved = rasterio.warp.transform(source, target, xs, ys)
+    try:
+        moved = rasterio.warp.transform(source, target, xs, ys)
+    except (CPLE_BaseError, RasterioError):
+        # GDAL gives up if a single point does not fit.
+        convert = pyproj.Transformer.from_crs(
+            _projection(source), _projection(target), always_xy=True
+        )
+        moved = convert.transform(xs, ys)
     return np.asarray(moved[0], float), np.asarray(moved[1], float)
 
 

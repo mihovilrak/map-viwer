@@ -23,7 +23,7 @@ from mapviewer.library._raster import (
     write,
 )
 from mapviewer.library._raster_math import Cells, Window
-from mapviewer.library._stacks import RASTER, RESULT, block_size
+from mapviewer.library._stacks import RASTER, RESULT, block_size, places_on_earth
 from mapviewer.postgis import Workspace
 from mapviewer.tools import Param, tools
 
@@ -180,21 +180,14 @@ def _check_place(context: RunContext, grid: Grid) -> None:
         ToolError: If its middle or all of its corners are not on the earth.
     """
     west, south, east, north = grid.bounds
-    middle = (west + east) / 2, (south + north) / 2
-    system = systems.read_system(grid.crs.to_epsg() or grid.crs.to_wkt())
-    lon, lat = systems.to_degrees(
-        system,
-        np.array([middle[0], west, west, east, east]),
-        np.array([middle[1], south, north, south, north]),
+    lon, lat = places_on_earth(
+        grid.crs,
+        np.array([(west + east) / 2, west, west, east, east]),
+        np.array([(south + north) / 2, south, north, south, north]),
+        max(east - west, north - south) / 100,
     )
     box = systems.box_of(lon, lat)
-    known = box is not None and not np.isnan(lat[0])
-    if known:
-        # Coordinates that are far too large start again on the other side.
-        back = systems.move(systems.WGS84, system, lon[:1], lat[:1])
-        off = math.hypot(back[0][0] - middle[0], back[1][0] - middle[1])
-        known = off <= max(east - west, north - south) / 2
-    if not known:
+    if box is None or np.isnan(lat[0]):
         raise ToolError(
             f"The raster would be at a place that {crs_name(grid.crs)} cannot have"
         )

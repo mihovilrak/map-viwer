@@ -262,13 +262,19 @@ class TestCoordinates:
     def test_places_that_are_not_on_the_earth(
         self, make: Maker, run: RunContext
     ) -> None:
-        # In an equal area projection of the whole world, the corners are empty.
-        raster = make(
-            np.ones((3, 5)), srid=8857, corner=(-17_243_959, 8_392_928), size=6_900_000
-        )
-        found = cells(tools.latitude_and_longitude_raster(raster, context=run))
-        assert np.isfinite(found[1, 2])
-        assert np.isnan(found[0, 0]) or abs(found[0, 0]) <= 180
+        # In Equal Earth, the corners of the rectangle around the world are empty.
+        world = make(np.ones((9, 17)), srid=8857, corner=(-17e6, 9e6), size=2e6)
+        found = bands(tools.latitude_and_longitude_raster(world, context=run))
+        inside = np.isfinite(found[0])
+        assert inside[4].all()
+        assert not inside[[0, 0, -1, -1], [0, -1, 0, -1]].any()
+        assert abs(found[0][inside]).max() <= 180
+        # Longitudes grow from west to east everywhere.
+        assert (np.diff(found[0][4]) > 0).all()
+        # Far away from the zone, the system has no places at all.
+        far = make(np.ones((3, 3)), corner=(-3e7, 3e7), size=1.2e7)
+        found = bands(tools.latitude_and_longitude_raster(far, context=run))
+        assert np.isnan(found[:, 0]).all()
 
 
 class TestPixelArea:

@@ -6,7 +6,6 @@ import math
 from collections.abc import Callable
 
 import numpy as np
-from rasterio.crs import CRS
 from scipy import special
 
 from mapviewer.context import RunContext
@@ -17,13 +16,12 @@ from mapviewer.library._raster import (
     Grid,
     Layout,
     cell_areas,
-    move_points,
     named,
     open_raster,
     write,
 )
 from mapviewer.library._raster_math import Cells, Window
-from mapviewer.library._stacks import RASTER, RESULT, block_size
+from mapviewer.library._stacks import RASTER, RESULT, block_size, places_on_earth
 from mapviewer.library.raster_management import grid_for
 from mapviewer.postgis import Workspace
 from mapviewer.tools import Param, Port, tools
@@ -420,11 +418,7 @@ def latitude_and_longitude_raster(
         )
         xs, ys = grid.centres(rows, columns)
         if degrees:
-            shape = xs.shape
-            lon, lat = move_points(
-                grid.crs, CRS.from_epsg(4326), xs.ravel(), ys.ravel()
-            )
-            xs, ys = lon.reshape(shape), lat.reshape(shape)
+            xs, ys = places_on_earth(grid.crs, xs, ys, min(grid.size) / 100)
         return [(xs, ys)[number] for number in chosen]
 
     layout = Layout("float64", descriptions=[bands[number] for number in chosen])

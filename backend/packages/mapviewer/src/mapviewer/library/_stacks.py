@@ -13,10 +13,12 @@ from collections.abc import Callable, Generator, Sequence
 from datetime import date
 
 import numpy as np
+from rasterio.crs import CRS
 
 from mapviewer.context import RunContext
 from mapviewer.data import Raster
 from mapviewer.errors import ToolError
+from mapviewer.library import _systems as systems
 from mapviewer.library._fields import random_seed
 from mapviewer.library._raster import (
     Grid,
@@ -208,6 +210,28 @@ def open_series(
                 f"At least {least} rasters are needed, or one raster with several bands"
             )
         yield series
+
+
+def places_on_earth(crs: CRS, xs: Cells, ys: Cells, near: float) -> tuple[Cells, Cells]:
+    """Return longitude and latitude; NaN where the system shows no place on the earth.
+
+    Many projections return numbers for points outside of their map, which belong to
+    another place. So the results are converted back and compared.
+
+    Args:
+        crs: System of the coordinates.
+        xs: East coordinates.
+        ys: North coordinates.
+        near: Largest difference after converting back.
+    """
+    system = systems.read_system(crs.to_epsg() or crs.to_wkt())
+    lon, lat = systems.to_degrees(system, xs, ys)
+    if not system.is_geographic:
+        back_x, back_y = systems.move(systems.WGS84, system, lon, lat)
+        with np.errstate(invalid="ignore"):
+            good = np.hypot(back_x - xs, back_y - ys) <= near
+        lon, lat = np.where(good, lon, np.nan), np.where(good, lat, np.nan)
+    return lon, lat
 
 
 def parse_times(text: str, count: int) -> tuple[Cells, str]:

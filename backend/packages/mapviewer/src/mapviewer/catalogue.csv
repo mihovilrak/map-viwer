@@ -561,12 +561,12 @@ compress_raster,Compress raster,Raster management,"Files, metadata and pyramids"
 build_overviews,Build overviews,Raster management,"Files, metadata and pyramids",gdal,gdaladdo,raster,raster,in_place,1,Faster drawing when zoomed out
 remove_overviews,Remove overviews,Raster management,"Files, metadata and pyramids",gdal,gdaladdo,raster,raster,in_place,3,Deletes reduced copies
 raster_information,Raster information,Raster management,"Files, metadata and pyramids",gdal,gdalinfo,raster,report,report|export,1,"Size, bands, system and metadata"
-edit_raster_metadata,Edit raster metadata,Raster management,"Files, metadata and pyramids",gdal,gdal_edit,raster,raster,in_place,2,Changes tags
-compare_rasters,Compare rasters,Raster management,"Files, metadata and pyramids",gdal,gdalcompare,raster|raster,report,report|export,2,Differences between two files
-raster_to_xyz,Raster to XYZ,Raster management,"Files, metadata and pyramids",gdal,gdal2xyz,raster,file,export,2,Text file with coordinates and values
-xyz_to_raster,XYZ to raster,Raster management,"Files, metadata and pyramids",gdal,gdal_translate,file,raster,new|export,2,Raster from a regular text file
-world_file,World file,Raster management,"Files, metadata and pyramids",gdal,gdal_translate,raster,file,export,3,Separate file with the position
-validate_cloud_optimized_geotiff,Validate cloud optimized GeoTIFF,Raster management,"Files, metadata and pyramids",gdal,gdalinfo,raster,report,report|export,3,Checks the file layout
+edit_raster_metadata,Edit raster metadata,Raster management,"Files, metadata and pyramids",rasterio,rasterio.DatasetWriter.update_tags,raster,raster,in_place,2,Changes tags
+compare_rasters,Compare rasters,Raster management,"Files, metadata and pyramids",numpy,numpy.subtract,raster|raster,report,report|export,2,Differences between two files
+raster_to_xyz,Raster to XYZ,Raster management,"Files, metadata and pyramids",numpy,numpy.isnan,raster,file,export,2,Text file with coordinates and values
+xyz_to_raster,XYZ to raster,Raster management,"Files, metadata and pyramids",numpy,numpy.loadtxt,file,raster,new|export,2,Raster from a regular text file
+world_file,World file,Raster management,"Files, metadata and pyramids",rasterio,rasterio.DatasetReader.transform,raster,file,export,3,Separate file with the position
+validate_cloud_optimized_geotiff,Validate cloud optimized GeoTIFF,Raster management,"Files, metadata and pyramids",rasterio,rasterio.DatasetReader.get_tag_item,raster,report,report|export,3,Checks the file layout
 netcdf_variable_to_raster,NetCDF variable to raster,Raster management,"Files, metadata and pyramids",gdal,gdal_translate,file,raster,new|export,2,One variable or time step
 netcdf_information,NetCDF information,Raster management,"Files, metadata and pyramids",gdal,gdalmdiminfo,file,report,report|export,3,Dimensions and variables
 raster_to_polygons,Raster to polygons,Raster management,Raster and vector,gdal,gdal_polygonize,raster,vector,new|export,1,Polygons of equal value
