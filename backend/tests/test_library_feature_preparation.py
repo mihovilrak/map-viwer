@@ -313,6 +313,19 @@ def test_answers_are_classes_or_amounts(
         )
 
 
+def test_categories_that_occur_only_once(
+    workspace: Workspace, context: RunContext
+) -> None:
+    table = table_of(
+        workspace, name=list("abcdefgh"), x=range(8), y=[1.5 * i for i in range(8)]
+    )
+    result = tools.select_important_features(
+        table, target_field="y", answers="amounts", keep=1, seed=1, context=context
+    )
+    rows = result["scores"].tables[0].rows
+    assert (rows[0][0], rows[1][:2]) == ("x", ["name", 0])
+
+
 # --- products
 
 

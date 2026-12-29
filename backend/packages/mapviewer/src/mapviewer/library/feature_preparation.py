@@ -582,13 +582,22 @@ def select_important_features(
                 imputer = SimpleImputer(strategy=strategy, keep_empty_features=True)
                 x[:, kind] = imputer.fit_transform(x[:, kind])
         function = mutual_info_classif if classes else mutual_info_regression
-        found = function(
-            x,
-            samples.y,
-            discrete_features=discrete,
-            n_neighbors=min(3, len(samples.y) - 1),
-            random_state=seed,
+        # Categories that all occur only once say nothing, and cannot be compared.
+        usable = np.array(
+            [
+                not only or np.unique(column, return_counts=True)[1].max() > 1
+                for only, column in zip(discrete, x.T, strict=True)
+            ]
         )
+        found = np.zeros(len(inputs))
+        if usable.any():
+            found[usable] = function(
+                x[:, usable],
+                samples.y,
+                discrete_features=discrete[usable],
+                n_neighbors=min(3, len(samples.y) - 1),
+                random_state=seed,
+            )
     order = sorted(range(len(inputs)), key=lambda i: (-found[i], i))
     kept = [inputs[i].name for i in order[:keep]]
     dropped = [inputs[i].name for i in order[keep:]]

@@ -645,6 +645,15 @@ def test_groups_stay_together() -> None:
         scores.balanced_groups(groups, 5, 0)
 
 
+@pytest.mark.parametrize("seed", [-1, 10**30])
+def test_any_seed_can_split(seed: int) -> None:
+    model = make_model()
+    groups = np.arange(60) // 4
+    assert len(scores.folds(model, 3, seed)) == 3
+    assert len(scores.folds(model, 3, seed, groups)) == 3
+    assert len(scores.test_part(model, 0.5, seed)) > 20
+
+
 def test_cross_validation_does_not_see_the_answers() -> None:
     """Nearest neighbour with copies of each sample is perfect only if it cheats."""
     y = np.random.default_rng(1).integers(0, 2, 60).astype(np.int32)

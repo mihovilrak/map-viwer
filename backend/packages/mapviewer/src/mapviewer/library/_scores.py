@@ -115,7 +115,7 @@ def _class_count(model: Model) -> Numbers:
 
 def test_part(model: Model, share: float, seed: int) -> Numbers:
     """Choose samples for a test: from each class its share, but never all."""
-    random = np.random.default_rng(seed)
+    random = np.random.default_rng(seed % m.SEEDS)
     groups = (
         [np.flatnonzero(model.y == i) for i in range(len(model.classes))]
         if model.classes
@@ -186,7 +186,7 @@ def balanced_groups(groups: Numbers, parts: int, seed: int) -> Numbers:
             f"The samples are in only {len(sizes)} areas, which is too few for"
             f" {parts} parts; choose smaller areas or fewer parts"
         )
-    chance = np.random.default_rng(seed).random(len(sizes))
+    chance = np.random.default_rng(seed % m.SEEDS).random(len(sizes))
     filled = np.zeros(parts, np.int64)
     part_of = np.zeros(len(sizes), np.int64)
     # The largest groups first, each to the part that has the fewest samples.
