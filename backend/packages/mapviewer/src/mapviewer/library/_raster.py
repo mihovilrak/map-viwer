@@ -1387,6 +1387,31 @@ class Track:
         """Return the points in another coordinate system."""
         return move_points(self.crs, crs, self.xs, self.ys)
 
+    def through(self, grid: Grid) -> Track:
+        """Add the places where the line crosses the middle of a row or column.
+
+        Heights between the centres of cells are interpolated, so ridges and walls are
+        highest there, and lower at any other place. The points of the line must not be
+        farther apart than the cells are wide.
+        """
+        positions = grid.positions(*self.in_crs(grid.crs))
+        places = [np.arange(len(self.distance), dtype=float)]
+        for position in positions:
+            start, change = position[:-1] - 0.5, np.diff(position)
+            with np.errstate(divide="ignore", invalid="ignore"):
+                share = (np.maximum(np.floor(start), np.floor(start + change))) - start
+                share = share / change
+            inside = np.flatnonzero((share > 1e-6) & (share < 1 - 1e-6))
+            places.append(inside + share[inside])
+        every = np.unique(np.concatenate(places))
+        known = places[0]
+        return dataclasses.replace(
+            self,
+            xs=np.interp(every, known, self.xs),
+            ys=np.interp(every, known, self.ys),
+            distance=np.interp(every, known, self.distance),
+        )
+
 
 def move_points(source: CRS, target: CRS, xs: Cells, ys: Cells) -> tuple[Cells, Cells]:
     """Convert coordinates to another coordinate system."""

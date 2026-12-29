@@ -961,6 +961,7 @@ def line_of_sight(
         tracks = read_tracks(ws, context, lines, step, straight=True)
         for number, track in enumerate(tracks):
             context.progress(0.8 * number / len(tracks))
+            track = track.through(reader.grid)
             ground = reader.at(band, *track.in_crs(reader.grid.crs), smooth=True)
             if np.isnan(ground[0]):
                 context.log(f"Line {track.fid} does not start on a height", "warning")
