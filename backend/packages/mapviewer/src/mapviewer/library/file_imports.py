@@ -75,7 +75,9 @@ _REPORTED_FIELDS = 30
 def _named(source: Source, layer: str) -> str:
     """Return a name for a result: the layer, or the file if that says more."""
     stem = Path(source.label).stem
-    return stem if layer in ("", "layer", "layer1", "OGRGeoJSON") else layer
+    # GDAL names a layer after the file, if the format has no names for layers.
+    unnamed = ("", "layer", "layer1", "OGRGeoJSON", Path(source.path).stem)
+    return stem if layer in unnamed else layer
 
 
 def store(
