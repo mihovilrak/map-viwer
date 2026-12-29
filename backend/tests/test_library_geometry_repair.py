@@ -199,6 +199,41 @@ def test_clean_coverage(
     assert read_rows(workspace, after, "fid") == []
 
 
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("overlaps_to", "winners"),
+    [
+        ("longest border", ("small", "small")),
+        ("largest", ("large", "large")),
+        ("smallest", ("small", "small")),
+        ("first", ("small", "large")),
+    ],
+)
+def test_who_gets_an_overlap(
+    workspace: Workspace,
+    make_vector: MakeVector,
+    context: RunContext,
+    overlaps_to: str,
+    winners: tuple[str, str],
+) -> None:
+    """The end of a long strip lies 1 m deep in a small square.
+
+    The overlap of 1 by 2 m touches the rest of the square on 4 m, and the rest of the
+    strip on 2 m.
+    """
+    _needs_geos(workspace)
+    square, strip = box(0, 0, 6, 6), box(5, 2, 30, 2)
+    found = []
+    for shapes in ((square, strip), (strip, square)):
+        result = tools.clean_coverage(
+            make_vector(*shapes), overlaps_to=overlaps_to, context=context
+        )
+        areas = [row[0] for row in read_rows(workspace, result, "ST_Area(geom)")]
+        assert sum(areas) == pytest.approx(36 + 60 - 2)
+        found.append("small" if pytest.approx(36) in areas else "large")
+    assert tuple(found) == winners
+
+
 # Two squares with a detail of 1 in their shared border.
 DETAILED = (
     "POLYGON((0 0, 50 0, 50 40, 51 50, 50 60, 50 100, 0 100, 0 0))",

@@ -167,6 +167,14 @@ def aspect(context: RunContext, heights: Raster, band: int, method: str) -> Rast
     )
 
 
+def _sun(altitude: float) -> tuple[str, str]:
+    """Return the options for the height of the light.
+
+    Newer versions of GDAL refuse 0; a light a tiny bit higher gives the same cells.
+    """
+    return "-alt", repr(max(altitude, 1e-6))
+
+
 @tools.tool(
     "hillshade",
     "Hillshade",
@@ -207,7 +215,7 @@ def hillshade(
     other cells are not included. Height models in degrees or Web Mercator are converted
     to the UTM zone in their middle.
     """
-    options = ["-compute_edges", "-az", repr(direction), "-alt", repr(altitude)]
+    options = ["-compute_edges", "-az", repr(direction), *_sun(altitude)]
     return _gdaldem(
         context,
         heights,
@@ -249,7 +257,7 @@ def multidirectional_hillshade(
     Slopes facing away from the main light in the north-west keep more detail than in a
     simple hillshade. The light comes from 225, 270, 315 and 360 degrees.
     """
-    options = ["-compute_edges", "-multidirectional", "-alt", repr(altitude)]
+    options = ["-compute_edges", "-multidirectional", *_sun(altitude)]
     return _gdaldem(
         context,
         heights,

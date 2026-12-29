@@ -608,7 +608,6 @@ INPUTS: dict[str, dict[str, str]] = {
     "join_by_location_summary": {"join": "points"},
     "join_by_nearest": {"join": "points"},
     "change_data_type": {"raster": "four bands"},
-    "clean_coverage": {"layer": "coverage"},
     "simplify_coverage": {"layer": "coverage"},
     "dissolve_coverage": {"layer": "coverage"},
     "locate_by_measure": {"layer": "routes:m"},

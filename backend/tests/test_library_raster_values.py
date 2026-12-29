@@ -389,7 +389,7 @@ def test_hillshade_formula(make: Maker, run: RunContext) -> None:
     """The cosine of the angle between the sun and the slope."""
     raster = plane(make, 4, 3)  # falls to the north-west
     for direction, altitude, factor in itertools.product(
-        (0, 315, 100), (20, 60), (1, 2)
+        (0, 315, 100), (0, 20, 60, 90), (1, 2)
     ):
         result = tools.hillshade(
             raster,
@@ -409,6 +409,24 @@ def test_hillshade_formula(make: Maker, run: RunContext) -> None:
         ]
         expected = 1 + 254 * max(0, float(normal @ sun))
         assert cells(result)[10, 10] == pytest.approx(expected, abs=1.1)
+
+
+@requires_gdal
+def test_light_from_several_sides(make: Maker, run: RunContext) -> None:
+    """On flat ground, only the height of the light counts."""
+    flat = plane(make, 0, 0)
+    for altitude in (0, 30, 90):
+        result = tools.multidirectional_hillshade(flat, altitude=altitude, context=run)
+        expected = 1 + 254 * math.sin(math.radians(altitude))
+        assert cells(result)[10, 10] == pytest.approx(expected, abs=1.1)
+    # Twice the slope is the same as twice the height factor.
+    steep = tools.multidirectional_hillshade(plane(make, 2, 1), context=run)
+    factor = tools.multidirectional_hillshade(
+        plane(make, 1, 0.5), height_factor=2, context=run
+    )
+    gentle = tools.multidirectional_hillshade(plane(make, 1, 0.5), context=run)
+    same(factor, cells(steep))
+    assert cells(gentle)[10, 10] != cells(steep)[10, 10]
 
 
 @requires_gdal

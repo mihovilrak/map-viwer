@@ -234,6 +234,22 @@ def test_kml(context: RunContext, workspace: Workspace) -> None:
         )
 
 
+def test_kml_with_invalid_polygons(
+    context: RunContext, workspace: Workspace, make_vector: MakeVector
+) -> None:
+    """GDAL refuses these; a bow tie of two triangles is two polygons."""
+    layer = make_vector(
+        "POLYGON((15 45, 16 46, 16 45, 15 46, 15 45))",
+        "POLYGON((15 45, 15 45, 15 45, 15 45))",
+        srid=4326,
+    )
+    features = _features(tools.export_to_kml(layer, context=context).path)
+    assert len(features) == 2
+    [tie] = [f for f in features if f["properties"]["Name"] == "f1"]
+    assert tie["geometry"]["type"] == "MultiPolygon"
+    assert len(tie["geometry"]["coordinates"]) == 2
+
+
 def test_dxf(
     workspace: Workspace, context: RunContext, make_vector: MakeVector
 ) -> None:
