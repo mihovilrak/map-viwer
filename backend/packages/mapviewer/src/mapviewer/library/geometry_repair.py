@@ -492,7 +492,8 @@ def clean_coverage(
         "clean",
         joins=sql.SQL(
             "JOIN (SELECT s.fid, ST_CoverageClean(ST_Transform(s.geom, {}), {}, -1,"
-            " {}) OVER () AS geom FROM {} AS s) AS c ON c.fid = a.fid"
+            " {}) OVER () AS geom FROM (SELECT o.fid, o.geom FROM {} AS o ORDER BY"
+            " o.fid) AS s) AS c ON c.fid = a.fid"
         ).format(
             sql.Literal(metric),
             sql.Literal(gap_width),

@@ -329,3 +329,14 @@ def test_coverage_of_polygons_with_heights(
     result = tools.check_polygon_coverage(layer, context=context)
     # The corner in the middle of the border is only in one of them.
     assert read_rows(workspace, result, "feature_id") == [(1,), (2,)]
+
+
+def test_narrow_gaps_in_a_coverage(
+    workspace: Workspace, make_vector: MakeVector, context: RunContext
+) -> None:
+    """A gap of 1 m, 10 m long, between two squares."""
+    layer = make_vector(SQUARE, box(11, 0, 10, 10))
+    for width, count in ((0, 0), (0.5, 0), (2, 2)):
+        result = tools.check_polygon_coverage(layer, gap_width=width, context=context)
+        rows = read_rows(workspace, result, "ST_Length(geom)")
+        assert rows == [(near(10),)] * count

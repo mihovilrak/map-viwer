@@ -71,7 +71,7 @@ TYPES = {
 }
 
 
-def _copy(
+def copy_part(
     ws: Workspace,
     context: RunContext,
     reader: Reader,
@@ -139,7 +139,7 @@ def clip_raster_by_extent(
     ws = Workspace.of(context)
     with open_raster(raster) as reader:
         window = _window_of_extent(reader.grid, extent)
-        return _copy(ws, context, reader, window, named(raster, "clipped"))
+        return copy_part(ws, context, reader, window, named(raster, "clipped"))
 
 
 def _window_of_extent(grid: Grid, extent: Sequence[float]) -> Window:
@@ -237,7 +237,7 @@ def clip_raster_by_mask_layer(
             )
             return (covered == 1) != invert
 
-        return _copy(
+        return copy_part(
             ws,
             context,
             reader,
@@ -275,33 +275,7 @@ def merge_rasters(
     bands.
     """
     ws = Workspace.of(context)
-    with open_raster(rasters[0]) as first:
-        base = first.grid
-    dx, dy = base.size
-    west, south, east, north = base.bounds
-    for raster in rasters[1:]:
-        with open_raster(raster) as reader:
-            box = reader.grid.bounds
-            if reader.grid.crs != base.crs:
-                box = rasterio.warp.transform_bounds(reader.grid.crs, base.crs, *box)
-        west, south = min(west, box[0]), min(south, box[1])
-        east, north = max(east, box[2]), max(north, box[3])
-    x, _, _, y = base.bounds
-    left = math.floor((west - x) / dx + 1e-6)
-    top = math.floor((y - north) / dy + 1e-6)
-    right = math.ceil((east - x) / dx - 1e-6)
-    bottom = math.ceil((y - south) / dy - 1e-6)
-    grid = Grid(
-        base.crs,
-        Affine(dx, 0, x + left * dx, 0, -dy, y - top * dy),
-        right - left,
-        bottom - top,
-    )
-    covered = sum(_cells(raster) for raster in rasters)
-    if grid.cells > max(100 * covered, 100_000_000):
-        raise ToolError(
-            "The rasters are too far apart: nearly all of the result would be empty"
-        )
+    grid = common_grid(rasters)
     with open_all(rasters, context, resampling, grid) as readers:
         for reader in readers:
             if len(reader.bands) != len(readers[0].bands):
@@ -347,6 +321,42 @@ def merge_rasters(
             return np.zeros(shape, layout.dtype), np.zeros(shape, bool)
 
         return write(ws, context, grid, layout, full, name=named(rasters[0], "merged"))
+
+
+def common_grid(rasters: Sequence[Raster]) -> Grid:
+    """Return a grid with the cells of the first raster that covers all of them.
+
+    Raises:
+        ToolError: If they are so far apart that nearly all of it would be empty.
+    """
+    with open_raster(rasters[0]) as first:
+        base = first.grid
+    dx, dy = base.size
+    west, south, east, north = base.bounds
+    for raster in rasters[1:]:
+        with open_raster(raster) as reader:
+            box = reader.grid.bounds
+            if reader.grid.crs != base.crs:
+                box = rasterio.warp.transform_bounds(reader.grid.crs, base.crs, *box)
+        west, south = min(west, box[0]), min(south, box[1])
+        east, north = max(east, box[2]), max(north, box[3])
+    x, _, _, y = base.bounds
+    left = math.floor((west - x) / dx + 1e-6)
+    top = math.floor((y - north) / dy + 1e-6)
+    right = math.ceil((east - x) / dx - 1e-6)
+    bottom = math.ceil((y - south) / dy - 1e-6)
+    grid = Grid(
+        base.crs,
+        Affine(dx, 0, x + left * dx, 0, -dy, y - top * dy),
+        right - left,
+        bottom - top,
+    )
+    covered = sum(_cells(raster) for raster in rasters)
+    if grid.cells > max(100 * covered, 100_000_000):
+        raise ToolError(
+            "The rasters are too far apart: nearly all of the result would be empty"
+        )
+    return grid
 
 
 def _cells(raster: Raster) -> int:
@@ -508,7 +518,7 @@ def trim_empty_borders(context: RunContext, raster: Raster) -> Raster:
             f"{reader.grid.height - (part[1] - part[0])} rows and"
             f" {reader.grid.width - (part[3] - part[2])} columns were removed"
         )
-        return _copy(ws, context, reader, part, named(raster, "trimmed"))
+        return copy_part(ws, context, reader, part, named(raster, "trimmed"))
 
 
 @tools.tool(
@@ -532,7 +542,7 @@ def align_rasters(
             context.progress(number / len(readers))
             part = context.child(reader.name)
             results.append(
-                _copy(
+                copy_part(
                     ws,
                     part,
                     reader,
@@ -600,7 +610,7 @@ def resample_raster(
         raise ToolError("The cells are too small: the result would be too large")
     context.log(f"{old.width} x {old.height} cells become {grid.width} x {grid.height}")
     with open_raster(raster, grid, method) as reader:
-        return _copy(
+        return copy_part(
             ws,
             context,
             reader,
@@ -711,7 +721,7 @@ def _band_numbers(text: str, reader: Reader) -> list[int]:
     return numbers
 
 
-def _choose_bands(
+def choose_bands(
     context: RunContext, raster: Raster, reader: Reader, bands: list[int], name: str
 ) -> Raster:
     names = [reader.descriptions[reader.bands.index(b)] for b in bands]
@@ -748,7 +758,7 @@ def extract_bands(context: RunContext, raster: Raster, bands: str) -> Raster:
     """
     with open_raster(raster) as reader:
         numbers = _band_numbers(bands, reader)
-        return _choose_bands(context, raster, reader, numbers, "bands")
+        return choose_bands(context, raster, reader, numbers, "bands")
 
 
 @tools.tool(
@@ -773,7 +783,7 @@ def rearrange_bands(context: RunContext, raster: Raster, order: str) -> Raster:
                 f"List each of the bands 1 to {len(reader.bands)} once; use"
                 ' "Extract bands" to leave some out'
             )
-        return _choose_bands(context, raster, reader, numbers, "rearranged")
+        return choose_bands(context, raster, reader, numbers, "rearranged")
 
 
 @tools.tool(
@@ -1345,7 +1355,7 @@ def mask_raster(
             data, valid = other.raw(window, [mask_band])
             return (valid[0] & (data[0] != 0)) != invert
 
-        return _copy(
+        return copy_part(
             ws,
             context,
             reader,

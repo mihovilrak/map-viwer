@@ -182,14 +182,11 @@ def nearby_ids(
     space = r.Space.of(ws, layer.srid)
     near = space.near(ws, context, other, what="other")
     return sql.SQL(
-        "SELECT a.fid FROM {} AS a WHERE EXISTS"
-        " (SELECT 1 FROM {} AS o WHERE ST_DWithin({}, {}, {}) AND {})"
+        "SELECT a.fid FROM {} AS a WHERE EXISTS (SELECT 1 FROM {} AS o WHERE {} AND {})"
     ).format(
         ws.relation(layer),
         ws.relation(near),
-        space.other(sql.SQL("o.geom")),
-        space.shape(sql.SQL("a.geom")),
-        sql.Literal(distance),
+        space.within(sql.SQL("a.geom"), sql.SQL("o.geom"), distance),
         sql.SQL("NOT ({})").format(exclude) if exclude else sql.SQL("true"),
     )
 

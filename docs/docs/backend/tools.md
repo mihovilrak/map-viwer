@@ -3,7 +3,7 @@
 The tools sidebar, the API and scripts share one Python package,
 `backend/packages/mapviewer`; the model builder will use it too. It has the
 framework to define, pipe and batch tools, a list of 1,165 planned tools
-(`catalogue.csv`), and the tools themselves (`library/`). **624 of the planned
+(`catalogue.csv`), and the tools themselves (`library/`). **709 of the planned
 tools can be run**, among them 400 of the 451 most important ones (stage 1).
 
 In the app, the "Tools" button in the header or the `T` key opens a panel with the
@@ -26,8 +26,8 @@ because the app has nothing they could work on.
 | Geometry checks and repair | 44 | 31 | 18 | 18 |
 | Attribute table | 94 | 73 | 46 | 44 |
 | Table tools | 59 | 47 | 26 | 25 |
-| Raster management | 71 | 33 | 33 | 33 |
-| Raster analysis | 88 | 35 | 35 | 35 |
+| Raster management | 71 | 67 | 33 | 33 |
+| Raster analysis | 88 | 86 | 35 | 35 |
 | Terrain and hydrology | 65 | 25 | 25 | 25 |
 | Interpolation and density | 25 | 25 | 9 | 9 |
 | Image processing | 69 | 69 | 20 | 20 |
@@ -39,7 +39,7 @@ because the app has nothing they could work on.
 | Import, export and web | 48 | 24 | 24 | 24 |
 | Database | 19 | 2 | 2 | 2 |
 | Machine learning | 76 | 0 | 20 | 0 |
-| **Total** | **1,165** | **624** | **451** | **400** |
+| **Total** | **1,165** | **709** | **451** | **400** |
 
 Stage 1 is what most users need, stage 2 is regular GIS work, stage 3 is for
 specialists.

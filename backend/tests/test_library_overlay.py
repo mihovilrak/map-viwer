@@ -305,6 +305,47 @@ class TestSplit:
         )
         assert areas(workspace, result) == [pytest.approx(9), pytest.approx(91)]
 
+    def test_pieces_keep_the_heights_of_the_layer(
+        self, workspace: Workspace, make_vector: MakeVector, context: RunContext
+    ) -> None:
+        # A slope, on which each point is as high as its x. The small square inside
+        # has only corners that the layer does not have.
+        slope = "POLYGON Z((0 0 0,10 0 10,10 10 10,0 10 0,0 0 0))"
+        blade = make_vector("LINESTRING(4 -5, 4 15)", box(6, 4, 2, 2))
+        lines = make_vector("LINESTRING(4 -5, 4 15)")
+        corners = "(SELECT array_agg(DISTINCT ARRAY[ST_X(p.geom), ST_Z(p.geom)])"
+        corners += " FROM ST_DumpPoints(t.geom) AS p)"
+        for make in (
+            lambda: tools.split_with_lines(make_vector(slope), lines, context=context),
+            lambda: tools.split_with_lines(
+                make_vector("LINESTRING Z(0 0 0, 10 0 10)"), lines, context=context
+            ),
+        ):
+            rows = read_rows(workspace, make(), corners)
+            assert sorted(sorted(row[0]) for row in rows) == [
+                [[0, 0], [4, pytest.approx(4)]],
+                [[4, pytest.approx(4)], [10, 10]],
+            ]
+        inside = tools.split_with_polygon_boundaries(
+            make_vector(slope), blade, context=context
+        )
+        rows = read_rows(
+            workspace, inside, "ST_Area(geom), ST_ZMin(geom), ST_NDims(geom)"
+        )
+        assert sorted(row[0] for row in rows) == [pytest.approx(4), pytest.approx(96)]
+        assert all(0 <= row[1] <= 10 and row[2] == 3 for row in rows)
+        both = tools.self_union(
+            make_vector(slope, "POLYGON Z((5 0 5,15 0 15,15 10 15,5 10 5,5 0 5))"),
+            context=context,
+        )
+        rows = read_rows(workspace, both, corners)
+        assert sorted(sorted(row[0]) for row in rows) == [
+            [[0, 0], [5, pytest.approx(5)]],
+            [[5, pytest.approx(5)], [10, pytest.approx(10)]],
+            [[5, pytest.approx(5)], [10, pytest.approx(10)]],
+            [[10, pytest.approx(10)], [15, 15]],
+        ]
+
     def test_self_union(
         self, workspace: Workspace, make_vector: MakeVector, context: RunContext
     ) -> None:

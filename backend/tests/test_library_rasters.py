@@ -906,3 +906,21 @@ def test_positions_beyond_180_degrees(make: Maker) -> None:
     with _raster.open_raster(around(make, 10, 5, 1)) as reader:
         assert np.isnan(reader.at(1, np.array([9.9, 15.1]), np.zeros(2), False)).all()
         assert reader.grid.window_of((-20, 0, -10, 1)) is None
+
+
+@pytest.mark.parametrize("resampling", ["nearest", "bilinear", "cubic", "average"])
+def test_empty_cells_of_one_band_only(
+    make: Maker, run: RunContext, resampling: str
+) -> None:
+    """The nodata value was mixed into cells nearby, if another band had data there."""
+    values = np.arange(36.0).reshape(6, 6)
+    full = np.full((6, 6), 5.0)
+    values[2, 2] = full[4, 4] = -9999
+    raster = make([full, values], nodata=-9999)
+    other = make(np.zeros((6, 6)), corner=(500_004, 5_000_000))
+    _, result = tools.align_rasters([other, raster], resampling=resampling, context=run)
+    for band, low, high in ((1, 5, 5), (2, 0, 35)):
+        found = cells(result, band)
+        found = found[np.isfinite(found)]
+        assert len(found) >= 34
+        assert low <= found.min() <= found.max() <= high

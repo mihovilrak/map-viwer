@@ -221,20 +221,75 @@ def euclidean_allocation(
         valid = distance <= maximum_distance
     del distance, nearest
     name = f"{layer.name or 'Features'} allocation"
+    result, known, layout = _values_of(ws, layer, grid, field, fids)
+    return write_array(
+        ws, context, grid, layout, (result[number], valid & known[number]), name
+    )
+
+
+def _values_of(
+    ws: Workspace, layer: Vector, grid: Grid, field: str | None, fids: list[int]
+) -> tuple[Cells, Cells, Layout]:
+    """Return the number to write for each feature, whether it has one, and how."""
     if field is None:
-        result = np.array(fids, np.int32)[number]
-        layout = Layout("int32", -(2**31))
-    else:
-        shapes = read_shapes(ws, layer, grid.crs, field)
-        values = np.array(
-            [np.nan if s.value is None else s.value for s in shapes], np.float64
-        )
-        result = values[number]
-        valid &= ~np.isnan(result)
-        whole = bool(np.all(np.isnan(values) | (values == np.rint(values))))
-        small = bool(np.nanmax(np.abs(values), initial=0) < 2**31)
-        layout = Layout("int32", -(2**31)) if whole and small else Layout("float64")
-    return write_array(ws, context, grid, layout, (result, valid), name)
+        result = np.array(fids, np.int32)
+        return result, np.ones(len(fids), bool), Layout("int32", -(2**31))
+    shapes = read_shapes(ws, layer, grid.crs, field)
+    values = np.array(
+        [np.nan if s.value is None else s.value for s in shapes], np.float64
+    )
+    whole = bool(np.all(np.isnan(values) | (values == np.rint(values))))
+    small = bool(np.nanmax(np.abs(values), initial=0) < 2**31)
+    layout = Layout("int32", -(2**31)) if whole and small else Layout("float64")
+    return values, ~np.isnan(values), layout
+
+
+@tools.tool(
+    "euclidean_direction",
+    "Euclidean direction",
+    inputs=[FEATURES],
+    outputs=[RESULT],
+    params=[CELL_SIZE, MARGIN, FAR],
+)
+def euclidean_direction(
+    context: RunContext,
+    layer: Vector,
+    cell_size: float,
+    margin: float,
+    maximum_distance: float | None,
+) -> Raster:
+    """Calculate the direction from each cell to the nearest feature, in degrees.
+
+    The direction is counted clockwise from the north of the raster: 90 is east, 180
+    south, 270 west and 360 north. Cells that a feature touches have the value 0. The
+    features are drawn into cells first, so directions to near features are not exact.
+
+    The raster is in the system of the layer if that is projected in metres, otherwise
+    in the UTM zone in its middle.
+    """
+    ws = Workspace.of(context)
+    grid = grid_for(ws, context, layer, cell_size, margin, IN_MEMORY)
+    cells, _ = _source_cells(ws, context, layer, grid)
+    dx, dy = grid.size
+    distance, nearest = distance_transform(
+        cells > 0, dy, dx, part_of(context, 0.1, 0.8)
+    )
+    row, column = np.divmod(nearest, grid.width)
+    down = (row - np.arange(grid.height)[:, None]) * dy
+    right = (column - np.arange(grid.width)) * dx
+    angle = np.degrees(np.arctan2(right, -down)).astype(np.float32)
+    angle = np.where(angle <= 0, angle + 360, angle)
+    angle[distance == 0] = 0
+    if maximum_distance is not None:
+        angle[distance > maximum_distance] = np.nan
+    return write_array(
+        ws,
+        context,
+        grid,
+        Layout("float32"),
+        angle,
+        f"Direction to {layer.name or 'features'}",
+    )
 
 
 # --- cost
@@ -406,4 +461,155 @@ def least_cost_path(
         ],
         rows,
         name=f"Least cost paths from {points.name or 'points'}",
+    )
+
+
+@tools.tool(
+    "cost_allocation",
+    "Cost allocation",
+    inputs=[Port("sources", "vector", help="Features to start from"), COST],
+    outputs=[RESULT],
+    params=[
+        BAND,
+        Param(
+            "field",
+            "field",
+            None,
+            help="Number field of the sources to write; empty for the id (fid)",
+        ),
+        Param(
+            "maximum_cost",
+            "number",
+            None,
+            minimum=0,
+            help="Cells that cost more become empty; leave empty for no limit",
+        ),
+    ],
+)
+def cost_allocation(
+    context: RunContext,
+    sources: Vector,
+    cost: Raster,
+    band: int,
+    field: str | None,
+    maximum_cost: float | None,
+) -> Raster:
+    """Give each cell the id, or another number, of the cheapest source to reach.
+
+    For example, which fire station reaches each place first. A step between two cells
+    costs its length in metres times the mean cost of both, in 8 directions. Empty cells
+    cannot be crossed, and cells that no source can reach are empty. Where sources
+    overlap, the one with the highest id is used. At most 9 million cells.
+    """
+    ws = Workspace.of(context)
+    grid, values = _read_cost(context, cost, band)
+    cells, fids = _source_cells(ws, context, sources, grid)
+    starts = np.flatnonzero((cells > 0) & ~np.isnan(values))
+    if not starts.size:
+        raise ToolError("No source is on a cell with a cost")
+    dx, dy = grid.size
+    spent, link = spread(values, starts.tolist(), dy, dx, part_of(context, 0.1, 0.8))
+    origin = link.ravel()
+    origin = np.where(origin < 0, np.arange(origin.size), origin)
+    while True:
+        # Each round doubles the length of the way back that is covered.
+        further = origin[origin]
+        if np.array_equal(further, origin):
+            break
+        origin = further
+    valid = np.isfinite(spent)
+    if maximum_cost is not None:
+        valid &= spent <= maximum_cost
+    number = np.maximum(cells.ravel()[origin].reshape(cells.shape) - 1, 0)
+    result, known, layout = _values_of(ws, sources, grid, field, fids)
+    context.log(f"{np.count_nonzero(valid):,} cells can be reached")
+    return write_array(
+        ws,
+        context,
+        grid,
+        layout,
+        (result[number], valid & known[number]),
+        f"Cost allocation of {sources.name or 'sources'}",
+    )
+
+
+@tools.tool(
+    "least_cost_corridor",
+    "Least cost corridor",
+    inputs=[
+        Port("starts", "vector", help="Features on one side"),
+        Port("ends", "vector", help="Features on the other side"),
+        COST,
+    ],
+    outputs=[RESULT],
+    params=[
+        BAND,
+        Param(
+            "tolerance",
+            "number",
+            10,
+            minimum=0,
+            help="Percent that a route may cost more than the cheapest one",
+        ),
+        Param(
+            "output",
+            "choice",
+            "extra cost in percent",
+            choices=("extra cost in percent", "total cost"),
+            help="Value of each cell: how much more than the cheapest route the best"
+            " route through this cell costs, or its cost",
+        ),
+    ],
+)
+def least_cost_corridor(
+    context: RunContext,
+    starts: Vector,
+    ends: Vector,
+    cost: Raster,
+    band: int,
+    tolerance: float,
+    output: str,
+) -> Raster:
+    """Find the zone in which nearly cheapest routes between two sides run.
+
+    A single route hides that others may be nearly as good. This shows all cells that a
+    route can use without costing much more than the cheapest one, for example for a
+    road or for wild animals between two forests. All other cells are empty.
+
+    A step between two cells costs its length in metres times the mean cost of both, in
+    8 directions. Empty cells cannot be crossed. At most 9 million cells.
+    """
+    ws = Workspace.of(context)
+    grid, values = _read_cost(context, cost, band)
+    dx, dy = grid.size
+    total = np.zeros(values.shape)
+    for number, layer in enumerate((starts, ends)):
+        cells, _ = _source_cells(ws, context, layer, grid)
+        used = np.flatnonzero((cells > 0) & ~np.isnan(values))
+        if not used.size:
+            raise ToolError(
+                f"No feature of {layer.name or 'the layer'} is on a cell with a cost"
+            )
+        part = part_of(context, 0.1 + 0.4 * number, 0.5 + 0.4 * number)
+        total += spread(values, used.tolist(), dy, dx, part)[0]
+    least = float(total.min())
+    if not np.isfinite(least):
+        raise ToolError("There is no way between the two layers")
+    context.log(f"The cheapest route costs {least:g}")
+    # The two sums are added in another order for each cell.
+    valid = total <= least * (1 + tolerance / 100) * (1 + 1e-9)
+    if output != "total cost":
+        if least == 0:
+            raise ToolError(
+                "The two layers touch, so the cheapest route costs nothing; choose the"
+                " total cost"
+            )
+        total = np.maximum(total / least - 1, 0) * 100
+    return write_array(
+        ws,
+        context,
+        grid,
+        Layout("float32"),
+        (total, valid),
+        f"Corridor from {starts.name or 'layer'} to {ends.name or 'layer'}",
     )

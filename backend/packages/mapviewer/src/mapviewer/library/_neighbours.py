@@ -240,11 +240,7 @@ def _pairs(
         near = space.near(ws, context, copy)
         if near is not copy:
             analyse(ws, near)
-        condition = sql.SQL("ST_DWithin({}, {}, {})").format(
-            space.other(sql.SQL("o.geom")),
-            space.shape(sql.SQL("a.geom")),
-            sql.Literal(distance),
-        )
+        condition = space.within(sql.SQL("a.geom"), sql.SQL("o.geom"), distance or 0)
     joined = sql.SQL("{} AS o ON o.fid <> a.fid AND {}").format(
         ws.relation(near), condition
     )

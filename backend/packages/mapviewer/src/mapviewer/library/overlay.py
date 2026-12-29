@@ -501,17 +501,22 @@ def _split(
     """
     attributes, _ = ws.attributes(layer, "a")
     # ST_Split fails for a line that runs along the cutting line, so the stretches
-    # they share are taken out first and added as pieces of their own.
+    # they share are taken out first and added as pieces of their own. It also fails
+    # for polygons with heights if a piece has none of the old corners; so these are
+    # made from the lines, whose union has a height for all points. The heights are
+    # those of the layer.
     return ws.create_vector(
         sql.SQL(
             "SELECT a.fid, g.geom {attributes} FROM {layer} AS a"
-            " CROSS JOIN LATERAL (SELECT ST_Union({blade}) AS geom"
+            " CROSS JOIN LATERAL (SELECT ST_Union(ST_Force2D({blade})) AS geom"
             " FROM {blades} AS m WHERE ST_Intersects(m.geom, a.geom)"
             " AND {condition}) AS u"
             " CROSS JOIN LATERAL (SELECT a.geom"
             " WHERE u.geom IS NULL OR ST_Dimension(a.geom) = 0"
             " UNION ALL SELECT d.geom FROM ST_Dump(CASE WHEN ST_Dimension(a.geom) = 2"
-            " THEN ST_Split(a.geom, u.geom) END) AS d"
+            " THEN ST_Polygonize(ARRAY[ST_Union(ST_Boundary(a.geom),"
+            " u.geom)]) END) AS d"
+            " WHERE ST_Intersects(ST_PointOnSurface(d.geom), a.geom)"
             " UNION ALL SELECT d.geom FROM (SELECT ST_CollectionExtract("
             "ST_Difference(a.geom, u.geom), 2) AS geom"
             " WHERE ST_Dimension(a.geom) = 1 AND u.geom IS NOT NULL) AS x"

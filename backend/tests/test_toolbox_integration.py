@@ -196,6 +196,38 @@ class TestWorkspace:
         assert read_rows(workspace, layer, "ST_NDims(geom)") == [(2,), (2,)]
         assert "Heights" in context.entries[-1].message
 
+    @pytest.mark.parametrize(
+        ("shapes", "expected"),
+        [
+            # An unknown height is found between its neighbours.
+            (
+                ["LINESTRING Z (0 0 1, 1 0 NaN, 4 0 5)"],
+                ["LINESTRING Z (0 0 1,1 0 2,4 0 5)"],
+            ),
+            (["POINT ZM (1 1 5 6)"], ["POINT ZM (1 1 5 6)"]),
+            # A feature without any height: all are left out.
+            (["POINT Z (1 1 NaN)", "POINT Z (2 2 3)"], ["POINT(1 1)", "POINT(2 2)"]),
+        ],
+    )
+    def test_unknown_heights(
+        self,
+        workspace: Workspace,
+        context: RunContext,
+        shapes: list[str],
+        expected: list[str],
+    ) -> None:
+        layer = workspace.create_vector(
+            sql.SQL(
+                "SELECT ST_GeomFromText(w, 3765) AS geom, i AS n"
+                " FROM unnest(%(shapes)s::text[]) WITH ORDINALITY AS s(w, i)"
+            ),
+            {"shapes": shapes},
+            srid=3765,
+            context=context,
+        )
+        rows = read_rows(workspace, layer, "ST_AsText(ST_GeometryN(geom, 1))")
+        assert [row[0] for row in rows] == expected
+
     def test_message_of_a_program(
         self, workspace: Workspace, context: RunContext
     ) -> None:

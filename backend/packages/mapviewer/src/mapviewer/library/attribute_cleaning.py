@@ -393,6 +393,8 @@ def find_missing_numbers(
 
     The result is a table with one row per missing number.
     """
+    if first is not None and last is not None and first > last:
+        raise ToolError("The first number is above the last")
     t = Rows(context, rows)
     x = t.number(field)
     group = t.sortable(group_field) if group_field else sql.SQL("1")

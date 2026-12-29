@@ -45,6 +45,7 @@ from mapviewer.library._raster import (
     Reader,
     cell_areas,
     keep_layout,
+    limits_of,
     metres_per_unit,
     named,
     open_raster,
@@ -488,7 +489,7 @@ def typed_layout(
         return Layout(dtype, None, descriptions=names)
     if dtype in ("uint8", "uint16") and (image or (nodata is None and len(names) >= 3)):
         return Layout(dtype, None, alpha=True, descriptions=names)
-    lowest = int(np.iinfo(dtype).min)
+    lowest = limits_of(dtype)[0]
     return Layout(dtype, lowest if nodata is None else nodata, descriptions=names)
 
 
