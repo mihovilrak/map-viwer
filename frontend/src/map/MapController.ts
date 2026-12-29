@@ -17,7 +17,7 @@ import ScaleLine from "ol/control/ScaleLine";
 import Zoom from "ol/control/Zoom";
 import ZoomToExtent from "ol/control/ZoomToExtent";
 import { always } from "ol/events/condition";
-import { type Extent, isEmpty } from "ol/extent";
+import { buffer, type Extent, isEmpty } from "ol/extent";
 import type Geometry from "ol/geom/Geometry";
 import LineString from "ol/geom/LineString";
 import Polygon from "ol/geom/Polygon";
@@ -133,6 +133,8 @@ type ManagedLayer = {
 const NO_SELECTION: ReadonlySet<number> = new Set();
 /** Smallest extent (metres in EPSG:3857) to zoom to, so points work too. */
 const MIN_ZOOM_EXTENT = 200;
+/** Pixels around the extent of a vector layer, for the symbols at its edge. */
+const SYMBOL_MARGIN = 48;
 
 type HistoryEntry = { center: number[]; resolution: number };
 
@@ -300,6 +302,11 @@ export class MapController {
         }
       }),
       this.map.on("moveend", () => this.onMoveEnd()),
+      this.map.getView().on("change:resolution", () => {
+        for (const managed of this.layers.values()) {
+          this.updateExtent(managed);
+        }
+      }),
       this.map.on("singleclick", (event) => {
         if (this.tool === "identify") {
           this.identify(event.pixel, event.coordinate);
@@ -452,6 +459,20 @@ export class MapController {
     }
   }
 
+  /**
+   * Limit a layer to its data, which saves requests for empty tiles. Symbols are
+   * larger than their points, so vector layers get a margin.
+   */
+  private updateExtent({ layer, meta }: ManagedLayer): void {
+    const extent = layerExtent(meta);
+    const resolution = this.map.getView().getResolution() ?? 0;
+    layer.setExtent(
+      extent && layer instanceof VectorTileLayer
+        ? buffer(extent, SYMBOL_MARGIN * resolution)
+        : extent,
+    );
+  }
+
   /** Load fresh tiles when the layer's data has changed. */
   private updateData(managed: ManagedLayer, meta: LayerMetadata): void {
     const changed = managed.meta.data_version !== meta.data_version;
@@ -460,7 +481,7 @@ export class MapController {
       return;
     }
     // Changed data can be outside the old extent.
-    managed.layer.setExtent(layerExtent(meta));
+    this.updateExtent(managed);
     if (managed.layer instanceof VectorTileLayer) {
       managed.fields.clear();
       managed.layer
@@ -508,7 +529,6 @@ export class MapController {
       wrapX: false,
     });
     const layer = new VectorTileLayer({
-      extent,
       source,
       declutter: true,
       renderBuffer: 64,
@@ -523,6 +543,7 @@ export class MapController {
       hidden: NO_SELECTION,
       key: null,
     };
+    this.updateExtent(managed);
     managed.key = source.on("tileloadend", (event) => {
       const tile = event.tile as unknown as VectorTile<RenderFeature>;
       const features = tile.getFeatures?.() ?? [];

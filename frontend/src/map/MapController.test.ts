@@ -157,7 +157,27 @@ describe("MapController", () => {
     controller.sync([vector], ["v1"], styles);
     const bbox: LayerMetadata["bbox"] = [0, 0, 9_000_000, 9_000_000];
     controller.sync([{ ...vector, bbox, data_version: 2 }], ["v1"], styles);
-    expect(dataLayers(controller)[0]?.getExtent()).toEqual(bbox);
+    const extent = dataLayers(controller)[0]?.getExtent() ?? [];
+    expect(extent[0]).toBeLessThanOrEqual(0);
+    expect(extent[2]).toBeGreaterThanOrEqual(9_000_000);
+  });
+
+  it("leaves room for symbols at the edge of a vector layer", () => {
+    controller = new MapController(target);
+    controller.sync([vector, raster], ["v1", "r1"], {
+      v1: defaultStyle(vector, 0),
+      r1: defaultStyle(raster, 1),
+    });
+    const [west = 0] = vector.bbox ?? [];
+    for (const resolution of [100, 1000]) {
+      controller.map.getView().setResolution(resolution);
+      const used = controller.map.getView().getResolution() ?? 0;
+      const wests = dataLayers(controller).map((l) => l.getExtent()?.[0]);
+      expect(wests).toHaveLength(2);
+      // The raster ends exactly where its cells end.
+      expect(wests).toContain(west);
+      expect(Math.min(...wests.map(Number))).toBeCloseTo(west - 48 * used, 3);
+    }
   });
 
   it("zooms to a single point with some space around it", () => {
