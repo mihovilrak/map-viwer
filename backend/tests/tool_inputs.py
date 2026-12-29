@@ -492,6 +492,20 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "collect_values_in_polygons": {"value_field": "{grp}"},
     "raster_calculator": {"formula": "A * 2 + B"},
     "conditional_raster": {"condition": "A > B"},
+    "reclassify_by_layer": {"from_field": "{id}", "value_field": "{num}"},
+    "accuracy_assessment": {"field": "{whole}"},
+    "rotate_raster": {"angle": 30},
+    "attach_colour_table": {"colours": "1=red; 3=#00ff00"},
+    "set_band_names": {"names": "a, b, c"},
+    "edit_raster_metadata": {"changes": "SOURCE = Survey"},
+    "xyz_to_raster": {"crs": SRID},
+    "set_colour_interpretation": {"colours": "red, green, blue"},
+    "set_raster_extent": {"west": X, "south": Y, "east": X + 400, "north": Y + 400},
+    "expand_raster_canvas": {"north": 3, "west": -2},
+    "expand_regions": {"classes": "3"},
+    "shrink_regions": {"classes": "1"},
+    "pixel_trend_over_time": {"least_values": 2},
+    "pixel_correlation": {"least_pairs": 2},
     "compare_with_value": {"value": 100},
     "weighted_sum": {"weights": "2, 1"},
     "weighted_overlay": {"weights": "60, 40"},
@@ -676,6 +690,32 @@ INPUTS: dict[str, dict[str, str]] = {
     "import_gpx": {"file": "trip.gpx"},
     "import_openstreetmap_file": {"file": "town.osm"},
     "import_raster_file": {"file": "heights.tif"},
+    "xyz_to_raster": {"file": "grid.xyz"},
+    "reclassify_by_layer": {"raster": "classes"},
+    "clean_near_black_collar": {"raster": "picture"},
+    "add_alpha_band": {"raster": "picture"},
+    "attach_colour_table": {"raster": "classes"},
+    "palette_to_rgb": {"raster": ":palette"},
+    "rgb_to_palette": {"raster": "picture"},
+    "set_band_names": {"raster": "picture"},
+    "set_colour_interpretation": {"raster": "picture"},
+    "raster_boundary_lines": {"raster": "classes"},
+    "raster_to_lines": {"raster": "classes"},
+    "expand_regions": {"raster": "classes"},
+    "boundary_clean": {"raster": "classes"},
+    "edge_density": {"raster": "classes"},
+    "landscape_diversity": {"raster": "classes"},
+    "zonal_fill": {"zones": "classes"},
+    "zonal_statistics_by_raster_zones": {"zones": "classes"},
+    "least_cost_corridor": {"ends": "lines:one"},
+    "shrink_regions": {"raster": "classes"},
+    "core_area": {"raster": "classes"},
+    "patch_density": {"raster": "classes"},
+    "connectivity_of_patches": {"raster": "classes"},
+    "accuracy_assessment": {"raster": "classes"},
+    "raster_sampling": {"raster": "classes"},
+    "band_correlation": {"raster": "four bands"},
+    "fuzzy_overlay": {"rasters": "@membership"},
 }
 
 PORTS: dict[tuple[str, str], str] = {
@@ -787,6 +827,7 @@ NEEDS_OTHER_DATA: dict[tuple[str, str], str] = {
     ("time_series_chart", "period"): "the dates are too far apart for minutes",
     ("import_vector_file", "encoding"): "only for Shapefiles",
     ("import_csv_with_coordinates", "delimiter"): "the file has commas",
+    ("reclassify_by_layer", "to_field"): "the ranges of the test table overlap",
 }
 """Settings with choices that are refused with the test data, and why. The tests of the
 tool have to try these choices."""
@@ -841,6 +882,23 @@ NO_EFFECT: dict[tuple[str, str], str] = {
     ("bivariate_spline", "error"): "the surface cannot get nearer to the points",
     ("interpolation_cross_validation", "seed"): "all points are used",
     ("merge_lines", "keep_direction"): "all lines go the same way",
+    ("cell_statistics", "skip_empty"): "all rasters have the same gaps",
+    ("cell_percentile", "skip_empty"): "all rasters have the same gaps",
+    ("cell_majority", "skip_empty"): "all rasters have the same gaps",
+    ("cell_variety", "skip_empty"): "all rasters have the same gaps",
+    ("highest_position", "skip_empty"): "all rasters have the same gaps",
+    ("lowest_position", "skip_empty"): "all rasters have the same gaps",
+    ("fill_gaps_in_time_series", "method"): "all rasters have the same gaps",
+    ("fill_gaps_in_time_series", "extend"): "all rasters have the same gaps",
+    ("pixel_correlation", "method"): "two pairs are always on a line",
+    ("pixel_correlation", "resampling"): "two pairs are always on a line",
+    ("fuzzy_overlay", "resampling"): "the rasters have the same cells",
+    ("edit_raster_metadata", "remove_others"): "the raster has no other entries",
+    ("zonal_minimum_and_maximum_points", "all_equal"): "all values are different",
+    ("split_raster_into_tiles", "skip_empty"): "there is one tile",
+    ("split_raster_by_polygons", "name_field"): "it changes only the names",
+    ("clean_near_black_collar", "colour"): "the picture has no border",
+    ("attach_colour_table", "blend"): "it changes only the colours",
 }
 """Settings that change nothing with the test data, and why. The tests of the tool have
 to show what they do."""
@@ -1208,6 +1266,10 @@ class Data:
             context = self.context()
             if kind == "@slope":
                 return tools.slope(self.raster("heights", variant), context=context)
+            if kind == "@membership":
+                return tools.fuzzy_membership(
+                    self.raster("heights", variant), context=context
+                )
             if kind == "@direction":
                 return tools.flow_direction_d8(
                     self.raster("heights", variant), context=context
@@ -1464,6 +1526,7 @@ CAPABILITIES = """<?xml version="1.0"?>
 
 FILES = {
     "towns.geojson": TOWNS,
+    "grid.xyz": "0 0 1\n10 0 2.5\n0 10 3\n10 10 -4\n",
     "points.csv": "name,x,y\nČazma,16.6,45.7\nŽminj,13.9,45.1\n",
     "trip.gpx": """<?xml version="1.0"?>
 <gpx version="1.1" creator="x" xmlns="http://www.topografix.com/GPX/1/1">

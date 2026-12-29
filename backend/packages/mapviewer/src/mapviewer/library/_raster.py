@@ -24,6 +24,7 @@ import rasterio.features
 import rasterio.warp
 from psycopg import sql
 from rasterio import Affine
+from rasterio._err import CPLE_BaseError
 from rasterio.crs import CRS
 from rasterio.enums import ColorInterp, MaskFlags, Resampling
 from rasterio.errors import RasterioError
@@ -782,12 +783,21 @@ def keep_layout(
         context.log(f"The value {unused} marks cells without data")
         return dataclasses.replace(layout, nodata=unused)
     wider = _WIDER.get(str(dtype), "float64")
-    nodata = NAN if wider == "float64" else int(np.iinfo(wider).min)
+    nodata = NAN if wider == "float64" else limits_of(wider)[0]
     context.log(
         f"All values of the type {dtype} are used; the result has the type"
         f" {wider}, so that one is left to mark cells without data"
     )
     return dataclasses.replace(layout, dtype=wider, nodata=nodata, colormap=None)
+
+
+def limits_of(dtype: Any) -> tuple[int, int]:
+    """Return the lowest and highest whole number that can mark empty cells.
+
+    GDAL gets this value as a decimal number, which is exact only up to 2^53.
+    """
+    info = np.iinfo(dtype)
+    return max(info.min, -(2**53)), min(info.max, 2**53)
 
 
 def _unused_value(
@@ -801,7 +811,7 @@ def _unused_value(
     wanted = [
         int(r.nodata) for r in readers if r.nodata is not None and fits(r.nodata, dtype)
     ]
-    wanted += [info.max, info.min]
+    wanted += limits_of(dtype)[::-1]
     small = info.bits <= 16
     used = np.zeros(info.max - info.min + 1 if small else 0, bool)
     seen = {int(v) for v in values}
@@ -1414,10 +1424,20 @@ class Track:
 
 
 def move_points(source: CRS, target: CRS, xs: Cells, ys: Cells) -> tuple[Cells, Cells]:
-    """Convert coordinates to another coordinate system."""
+    """Convert coordinates to another coordinate system.
+
+    Points that it cannot show become infinite.
+    """
     if source == target:
         return xs, ys
-    moved = rasterio.warp.transform(source, target, xs, ys)
+    try:
+        moved = rasterio.warp.transform(source, target, xs, ys)
+    except (CPLE_BaseError, RasterioError):
+        # GDAL gives up if a single point does not fit.
+        convert = pyproj.Transformer.from_crs(
+            _projection(source), _projection(target), always_xy=True
+        )
+        moved = convert.transform(xs, ys)
     return np.asarray(moved[0], float), np.asarray(moved[1], float)
 
 
