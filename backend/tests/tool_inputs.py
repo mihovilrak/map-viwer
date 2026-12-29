@@ -574,6 +574,13 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "neural_network_classification": {"layers": "5", "iterations": 20},
     "regression_from_samples": {"trees": 5},
     "object_based_classification": {"size": 4},
+    "tasseled_cap": {
+        **{"blue": 1, "green": 2, "red": 3, "near_infrared": 4},
+        **{"shortwave_infrared": 5, "second_shortwave_infrared": 6, "scale": 1000},
+    },
+    "spectral_unmixing": {"material_field": "{grp}"},
+    "change_vector_analysis": {"least": 1},
+    "change_detection_pca": {"result": "classes"},
     "brightness_temperature": {"gain": 0.05},
     "land_surface_temperature": {"unit": "kelvin"},
     "dnbr_burn_severity": {"near_infrared": 1, "shortwave_infrared": 2},
@@ -766,7 +773,11 @@ INPUTS: dict[str, dict[str, str]] = {
     "mahalanobis_classification": {"images": "picture+heights"},
     "augment_training_chips": {"file": "chips.zip"},
     "cluster_large_rasters": {"raster": "four bands"},
-    "awei": {"image": "five bands"},
+    "awei": {"image": "six bands"},
+    "tasseled_cap": {"image": "six bands"},
+    "minimum_noise_fraction": {"image": "picture"},
+    "independent_components": {"image": "picture"},
+    "spectral_unmixing": {"images": "picture+heights"},
     "best_pixel_composite": {"images": "four bands"},
     "land_surface_temperature": {"temperature": "heights", "ndvi": "index"},
     "export_training_chips": {"image": "picture"},
@@ -1421,8 +1432,8 @@ class Data:
                 pass
             case "index":
                 cells = (_surface() / 200 - 0.5)[None].astype("float32")
-            case "five bands":
-                cells = np.concatenate([cells, cells[:1, ::-1, ::-1]])
+            case "six bands":
+                cells = np.concatenate([cells, cells[:2, ::-1, ::-1]])
             case "drawing" | "piece":
                 cells = _drawing()[None]
                 if kind == "piece":

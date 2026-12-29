@@ -874,8 +874,8 @@ pansharpening,Pansharpening,Remote sensing,Correction and composites,gdal,gdal_p
 pansharpening_ihs,Pansharpening (IHS),Remote sensing,Correction and composites,numpy,numpy.add,raster|raster,raster,new|export,3,Sharpening by intensity
 radar_to_decibels,Radar to decibels,Remote sensing,Correction and composites,numpy,numpy.log10,raster,raster,new|export,2,Logarithmic backscatter
 principal_components,Principal components,Remote sensing,Transform and classify,numpy,numpy.linalg.eigh,raster,raster,new|export,1,Few bands with most information
-minimum_noise_fraction,Minimum noise fraction,Remote sensing,Transform and classify,scipy,scipy.linalg.eigh,raster,raster,new|export,3,Orders bands by noise
-independent_components,Independent components,Remote sensing,Transform and classify,numpy,numpy.linalg.svd,raster,raster,new|export,3,Separates mixed signals
+minimum_noise_fraction,Minimum noise fraction,Remote sensing,Transform and classify,numpy,numpy.linalg.eigh,raster,raster,new|export,3,Orders bands by noise
+independent_components,Independent components,Remote sensing,Transform and classify,sklearn,sklearn.decomposition.FastICA,raster,raster,new|export,3,Separates mixed signals
 tasseled_cap,Tasseled cap,Remote sensing,Transform and classify,numpy,numpy.tensordot,raster,raster,new|export,2,"Brightness, greenness and wetness"
 unsupervised_classification,Unsupervised classification,Remote sensing,Transform and classify,sklearn,sklearn.cluster.KMeans,raster,raster,new|export,1,K-means classes
 training_signatures,Training signatures,Remote sensing,Transform and classify,numpy,numpy.cov,raster+|vector,table,new|export,2,Class statistics from samples
@@ -888,10 +888,10 @@ support_vector_classification,Support vector classification,Remote sensing,Trans
 k_nearest_classification,K nearest classification,Remote sensing,Transform and classify,sklearn,sklearn.neighbors.KNeighborsClassifier,raster+|vector,raster,new|export,2,Vote of similar samples
 neural_network_classification,Neural network classification,Remote sensing,Transform and classify,sklearn,sklearn.neural_network.MLPClassifier,raster+|vector,raster,new|export,3,Small neural network
 object_based_classification,Object-based classification,Remote sensing,Transform and classify,opencv,cv2.ximgproc.createSuperpixelSLIC|sklearn.ensemble.RandomForestClassifier,raster|vector,vector,new|export,2,Classes for segments
-spectral_unmixing,Spectral unmixing,Remote sensing,Transform and classify,scipy,scipy.optimize.nnls,raster|vector,raster,new|export,3,Share of each material per pixel
+spectral_unmixing,Spectral unmixing,Remote sensing,Transform and classify,numpy,numpy.linalg.pinv,raster+|vector,raster,new|export,3,Share of each material per pixel
 change_detection_difference,Change detection (difference),Remote sensing,Transform and classify,numpy,numpy.subtract,raster|raster,raster,new|export,1,Changed pixels by a limit
 change_vector_analysis,Change vector analysis,Remote sensing,Transform and classify,numpy,numpy.arctan2,raster|raster,raster,new|export,3,Size and direction of change
-change_detection_pca,Change detection (PCA),Remote sensing,Transform and classify,numpy,numpy.linalg.eigh,raster|raster,raster,new|export,3,Change from principal components
+change_detection_pca,Change detection (PCA),Remote sensing,Transform and classify,numpy,numpy.linalg.norm,raster|raster,raster,new|export,3,Change from principal components
 regression_from_samples,Regression from samples,Remote sensing,Transform and classify,sklearn,sklearn.ensemble.RandomForestRegressor,raster+|vector,raster,new|export,3,Predicts a continuous value
 build_network,Build network,Network analysis,Routing,scipy,scipy.spatial.KDTree|ST_DWithin,vector,vector+,new|export,1,Nodes and edges with costs
 shortest_path_between_points,Shortest path between points,Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector,vector,new|export,1,Fastest or shortest route through points in order
