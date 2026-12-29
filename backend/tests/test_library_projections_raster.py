@@ -17,6 +17,7 @@ from mapviewer.library import _systems as systems
 from mapviewer.postgis import Workspace
 from rasterio import Affine
 from rasterio.crs import CRS  # ty: ignore[import-not-found]
+from rasterio.enums import ColorInterp
 
 from conftest import requires_gdal
 
@@ -101,6 +102,7 @@ def world(make: MakeRaster, step: float = 1) -> Raster:
 # --- reproject raster
 
 
+@requires_gdal
 def test_values_stay_at_their_place(make: MakeRaster, run: RunContext) -> None:
     # Each cell holds its east coordinate, so the result shows where it came from.
     columns = 500_005 + 10.0 * np.arange(200)
@@ -116,6 +118,7 @@ def test_values_stay_at_their_place(make: MakeRaster, run: RunContext) -> None:
     assert result.name == "r1 EPSG 3765"
 
 
+@requires_gdal
 @pytest.mark.parametrize("dtype", ["uint8", "int16", "float32"])
 def test_empty_cells(make: MakeRaster, run: RunContext, dtype: str) -> None:
     data = np.full((60, 60), 7)
@@ -127,6 +130,7 @@ def test_empty_cells(make: MakeRaster, run: RunContext, dtype: str) -> None:
     assert np.isnan(values).sum() > 400
 
 
+@requires_gdal
 def test_classes_are_not_mixed(make: MakeRaster, run: RunContext) -> None:
     data = np.indices((50, 50)).sum(axis=0) % 2 * 4 + 1  # only 1 and 5
     colours = {1: (255, 0, 0, 255), 5: (0, 0, 255, 255)}
@@ -139,6 +143,7 @@ def test_classes_are_not_mixed(make: MakeRaster, run: RunContext) -> None:
         assert file.colormap(1)[5][:3] == (0, 0, 255)
 
 
+@requires_gdal
 def test_bands_are_kept(make: MakeRaster, run: RunContext) -> None:
     raster = make(np.stack([np.full((20, 20), v) for v in (1, 2)]), "int16")
     result = tools.reproject_raster(raster, crs=3765, context=run)
@@ -147,6 +152,42 @@ def test_bands_are_kept(make: MakeRaster, run: RunContext) -> None:
         assert [file.read(b, masked=True).max() for b in (1, 2)] == [1, 2]
 
 
+@requires_gdal
+def test_images_get_an_alpha_band(make: MakeRaster, run: RunContext) -> None:
+    raster = make(np.full((3, 40, 40), 200), "uint8")
+    result = tools.reproject_raster(raster, crs=3765, context=run)
+    with rasterio.open(result.path) as file:
+        assert file.count == 4
+        assert file.colorinterp[3] == ColorInterp.alpha
+        assert set(np.unique(file.read(4)).tolist()) == {0, 255}
+        assert (file.read(1)[file.read(4) == 255] == 200).all()
+
+
+@requires_gdal
+def test_scaled_values(make: MakeRaster, run: RunContext) -> None:
+    raster = make(np.full((40, 40), 50), "int16", nodata=-1)
+    with rasterio.open(raster.path, "r+") as file:
+        file.scales, file.offsets = (0.1,), (2.0,)
+    result = tools.reproject_raster(raster, crs=3765, context=run)
+    values, _ = ramp(result)
+    assert np.nanmin(values) == np.nanmax(values) == pytest.approx(7)
+
+
+@requires_gdal
+def test_a_system_without_a_code(make: MakeRaster, run: RunContext) -> None:
+    text = "+proj=laea +lat_0=45 +lon_0=15 +ellps=GRS80 +units=m"
+    wkt = pyproj.CRS.from_user_input(text).to_wkt()
+    raster = make(np.ones((50, 50)), srid=4326, corner=(14, 46), size=0.04)
+    result = tools.reproject_raster(raster, crs=wkt, context=run)
+    with rasterio.open(result.path) as file:
+        assert file.crs.to_dict()["lat_0"] == 45
+        # 2 degrees are 154.9 km at 46 degrees north and 160.4 km at 44 degrees
+        assert (file.bounds.left, file.bounds.right) == pytest.approx(
+            (-80_200, 80_200), abs=4000
+        )
+
+
+@requires_gdal
 def test_cell_size(make: MakeRaster, run: RunContext) -> None:
     raster = make(np.ones((100, 100)), size=100)
     result = tools.reproject_raster(raster, crs=3765, cell_size=500, context=run)
@@ -180,6 +221,7 @@ def test_too_many_cells(make: MakeRaster, run: RunContext) -> None:
         tools.reproject_raster(raster, crs=3765, cell_size=1e-9, context=run)
 
 
+@requires_gdal
 def test_same_system(make: MakeRaster, run: RunContext) -> None:
     raster = make(np.arange(12).reshape(3, 4), "uint8")
     result = tools.reproject_raster(raster, crs=32633, method="cubic", context=run)
@@ -189,6 +231,7 @@ def test_same_system(make: MakeRaster, run: RunContext) -> None:
     assert "already" in log(run, "warning")
 
 
+@requires_gdal
 def test_the_world_is_cut_to_the_area(make: MakeRaster, run: RunContext) -> None:
     raster = world(make)
     result = tools.reproject_raster(raster, crs=3857, context=run)
@@ -210,6 +253,7 @@ def test_the_world_is_cut_to_the_area(make: MakeRaster, run: RunContext) -> None
     assert 38 < np.nanmin(values) < np.nanmax(values) < 53
 
 
+@requires_gdal
 def test_the_world_in_one_map(make: MakeRaster, run: RunContext) -> None:
     # The corners of this map are not on the earth, which is no mistake.
     equal = tools.reproject_raster(world(make), crs=8857, context=run)
@@ -222,6 +266,28 @@ def test_the_world_in_one_map(make: MakeRaster, run: RunContext) -> None:
         assert file.bounds.right - file.bounds.left == pytest.approx(360, abs=8)
 
 
+@requires_gdal
+def test_across_the_180th_meridian(make: MakeRaster, run: RunContext) -> None:
+    # The values are longitudes from 170 to 190 degrees.
+    longitudes = 170.05 + np.arange(200) * 0.1
+    raster = make(
+        np.repeat(longitudes[None], 60, axis=0),
+        "float64",
+        srid=4326,
+        corner=(170, -14),
+        size=0.1,
+    )
+    result = tools.reproject_raster(raster, crs=3832, context=run)
+    values, east = ramp(result, 4326)
+    assert np.isfinite(values).mean() > 0.95
+    assert (np.nanmin(values), np.nanmax(values)) == pytest.approx((170, 190), abs=0.2)
+    good = np.isfinite(values)
+    np.testing.assert_allclose(values[good], east[good] % 360, atol=0.1)
+    with pytest.raises(ToolError, match="180th meridian"):
+        tools.reproject_raster(raster, crs=3857, context=run)
+
+
+@requires_gdal
 def test_area_without_the_raster(make: MakeRaster, run: RunContext) -> None:
     raster = make(np.ones((100, 100)), srid=4326, corner=(15, 46), size=0.01)
     with pytest.raises(ToolError, match="can not show the area"):

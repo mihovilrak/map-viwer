@@ -16,6 +16,7 @@ import rasterio.warp
 from psycopg import sql
 from rasterio import Affine
 from rasterio.crs import CRS
+from rasterio.enums import ColorInterp
 from rasterio.errors import RasterioError
 
 from mapviewer.context import RunContext
@@ -326,6 +327,11 @@ def _fitting_grid(context: RunContext, old: Grid, crs: CRS) -> Grid:
             south, north = float(ys[inside].min()), float(ys[inside].max())
             if west < east and south < north:
                 grid = _default_grid(old, crs, (west, south, east, north))
+        if grid is None and box.east > 180 and inside.any():
+            raise ToolError(
+                f"The raster crosses the 180th meridian, where maps in {name} are cut."
+                " Choose a system for its area, or clip it to one side first"
+            )
         if grid is None:
             raise ToolError(
                 f"{name} ({target.name}) can not show the area of the raster; it is"
@@ -445,13 +451,15 @@ def reproject_raster(
         f"{old.width} x {old.height} cells become {grid.width} x {grid.height},"
         f" each {dx:.6g} x {dy:.6g} in units of the new system"
     )
-    # Maps of the world do not fill a rectangle. Without this option, GDAL repeats
-    # places from the other side of the earth in its corners.
-    with (
-        rasterio.Env(CHECK_WITH_INVERT_PROJ=True),
-        open_raster(raster, grid, method) as reader,
-    ):
-        layout = keep_layout([reader], context, gaps=target != old.crs)
+    source = raster
+    if not grid.matches(old):
+        source = _warped(context, raster, grid, method)
+        context.progress(0.6)
+    with open_raster(raster) as reader:
+        is_image = reader.is_image
+    with open_raster(source) as reader:
+        reader.is_image = is_image  # the band that marks empty cells is not one
+        layout = keep_layout([reader], context, gaps=False)
 
         def part(window: Window) -> tuple[Cells, Cells]:
             return reader.raw(window)
@@ -459,11 +467,68 @@ def reproject_raster(
         return write(
             ws,
             context,
-            grid,
+            reader.grid,
             layout,
             part,
             name=named(raster, crs_name(target).replace(":", " ")),
+            start=0.6,
         )
+
+
+def _warped(context: RunContext, raster: Raster, grid: Grid, method: str) -> Raster:
+    """Convert a raster to other cells, in a temporary file.
+
+    ``gdalwarp`` is used because, unlike a warped view of the file, it can handle
+    rasters in degrees that cross the 180th meridian.
+    """
+    ws = Workspace.of(context)
+    with rasterio.open(raster.path) as dataset:
+        marked = dataset.nodata is not None or ColorInterp.alpha in dataset.colorinterp
+    path = ws.new_file(".tif")
+    west, south, east, north = grid.bounds
+    ws.run_program(
+        [
+            "gdalwarp",
+            "-q",
+            # Maps of the world do not fill a rectangle. Without this option, places
+            # from the other side of the earth are repeated in its corners.
+            "--config",
+            "CHECK_WITH_INVERT_PROJ",
+            "YES",
+            "-t_srs",
+            _definition(grid.crs),
+            "-te",
+            *(repr(float(value)) for value in (west, south, east, north)),
+            "-ts",
+            str(grid.width),
+            str(grid.height),
+            "-r",
+            {"nearest": "near", "cubic_spline": "cubicspline"}.get(method, method),
+            "-ovr",
+            "NONE",
+            *([] if marked else ["-dstalpha"]),
+            "-of",
+            "GTiff",
+            "-co",
+            "TILED=YES",
+            "-co",
+            "COMPRESS=DEFLATE",
+            "-co",
+            "ZLEVEL=1",
+            "-co",
+            "BIGTIFF=IF_SAFER",
+            str(raster.path),
+            str(path),
+        ],
+        context,
+    )
+    return Raster(path, raster.name)
+
+
+def _definition(crs: CRS) -> str:
+    """Return a system for a GDAL program."""
+    code = crs.to_epsg()
+    return f"EPSG:{code}" if code else crs.to_wkt()
 
 
 @tools.tool(
@@ -521,7 +586,7 @@ def assign_raster_projection(
             "-co",
             "BIGTIFF=IF_SAFER",
             "-a_srs",
-            name if name.startswith("EPSG:") else target.to_wkt(),
+            _definition(target),
             str(raster.path),
             str(path),
         ],
