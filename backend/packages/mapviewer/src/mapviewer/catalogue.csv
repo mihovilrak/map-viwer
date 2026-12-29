@@ -805,12 +805,12 @@ black_hat,Black hat,Image processing,Morphology,opencv,cv2.dilate|cv2.erode,rast
 fill_mask_holes,Fill mask holes,Image processing,Morphology,opencv,cv2.connectedComponentsWithStats,raster,raster,new|export,1,Closes holes in a mask
 remove_small_objects,Remove small objects,Image processing,Morphology,opencv,cv2.connectedComponentsWithStats,raster,raster,new|export,1,Drops groups below a size
 skeletonize,Skeletonize,Image processing,Morphology,opencv,cv2.ximgproc.thinning,raster,raster,new|export,2,Centre line of shapes
-watershed_segmentation,Watershed segmentation,Image processing,Segmentation,opencv,cv2.watershed,raster,raster,new|export,2,Separates touching objects
+watershed_segmentation,Watershed segmentation,Image processing,Segmentation,opencv,cv2.distanceTransform|numpy.lexsort,raster,raster,new|export,2,Separates touching objects
 k_means_colours,K-means colours,Image processing,Segmentation,opencv,cv2.kmeans,raster,raster,new|export,1,Groups pixels by colour
 grabcut_foreground,GrabCut foreground,Image processing,Segmentation,opencv,cv2.grabCut,raster|vector,raster,new|export,3,Cuts an object from its background
 flood_fill,Flood fill,Image processing,Segmentation,opencv,cv2.floodFill,raster|vector,raster,new|export,2,Area similar to a start point
 superpixels,Superpixels,Image processing,Segmentation,opencv,cv2.ximgproc.createSuperpixelSLIC,raster,vector,new|export,2,Small uniform segments
-connected_components,Connected components,Image processing,Segmentation,opencv,cv2.connectedComponents,raster,raster,new|export,1,Numbers separate objects
+connected_components,Connected components,Image processing,Segmentation,opencv,cv2.connectedComponentsWithStats,raster,raster,new|export,1,Numbers separate objects
 count_objects,Count objects,Image processing,Segmentation,opencv,cv2.connectedComponentsWithStats,raster,vector,new|export,1,Objects with area and centre
 georeference_image,Georeference image,Image processing,Registration and geometry,gdal,gdalwarp,file,raster,new|export,1,Places an image with control points
 align_image_to_reference,Align image to reference,Image processing,Registration and geometry,opencv,cv2.findTransformECC,raster|raster,raster,new|export,2,Fine alignment of two images

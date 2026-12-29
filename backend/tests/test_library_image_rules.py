@@ -62,6 +62,8 @@ AMOUNTS: list[tuple[str, dict[str, Any]]] = [
     ("fourier_spectrum", {}),
     ("low_pass_filter", {}),
     ("high_pass_filter", {"limit": "medium"}),
+    ("k_means_colours", {}),
+    ("k_means_colours", {"output": "colours", "same_weight": True}),
 ]
 """Tools for brightness, that refuse classes, with settings for small images."""
 
@@ -73,8 +75,13 @@ MASKS: list[tuple[str, dict[str, Any]]] = [
     ("fill_mask_holes", {}),
     ("remove_small_objects", {}),
     ("skeletonize", {}),
+    ("connected_components", {}),
+    ("watershed_segmentation", {}),
 ]
 """Tools that also work on masks and classes."""
+
+OBJECTS = {"connected_components", "watershed_segmentation"}
+"""Tools whose result is empty where the mask is 0."""
 
 FILLING = {"inpaint_gaps", "fill_mask_holes", "fourier_spectrum"}
 """Tools that may put values into empty cells."""
@@ -133,7 +140,8 @@ def test_empty_cells_have_no_influence(
     results.append(bands(tools[id_](with_nan, **params, context=run)))
     np.testing.assert_allclose(results[0], results[1], rtol=1e-5)
     np.testing.assert_allclose(results[0], results[2], rtol=1e-5)
-    assert np.isfinite(results[0][:, ~gaps]).all()
+    if id_ not in OBJECTS:
+        assert np.isfinite(results[0][:, ~gaps]).all()
     if id_ not in FILLING:
         assert np.isnan(results[0][:, gaps]).all()
 
@@ -172,7 +180,8 @@ def test_position_names_and_alpha_are_kept(
     cells = bands(result)
     if id_ not in FILLING:
         assert np.isnan(cells[:, 2:4, 2:4]).all()
-    assert np.isfinite(cells[:, alpha > 0]).all()
+    if id_ not in OBJECTS:
+        assert np.isfinite(cells[:, alpha > 0]).all()
     assert result.name.startswith(raster.name)
 
 
@@ -235,7 +244,7 @@ def test_extreme_values_never_wrap_around(
     with rasterio.open(result.path) as file:
         kept = file.dtypes[0] == dtype != "float32"
     cells = bands(result)
-    assert np.isfinite(cells).all()
+    assert np.isfinite(cells).all() or id_ in OBJECTS
     if kept:
         exact = bands(tools[id_](make(image, "float64"), **params, context=run))
         np.testing.assert_allclose(cells, np.rint(exact.clip(lowest, highest)), atol=1)
