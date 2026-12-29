@@ -37,7 +37,7 @@ fast_simplify,Fast simplify,Vector geometry,"Simplify, smooth and densify",postg
 smooth_chaikin,Smooth (Chaikin),Vector geometry,"Simplify, smooth and densify",postgis,ST_ChaikinSmoothing,vector,vector,new|in_place|export,1,Rounds corners by cutting them
 smooth_catmull_rom,Smooth (Catmull-Rom),Vector geometry,"Simplify, smooth and densify",postgis,ST_CatmullRomSmoothing,vector,vector,new|in_place|export,2,Smooth curve through the original vertices
 densify_by_interval,Densify by interval,Vector geometry,"Simplify, smooth and densify",postgis,ST_Segmentize,vector,vector,new|in_place|export,1,Adds vertices so no segment is too long
-densify_by_count,Densify by count,Vector geometry,"Simplify, smooth and densify",postgis,ST_DumpSegments|ST_LineInterpolatePoint,vector,vector,new|in_place|export,2,Adds a number of vertices per segment
+densify_by_count,Densify by count,Vector geometry,"Simplify, smooth and densify",numpy,numpy.arange,vector,vector,new|in_place|export,2,Adds a number of vertices per segment
 snap_points_to_grid,Snap points to grid,Vector geometry,"Simplify, smooth and densify",postgis,ST_SnapToGrid,vector,vector,new|in_place|export,1,Rounds coordinates to a grid
 reduce_precision,Reduce precision,Vector geometry,"Simplify, smooth and densify",postgis,ST_ReducePrecision,vector,vector,new|in_place|export,2,Rounds coordinates and keeps features valid
 quantize_coordinates,Quantize coordinates,Vector geometry,"Simplify, smooth and densify",postgis,ST_QuantizeCoordinates,vector,vector,new|in_place|export,3,Drops insignificant coordinate digits
@@ -57,11 +57,11 @@ project_points,Project points,Vector geometry,Transform and move,postgis,ST_Proj
 array_of_translated_features,Array of translated features,Vector geometry,Transform and move,postgis,ST_Translate,vector,vector,new|export,2,Copies each feature at a fixed step
 offset_lines,Offset lines,Vector geometry,Transform and move,postgis,ST_OffsetCurve,vector,vector,new|in_place|export,1,Parallel line at a distance
 array_of_offset_lines,Array of offset lines,Vector geometry,Transform and move,postgis,ST_OffsetCurve,vector,vector,new|export,2,Several parallel lines
-shift_longitude,Shift longitude,Vector geometry,Transform and move,postgis,ST_ShiftLongitude,vector,vector,new|in_place|export,3,Moves longitudes between -180..180 and 0..360
+shift_longitude,Shift longitude,Vector geometry,Transform and move,postgis,ST_ShiftLongitude|ST_WrapX,vector,vector,new|in_place|export,3,Moves longitudes between -180..180 and 0..360
 wrap_around_x,Wrap around X,Vector geometry,Transform and move,postgis,ST_WrapX,vector,vector,new|in_place|export,3,Wraps features around a given X
 align_points_to_features,Align points to features,Vector geometry,Transform and move,postgis,ST_Azimuth|ST_ClosestPoint,vector,vector,new|in_place|export,3,Writes the angle to the nearest feature
-points_displacement,Points displacement,Vector geometry,Transform and move,postgis,ST_SnapToGrid|ST_Project,vector,vector,new|export,3,Spreads overlapping points in a circle
-orthogonalize,Orthogonalize,Vector geometry,Transform and move,numpy,numpy.linalg.lstsq,vector,vector,new|in_place|export,2,Makes nearly right angles exactly right
+points_displacement,Points displacement,Vector geometry,Transform and move,postgis,ST_ClusterWithinWin|ST_Project,vector,vector,new|export,3,Spreads overlapping points in a circle
+orthogonalize,Orthogonalize,Vector geometry,Transform and move,numpy,numpy.unique|numpy.bincount,vector,vector,new|in_place|export,2,Makes nearly right angles exactly right
 merge_lines,Merge lines,Vector geometry,Lines,postgis,ST_LineMerge,vector,vector,new|export,1,Joins touching lines into longer ones
 explode_lines,Explode lines,Vector geometry,Lines,postgis,ST_DumpSegments,vector,vector,new|export,1,Each segment becomes its own line
 extend_lines,Extend lines,Vector geometry,Lines,postgis,ST_LineExtend,vector,vector,new|in_place|export,1,Lengthens lines at the start or end
@@ -77,7 +77,7 @@ straight_skeleton,Straight skeleton,Vector geometry,Lines,sfcgal,CG_StraightSkel
 shared_paths,Shared paths,Vector geometry,Lines,postgis,ST_SharedPaths,vector|vector,vector,new|export,2,Parts two line layers have in common
 geodesic_line,Geodesic line,Vector geometry,Lines,postgis,ST_Segmentize,vector,vector,new|in_place|export,2,Densifies lines along the great circle
 connect_points_by_table,Connect points by table,Vector geometry,Lines,postgis,ST_MakeLine,vector|table,vector,new|export,2,Lines between origin and destination ids
-curve_through_points,Curve through points,Vector geometry,Lines,postgis,ST_CatmullRomSmoothing|ST_MakeLine,vector,vector,new|export,3,Smooth line through ordered points
+curve_through_points,Curve through points,Vector geometry,Lines,numpy,numpy.cumsum|ST_MakeLine,vector,vector,new|export,3,Smooth line through ordered points
 dissolve,Dissolve,Vector geometry,Polygons,postgis,ST_Union,vector,vector,new|export,1,"Merges features, optionally by field"
 fast_dissolve_of_touching_parts,Fast dissolve of touching parts,Vector geometry,Polygons,postgis,ST_UnaryUnion,vector,vector,new|in_place|export,2,Merges overlapping parts inside a feature
 lines_to_polygons,Lines to polygons,Vector geometry,Polygons,postgis,ST_MakePolygon,vector,vector,new|export,1,Closes lines into polygons
