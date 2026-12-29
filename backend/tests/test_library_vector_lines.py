@@ -263,3 +263,14 @@ def test_wrong_settings(make_vector: MakeVector, context: RunContext) -> None:
         tools.line_substring(layer, end=120, unit="percent", context=context)
     with pytest.raises(ToolError, match="no field"):
         tools.merge_lines(layer, field="missing", context=context)
+
+
+def test_shared_paths_of_lines_with_heights(
+    workspace: Workspace, make_vector: MakeVector, context: RunContext
+) -> None:
+    result = tools.shared_paths(
+        make_vector("LINESTRING Z (0 0 1, 10 0 5)"),
+        make_vector("LINESTRING(8 0, 5 0, 5 9)"),
+        context=context,
+    )
+    assert read_rows(workspace, result, BOX) == approx([(5, 0, 8, 0)])

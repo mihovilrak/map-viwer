@@ -5,6 +5,8 @@ it needs special data or settings, ``tool_inputs.py`` says where to add them.
 
 A tool may give a valid result or raise a ``ToolError`` that a user understands. These
 tests do not know whether numbers are right; the other modules test that.
+
+The tests marked ``slow`` take the longest: ``-m "not slow"`` leaves them out.
 """
 
 from __future__ import annotations
@@ -655,6 +657,7 @@ HAVE_NAN = {
 """Fields of the layers with extreme values that have NaN or infinity."""
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("tool", WITH_LAYERS)
 def test_difficult_layers(tool: Tool, lab: Lab) -> None:
     """Empty and broken layers, odd values and odd names do not confuse the tool."""
@@ -903,6 +906,7 @@ def test_choices(tool: Tool, lab: Lab) -> None:
     lab.finish(tool)
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("tool", WITH_SETTINGS)
 def test_extreme_settings(tool: Tool, lab: Lab) -> None:
     """Numbers at their limits and nonsense texts give a result or a clear message."""

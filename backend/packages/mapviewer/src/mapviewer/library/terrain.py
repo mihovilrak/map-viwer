@@ -844,6 +844,13 @@ def viewshed(
                 ):
                     raise ToolError("gdal_viewshed returned an unexpected extent")
                 seen[area[0] : area[1], area[2] : area[3]] |= data
+            # Nothing is between the point and the cells next to it, but some versions
+            # of the program say that those above and below are hidden.
+            top, left = max(0, row - 1), max(0, column - 1)
+            next_to = seen[top : row + 2, left : column + 2]
+            across = (np.arange(next_to.shape[1]) + left - column) * grid.size[0]
+            down = (np.arange(next_to.shape[0]) + top - row) * grid.size[1]
+            next_to |= np.hypot(across, down[:, None]) <= reach
             path.unlink()
         if not used:
             raise ToolError("No point is on a cell with a height")

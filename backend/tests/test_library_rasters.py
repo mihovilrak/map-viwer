@@ -792,3 +792,40 @@ def test_pansharpening(make: Maker, run: RunContext) -> None:
     result = tools.pansharpening(colours, grey, context=run)
     same(result, [[60, 30], [60, 120]])
     same(result, [[180, 90], [180, 255]], band=3)  # limited to 8 bit
+
+
+# --- mistakes that were made
+
+
+def test_patches_larger_than_the_raster(make: Maker, run: RunContext) -> None:
+    """The program refused a size above the number of cells."""
+    raster = make([[1, 1, 2]], "uint8")
+    same(tools.remove_small_patches(raster, size=100, context=run), [[1, 1, 2]])
+    cell = make([[5]], "uint8")
+    same(tools.remove_small_patches(cell, context=run), [[5]])
+
+
+@requires_gdal
+def test_grey_webp(make: Maker, run: RunContext) -> None:
+    """The format has no grey pictures, and the program refused one band."""
+    raster = make(np.arange(64).reshape(8, 8) * 4, "uint8")
+    file = tools.convert_raster_format(raster, format="WebP", context=run)
+    with zipfile.ZipFile(file.path) as archive:
+        name = next(n for n in archive.namelist() if n.endswith(".webp"))
+    with rasterio.open(f"/vsizip/{file.path}/{name}") as picture:
+        cells_ = picture.read()
+    assert cells_.shape == (3, 8, 8)
+    np.testing.assert_allclose(cells_[0], cells_[2], atol=12)
+
+
+def test_values_beyond_the_type(make: Maker, run: RunContext) -> None:
+    raster = make([[1, 5, NAN]])
+    same(tools.compare_with_value(raster, value=1e300, context=run), [[0, 0, NAN]])
+    result = tools.compare_with_value(
+        raster, comparison="less than", value=1e300, context=run
+    )
+    same(result, [[1, 1, NAN]])
+    result = tools.values_to_nodata(raster, minimum=3, maximum=1e300, context=run)
+    same(result, [[NAN, 5, NAN]])
+    result = tools.change_data_type(raster, type="decimal numbers, 64 bit", context=run)
+    same(result, [[1, 5, NAN]])

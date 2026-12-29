@@ -232,3 +232,35 @@ def test_tracks(
     assert read_rows(workspace, result, columns) == approx(
         [("x", 3, 60, 11, 30, 90, 11)]
     )
+
+
+def test_measures_of_lines_without_length(
+    workspace: Workspace, make_vector: MakeVector, context: RunContext
+) -> None:
+    """They were "not a number", and layers with other shapes were refused."""
+    layer = make_vector(
+        "LINESTRING(5 5, 5 5)",
+        "LINESTRING(0 0, 10 0)",
+        "LINESTRING Z (0 0 7, 0 0 7)",
+        "POINT(1 1)",
+    )
+    result = tools.add_measures(layer, start=2, end=4, context=context)
+    assert read_rows(
+        workspace,
+        result,
+        "fid, (SELECT ARRAY[ST_M(ST_StartPoint(l)), ST_M(ST_EndPoint(l))]"
+        " FROM ST_GeometryN(geom, 1) AS l)",
+    ) == [(1, [2, 2]), (2, [2, 4]), (3, [2, 2])]
+
+
+def test_locate_points_of_a_mixed_layer(
+    workspace: Workspace, make_vector: MakeVector, context: RunContext
+) -> None:
+    result = tools.locate_points_along_lines(
+        make_vector("LINESTRING(0 0, 1 1)", "POINT(30 4)"),
+        make_vector("LINESTRING(0 0, 100 0)"),
+        context=context,
+    )
+    assert read_rows(workspace, result, 'fid, along, "offset"') == approx(
+        [(1, None, None), (2, 30, 4)]
+    )

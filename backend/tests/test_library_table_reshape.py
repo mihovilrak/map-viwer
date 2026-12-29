@@ -330,3 +330,27 @@ def test_delete_rows_by_condition(
     assert read_rows(workspace, result, "fid") == [(2,)]
     with pytest.raises(ToolError, match="condition"):
         tools.delete_rows_by_condition(layer, condition="value", context=context)
+
+
+def test_sort_by_a_quoted_name(workspace: Workspace, context: RunContext) -> None:
+    table = make_table(
+        workspace, 'SELECT * FROM (VALUES (1, 5), (2, 9), (3, 7)) AS s(n, "a, b")'
+    )
+    result = tools.sort_table(table, fields='"a, b" desc, n', context=context)
+    assert read_rows(workspace, result, "n") == [(2,), (3,), (1,)]
+
+
+def test_tree_keeps_fields_with_the_names_of_its_own(
+    workspace: Workspace, context: RunContext
+) -> None:
+    table = make_table(
+        workspace,
+        "SELECT * FROM (VALUES (1, NULL, 'x'), (2, 1, 'y')) AS s(id, up, level)",
+    )
+    result = tools.parent_and_child_tree(
+        table, id_field="id", parent_field="up", context=context
+    )
+    assert read_rows(workspace, result, "level, level_2, path, root") == [
+        ("x", 1, "1", "1"),
+        ("y", 2, "1 / 2", "1"),
+    ]

@@ -606,3 +606,71 @@ def test_inputs_are_not_changed(
             sql.SQL("SELECT count(*) FROM {} AS t").format(workspace.relation(zones))
         ).fetchone()
     assert row == (1,)
+
+
+# --- mistakes that were made
+
+
+def test_line_tools_skip_other_shapes(
+    make: MakeRaster, layer: MakeVector, context: RunContext
+) -> None:
+    """A collection stopped them with an internal error."""
+    raster = make(np.arange(16).reshape(4, 4))
+    lines = layer(
+        f"GEOMETRYCOLLECTION({point(5, 5)}, {line((0, 5), (40, 5))})",
+        line((5, 5), (35, 5)),
+    )
+    table = tools.raster_value_profile(lines, raster, step=10, context=context)
+    ws = Workspace.of(context)
+    assert read_rows(ws, table, "value") == [(0,), (1,), (2,), (3,)]
+    report = tools.elevation_profile(lines, raster, step=10, context=context)
+    assert len(report.charts) == 1
+    result = tools.line_of_sight(lines, raster, context=context)
+    assert len(read_rows(ws, result, "fid")) > 0
+
+
+def test_points_with_an_empty_part_are_sources(
+    make: MakeRaster, layer: MakeVector, context: RunContext
+) -> None:
+    raster = make(np.ones((1, 4)))
+    source = layer(f"MULTIPOINT(({X + 5} {Y - 5}), EMPTY)")
+    same(tools.cost_distance(source, raster, context=context), [[0, 10, 20, 30]])
+
+
+def test_names_that_are_reserved(make: MakeRaster, context: RunContext) -> None:
+    raster = make([[1, 2]], "uint8")
+    for name in ("geom", "fid", "", "x" * 64):
+        with pytest.raises(ToolError, match=r"field name|reserved"):
+            tools.raster_to_polygons(raster, field=name, context=context)
+
+
+def test_points_on_one_line_make_no_triangles(
+    layer: MakeVector, context: RunContext
+) -> None:
+    points = layer(point(0, 0), point(50, 50), point(100, 100))
+    with pytest.raises(ToolError, match="do not form a triangle"):
+        tools.linear_interpolation_tin(points, field="value", context=context)
+
+
+def test_contours_with_a_base_far_away(make: MakeRaster, context: RunContext) -> None:
+    """Counting from there never ended."""
+    raster = make([[0, 10], [0, 10]])
+    ws = Workspace.of(context)
+    polygons = tools.contour_polygons(raster, interval=5, base=1e18, context=context)
+    assert read_rows(ws, polygons, "lower") == [(0,), (5,), (10,)]
+    lines = tools.contour_lines(raster, interval=6, base=1e18, context=context)
+    assert 10**18 % 6 == 4
+    assert set(read_rows(ws, lines, "height")) == {(4,), (10,)}
+
+
+@pytest.mark.parametrize("place", [(5, 5), (25, 15), (45, 25)])
+def test_everything_is_visible_on_a_plain(
+    make: MakeRaster, layer: MakeVector, context: RunContext, place: tuple[int, int]
+) -> None:
+    """The program ran out of memory for large distances, and hid cells next to it."""
+    raster = make(np.zeros((3, 5)))
+    points = layer(point(*place))
+    result = tools.viewshed(points, raster, maximum_distance=1e8, context=context)
+    same(result, np.ones((3, 5)))
+    result = tools.viewshed(points, raster, maximum_distance=10, context=context)
+    assert 3 <= cells(result).sum() <= 5

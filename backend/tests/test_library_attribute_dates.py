@@ -300,3 +300,45 @@ def test_layer(
         (1, "2026-02-01"),
         (2, "2026-02-01"),
     ]
+
+
+def test_groups_can_be_lists(workspace: Workspace, context: RunContext) -> None:
+    table = make_table(
+        workspace,
+        "SELECT * FROM (VALUES (date '2026-01-01', ARRAY['a']),"
+        " ('2026-01-03', ARRAY['a']), ('2026-01-05', ARRAY['b', 'c'])) AS s(d, g)",
+    )
+    result = tools.fill_missing_dates(
+        table, field="d", group_field="g", context=context
+    )
+    assert read_rows(workspace, result, "d::text, g") == [
+        ("2026-01-01", ["a"]),
+        ("2026-01-02", ["a"]),
+        ("2026-01-03", ["a"]),
+        ("2026-01-05", ["b", "c"]),
+    ]
+
+
+def test_dates_out_of_range_are_left_empty(
+    workspace: Workspace, context: RunContext
+) -> None:
+    """Other programs, and the attribute table, cannot read them."""
+    table = make_table(
+        workspace,
+        "SELECT * FROM (VALUES (timestamp '9999-12-31 23:30'), ('2026-01-01'),"
+        " (NULL)) AS s(t)",
+    )
+    result = tools.add_time_to_dates(table, field="t", unit="hours", context=context)
+    assert read_rows(workspace, result, "t::text") == [
+        (None,),
+        ("2026-01-01 01:00:00",),
+        (None,),
+    ]
+    assert "1 value in" in messages(context)
+    result = tools.convert_time_zone(table, field="t", context=context)
+    assert read_rows(workspace, result, "t::text")[:2] == [
+        (None,),
+        ("2026-01-01 01:00:00",),
+    ]
+    with pytest.raises(ToolError, match="years 1 to 9999"):
+        tools.add_time_to_dates(table, field="t", amount=10**12, context=context)

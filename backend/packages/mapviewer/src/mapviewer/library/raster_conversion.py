@@ -81,10 +81,10 @@ def _file_name(raster: Raster, suffix: str) -> str:
     return (safe.strip(" .") or "raster") + suffix
 
 
-def _stretch(reader: Reader, context: RunContext) -> list[str]:
-    """Return options that turn the values of the first bands to 8 bit."""
+def _stretch(reader: Reader, bands: list[int], context: RunContext) -> list[str]:
+    """Return options that turn the values of the chosen bands to 8 bit."""
     options = ["-ot", "Byte"]
-    for number, band in enumerate(_picture_bands(reader), 1):
+    for number, band in enumerate(bands, 1):
         totals = reader.totals(band, context)
         if not totals.count:
             raise ToolError(f"Band {band} has no cells with data")
@@ -147,12 +147,14 @@ def convert_raster_format(
         palette = reader.colormap is not None
         if picture:
             chosen = _picture_bands(reader)
+            if driver == "WEBP" and len(chosen) == 1 and not palette:
+                chosen *= 3  # the format has no grey pictures
             for band in chosen:
                 command += ["-b", str(band)]
             if palette and driver != "PNG":
                 command += ["-expand", "rgb"]
             elif reader.dtype not in types or reader.scaled:
-                command += _stretch(reader, context)
+                command += _stretch(reader, chosen, context)
             if reader.alpha and driver != "JPEG":
                 command += ["-b", str(reader.alpha)]
             elif reader.has_gaps and (driver != "PNG" or "-scale_1" in command):

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 from collections.abc import Callable
+from typing import Any
 
 import pytest
 from mapviewer import RunContext, ToolError, Vector, expand, library, run_batch, tools
@@ -139,6 +140,69 @@ class TestWorkspace:
     ) -> None:
         with pytest.raises(ToolError, match="too wide"):
             workspace.metric_srid(make_vector("LINESTRING(-10 45, 30 45)", srid=4326))
+
+    @pytest.mark.parametrize(
+        ("expression", "message"),
+        [
+            ("1e308::float8 * 10", "too large to calculate with"),
+            ("2147483647 + 1", "too large to calculate with"),
+            ("1 / 0", "divides by zero"),
+            ("date '2026-01-01' + interval '300000 years'", "years 1 to 9999"),
+            ("regexp_replace('a', '(', '')", "not a valid regular expression: paren"),
+            ("ST_GeomFromText('POINT(')", "not a valid geometry"),
+            (
+                "ST_Transform('SRID=4326;POINT(0 99)'::geometry, 3857)",
+                "outside of the area",
+            ),
+            ("ST_GeoHash('POINT(999 0)'::geometry)", "outside of the area"),
+            (
+                "ST_Union('POLYGON((0 0,9 9,9 0,0 9,0 0))'::geometry,"
+                " 'POLYGON((1 0,8 0,8 7,1 0))'::geometry, 0.1)",
+                "Fix geometries",
+            ),
+        ],
+    )
+    def test_messages_for_users(
+        self, workspace: Workspace, expression: str, message: str
+    ) -> None:
+        query: Any = f"SELECT {expression} AS x"
+        with pytest.raises(ToolError, match=message):
+            workspace.create_table(sql.SQL(query))
+
+    def test_dates_that_python_cannot_read(self, workspace: Workspace) -> None:
+        with (
+            pytest.raises(ToolError, match="years 1 to 9999"),
+            workspace.connection() as conn,
+        ):
+            conn.execute("SELECT timestamp '10000-01-01'").fetchall()
+
+    def test_infinite_coordinates_are_refused(
+        self, workspace: Workspace, make_vector: MakeVector, context: RunContext
+    ) -> None:
+        with pytest.raises(ToolError, match="too large"):
+            tools.affine_transform(make_vector("POINT(9 9)"), a=1e308, context=context)
+
+    def test_lost_heights_are_in_the_log(
+        self, workspace: Workspace, context: RunContext
+    ) -> None:
+        layer = workspace.create_vector(
+            sql.SQL(
+                "SELECT 'SRID=3765;POINT(0 0)'::geometry AS geom"
+                " UNION ALL SELECT 'SRID=3765;POINT Z (1 1 5)'::geometry"
+            ),
+            srid=3765,
+            context=context,
+        )
+        assert read_rows(workspace, layer, "ST_NDims(geom)") == [(2,), (2,)]
+        assert "Heights" in context.entries[-1].message
+
+    def test_message_of_a_program(
+        self, workspace: Workspace, context: RunContext
+    ) -> None:
+        with pytest.raises(
+            ToolError, match=r"^GDAL stopped with an error \(gdalinfo\)"
+        ):
+            workspace.run_program(["gdalinfo", "/no such file"], context)
 
     def test_cleanup(self, workspace: Workspace, make_vector: MakeVector) -> None:
         kept, dropped = make_vector("POINT(0 0)"), make_vector("POINT(0 0)")

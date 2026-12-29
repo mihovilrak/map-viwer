@@ -69,6 +69,7 @@ testpaths = ["tests", "packages/mapviewer/tests"]
 pythonpath = [".", "packages/mapviewer/src"]
 markers = [
     "integration: requires Docker (testcontainers PostGIS)",
+    "slow: runs all tools with difficult data; leave out with -m 'not slow'",
 ]
 filterwarnings = [
     "ignore::DeprecationWarning:testcontainers.*",
