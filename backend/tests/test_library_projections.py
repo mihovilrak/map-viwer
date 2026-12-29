@@ -378,6 +378,17 @@ def test_best_local_projection(
         assert first_rows(report, table=1)[0][0] == f"EPSG:{utm}"
 
 
+def test_length_of_the_list(make_vector: MakeVector, context: RunContext) -> None:
+    layer = make_vector("POINT(16 45.8)", srid=4326)
+    few, many = (
+        tools.best_local_projection(layer, limit=limit, context=context).tables[0].rows
+        for limit in (3, 100)
+    )
+    assert len(few) == 3
+    assert 3 < len(many) <= 100
+    assert many[:3] == few
+
+
 def test_errors_of_a_projection(make_vector: MakeVector, context: RunContext) -> None:
     # On the central meridian of a UTM zone, the scale is 0.9996.
     layer = make_vector("POINT(500000 5000000)", srid=32633)
