@@ -1092,13 +1092,13 @@ split_training_and_test_data,Split training and test data,Machine learning,Prepa
 split_samples_by_area,Split samples by area,Machine learning,Prepare data,numpy,ST_Centroid|numpy.lexsort,vector,vector,new|in_place|export,2,Keeps nearby samples in the same part
 extract_training_pixels,Extract training pixels,Machine learning,Prepare data,rasterio,rasterio.features.rasterize,raster+|vector,table,new|export,1,Band values under labelled features
 balance_classes,Balance classes,Machine learning,Prepare data,postgresql,row_number|generate_series,table,table,new|export,2,Equal number of samples per class
-scale_features,Scale features,Machine learning,Prepare data,sklearn,sklearn.preprocessing.StandardScaler,table,table,new|in_place|export,2,Same range or spread for all fields
-encode_categories,Encode categories,Machine learning,Prepare data,sklearn,sklearn.preprocessing.OrdinalEncoder,table,table,new|in_place|export,2,Numbers for text categories
-impute_missing_values,Impute missing values,Machine learning,Prepare data,sklearn,sklearn.impute.KNNImputer,table,table,new|in_place|export,2,Fills gaps from similar rows
-select_important_features,Select important features,Machine learning,Prepare data,sklearn,sklearn.feature_selection.mutual_info_classif,table,table,new|export,2,Keeps fields that help to predict
-interaction_features,Interaction features,Machine learning,Prepare data,sklearn,sklearn.preprocessing.PolynomialFeatures,table,table,new|export,3,Products and powers of fields
+scale_features,Scale features,Machine learning,Prepare data,postgresql,stddev_pop|percentile_cont,table|table,table,new|in_place|export,2,Same range or spread for all fields
+encode_categories,Encode categories,Machine learning,Prepare data,postgresql,array_position,table,table,new|in_place|export,2,Numbers for text categories
+impute_missing_values,Impute missing values,Machine learning,Prepare data,sklearn,sklearn.metrics.pairwise.nan_euclidean_distances,table,table,new|in_place|export,2,Fills gaps from similar rows
+select_important_features,Select important features,Machine learning,Prepare data,sklearn,sklearn.feature_selection.mutual_info_classif|sklearn.feature_selection.mutual_info_regression,table,table,new|export,2,Keeps fields that help to predict
+interaction_features,Interaction features,Machine learning,Prepare data,postgresql,float8mul,table,table,new|export,3,Products and powers of fields
 neighbourhood_features,Neighbourhood features,Machine learning,Prepare data,scipy,scipy.spatial.cKDTree,vector,vector,new|in_place|export,2,Statistics of nearby features as fields
-raster_window_features,Raster window features,Machine learning,Prepare data,scipy,scipy.ndimage.generic_filter,raster,raster,new|export,2,"Mean, spread and texture as bands"
+raster_window_features,Raster window features,Machine learning,Prepare data,numpy,numpy.cumsum,raster,raster,new|export,2,"Mean, spread and texture as bands"
 export_training_chips,Export training chips,Machine learning,Prepare data,gdal,gdal_translate,raster|vector,file,export,2,Image tiles with labels for deep learning
 augment_training_chips,Augment training chips,Machine learning,Prepare data,opencv,cv2.warpAffine,file,file,export,3,"Rotated, flipped and recoloured copies"
 train_random_forest_classifier,Train random forest classifier,Machine learning,Train a classifier,sklearn,sklearn.ensemble.RandomForestClassifier,table,model,export,1,Robust choice for most data
