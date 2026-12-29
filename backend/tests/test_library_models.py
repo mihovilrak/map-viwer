@@ -15,11 +15,20 @@ from typing import Any
 
 import numpy as np
 import pytest
-from mapviewer import File, RunContext, ToolError
+from mapviewer import (
+    CatalogueEntry,
+    File,
+    RunContext,
+    ToolError,
+    catalogue,
+    library,
+    tools,
+)
 from mapviewer.context import CancelledError
 from mapviewer.library import _models as m
 from mapviewer.library import _scores as scores
 from mapviewer.library._models import KINDS, Input, Model, Recipe
+from mapviewer.tools import REQUIRED
 
 NAN = np.nan
 RANDOM = np.random.default_rng(5)
@@ -676,3 +685,41 @@ def test_a_part_with_all_samples_of_a_class() -> None:
     model = dataclasses.replace(make_model(), y=y, classes=("a", "b"))
     with pytest.raises(ToolError, match="only samples of one class"):
         scores.cross_validate(RunContext(), model, scores.folds(model, 2, 1, y))
+
+
+# --- the list of tools
+
+library.load()
+LISTED = [
+    entry
+    for entry in catalogue()
+    if entry.category == "Machine learning" and entry.id in tools
+]
+
+
+@pytest.mark.parametrize("entry", LISTED, ids=lambda entry: entry.id)
+def test_tools_fit_the_catalogue(entry: CatalogueEntry) -> None:
+    tool = tools[entry.id]
+    inputs = tuple(p.type + ("+" if p.many else "") for p in tool.inputs)
+    assert (tool.name, inputs) == (entry.name, entry.inputs)
+    assert tool.outputs[0].type == entry.output.removesuffix("+")
+    several = len([p for p in tool.outputs if p.type == entry.output[:-1]]) > 1
+    assert entry.output.endswith("+") == (several or tool.outputs[0].many)
+    assert len(tool.help) > 200
+    assert all(port.help for port in tool.inputs)
+    for param in tool.params:
+        assert param.help, param.name
+        if param.default is not REQUIRED:
+            assert param.check(param.default) == param.default
+    if entry.output == "model":
+        assert entry.delivery == ("export",)
+    if "in_place" in entry.delivery:
+        assert len(tool.outputs) == 1
+        same = tool.outputs[0].follows == tool.inputs[0].name
+        assert same or tool.outputs[0].type == tool.inputs[0].type != "table"
+
+
+def test_only_tools_for_images_with_networks_are_missing() -> None:
+    planned = {e.id for e in catalogue() if e.category == "Machine learning"}
+    missing = {e.id for e in catalogue() if e.engine == "onnxruntime"}
+    assert planned - {e.id for e in LISTED} == missing & planned
