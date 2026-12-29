@@ -6,9 +6,10 @@ import dataclasses
 import logging
 import re
 import uuid
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Literal
 
+from mapviewer.files import zip_datasets, zip_source
 from psycopg_pool import ConnectionPool
 from rasterio.errors import RasterioError
 
@@ -18,7 +19,7 @@ from app.schemas import LayerOut
 from app.services import ingest_raster, ingest_table, ingest_vector
 from app.services.ingestion_job import IngestionJobService
 from app.services.upload_storage import UploadStorage
-from app.utils.files import check_zip
+from app.utils.files import file_limits
 from app.utils.gdal_helpers import CommandError
 
 logger = logging.getLogger(__name__)
@@ -31,10 +32,6 @@ VECTOR_EXTENSIONS = frozenset(
 )
 RASTER_EXTENSIONS = frozenset({".tif", ".tiff", ".geotiff", ".img", ".jp2"})
 TABLE_EXTENSIONS = frozenset({".csv", ".xlsx", ".ods", ".dbf"})
-
-# Preferred "main" dataset inside a zip archive, in priority order.
-_ZIP_PRIORITY = (".shp", ".gpkg", ".fgb", ".geojson", ".json", ".kml", ".gml")
-_ZIP_PRIORITY += (".gpx", ".dxf")
 
 LAYER_NAME_PATTERN = re.compile(r"^[\w][\w .\-()]{0,99}$")
 
@@ -95,17 +92,9 @@ def resolve_zip_source(zip_path: Path, settings: Settings) -> str:
     Raises:
         ValueError: If the archive is invalid, too large, or has no dataset.
     """
-    infos = check_zip(zip_path, settings)
-
-    def _visible(name: str) -> bool:
-        parts = PurePosixPath(name).parts
-        return not any(p.startswith(".") or p == "__MACOSX" for p in parts)
-
-    names = sorted((i.filename for i in infos if _visible(i.filename)), key=len)
-    for ext in _ZIP_PRIORITY:
-        for name in names:
-            if name.lower().endswith(ext):
-                return f"/vsizip/{zip_path}/{name}"
+    found = zip_datasets(zip_path, file_limits(settings))
+    if found:
+        return zip_source(zip_path, found[0])
     raise ValueError("No supported vector dataset found in zip archive")
 
 

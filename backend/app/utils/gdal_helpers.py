@@ -9,56 +9,19 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
+from mapviewer.files import GDAL_ENV, input_driver, input_options
+
 logger = logging.getLogger(__name__)
 
 _POLL_SECONDS = 0.25
 
-_DRIVERS: dict[str, tuple[str, ...]] = {
-    **dict.fromkeys(
-        (".geojson", ".json"), ("GeoJSON", "GeoJSONSeq", "ESRIJSON", "TopoJSON")
-    ),
-    ".shp": ("ESRI Shapefile",),
-    ".dbf": ("ESRI Shapefile",),
-    ".gpkg": ("GPKG",),
-    ".kml": ("LIBKML", "KML"),
-    ".kmz": ("LIBKML",),
-    ".gml": ("GML",),
-    ".gpx": ("GPX",),
-    ".dxf": ("DXF",),
-    ".fgb": ("FlatGeobuf",),
-    ".xlsx": ("XLSX",),
-    ".ods": ("ODS",),
-    **dict.fromkeys((".tif", ".tiff", ".geotiff"), ("GTiff",)),
-    ".img": ("HFA",),
-    ".jp2": ("JP2OpenJPEG",),
-}
-"""GDAL drivers by file extension."""
-
-
-def input_driver(path: str) -> str | None:
-    """Return the main GDAL driver of a file type, ``None`` if it is not known.
-
-    Example:
-        >>> input_driver("/data/dem.TIF")
-        'GTiff'
-    """
-    drivers = _DRIVERS.get(Path(path).suffix.lower())
-    return drivers[0] if drivers else None
-
-
-def input_options(path: str) -> list[str]:
-    """Return options that open an uploaded file only as what it claims to be.
-
-    GDAL looks at the content of a file, not at its name. Without this, a
-    "GeoJSON" file could be a virtual dataset that reads other files of the
-    server or addresses in its network.
-
-    Example:
-        >>> input_options("/data/dem.tif")
-        ['-if', 'GTiff']
-    """
-    drivers = _DRIVERS.get(Path(path).suffix.lower(), ())
-    return [part for driver in drivers for part in ("-if", driver)]
+__all__ = [
+    "CommandError",
+    "input_driver",
+    "input_options",
+    "run_command",
+    "run_process",
+]
 
 
 class CommandError(RuntimeError):
@@ -100,6 +63,9 @@ def run_process(
 ) -> tuple[str, str]:
     """Run a command without a shell and return what it printed.
 
+    GDAL programs have no access to the network, see
+    :data:`mapviewer.files.GDAL_ENV`.
+
     Args:
         command: Argument vector; the first element is the executable.
         env: Extra environment variables merged over ``os.environ``. Use this
@@ -125,7 +91,7 @@ def run_process(
             stderr=subprocess.PIPE,
             text=True,
             errors="replace",
-            env={**os.environ, **env} if env else None,
+            env={**os.environ, **GDAL_ENV, **(env or {})},
         )
     except FileNotFoundError as exc:
         raise CommandError(argv, None, f"{argv[0]} not found on PATH") from exc

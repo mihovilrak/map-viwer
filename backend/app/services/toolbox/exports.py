@@ -6,57 +6,38 @@ import csv
 import json
 import shutil
 import uuid
-import zipfile
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 import rasterio
 from mapviewer import Raster, RunContext, Table, ToolError, Vector
-from psycopg import sql
+from mapviewer.library._exports import (
+    OGR_OPTIONS,
+    SHAPES,
+    save_dxf,
+    save_excel,
+    save_shapefile,
+    save_zip,
+)
 from rasterio.enums import ColorInterp
 
-from app.core.config import Settings
 from app.services import attributes
-from app.services.ingest_vector import SCHEMA, ogr_pg_target
 from app.services.toolbox.workspace import RunWorkspace
-
-EXCEL_ROWS = 1_048_575
-"""Rows of an Excel sheet, without the header."""
-
-_SHAPEFILE_TYPES = ("MultiPoint", "MultiLineString", "MultiPolygon")
-_SHAPEFILE_PARTS = (".shp", ".shx", ".dbf", ".prj", ".cpg")
-_SHEET_NAME = 31
-
-# Driver, extra options and layer options of the formats made from a whole table.
-_OGR: dict[str, tuple[str, ...]] = {
-    "gpkg": ("-f", "GPKG", "-preserve_fid"),
-    "geojson": (
-        *("-f", "GeoJSON", "-preserve_fid", "-t_srs", "EPSG:4326"),
-        *("-lco", "RFC7946=YES"),
-    ),
-    "shp": ("-f", "ESRI Shapefile", "-lco", "ENCODING=UTF-8"),
-    "kml": ("-f", "LIBKML", "-t_srs", "EPSG:4326"),
-    "fgb": ("-f", "FlatGeobuf"),
-}
 
 
 class Exporter:
     """Writes results to the temporary folder of a run."""
 
-    def __init__(
-        self, workspace: RunWorkspace, context: RunContext, settings: Settings
-    ) -> None:
+    def __init__(self, workspace: RunWorkspace, context: RunContext) -> None:
         """Create the exporter of a run.
 
         Args:
             workspace: Where the results are.
             context: Gets the warnings of the programs.
-            settings: Application settings.
         """
         self._ws = workspace
         self._context = context
-        self._settings = settings
 
     def _new_path(self, name: str) -> Path:
         """Return a path in a new folder, so that the file can have its own name."""
@@ -92,86 +73,30 @@ class Exporter:
                 shutil.copyfileobj(source, file)
             return dest
         if format_ == "xlsx":
-            return self._excel(data, stem)
+            dest = self._new_path(f"{stem}.xlsx")
+            save_excel(self._ws, self._context, data, dest, stem)
+            return dest
         if not isinstance(data, Vector):
             raise ToolError("A table without geometry can be exported as csv or xlsx")
-        if format_ == "dxf":
-            return self._dxf(data, stem)
         if format_ == "shp":
             return self._shapefile(data, stem)
         dest = self._new_path(f"{stem}.{format_}")
-        self._ogr2ogr(data, dest, *_OGR[format_], "-nln", stem)
+        if format_ == "dxf":
+            save_dxf(self._ws, self._context, data, dest)
+        else:
+            options = [*OGR_OPTIONS[format_], "-nln", stem]
+            self._ws.write_ogr(data, dest, options, self._context)
         return dest
 
-    def _ogr2ogr(
-        self,
-        data: Table,
-        dest: Path,
-        *options: str,
-        query: sql.Composable | None = None,
-    ) -> None:
-        """Copy a table, or the result of a query, to a file."""
-        target, env = ogr_pg_target(self._settings.database_url)
-        source = (
-            [f"{SCHEMA}.{data.table}"]
-            if query is None
-            else ["-sql", query.as_string(None)]
-        )
-        self._ws.run_with_env(
-            ["ogr2ogr", *options, str(dest), target, *source], self._context, env
-        )
-
     def _shapefile(self, data: Vector, stem: str) -> Path:
-        if data.geom_type not in _SHAPEFILE_TYPES:
+        if data.geom_type not in {type_ for _, type_ in SHAPES.values()}:
             raise ToolError(
                 "A Shapefile holds only one kind of geometry, but the result has"
                 " several; choose another format"
             )
-        main = self._new_path(f"{stem}.shp")
-        self._ogr2ogr(data, main, *_OGR["shp"])
+        folder = self._new_path("")
         dest = self._new_path(f"{stem}.zip")
-        with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as archive:
-            for part in sorted(main.parent.iterdir()):
-                if part.suffix in _SHAPEFILE_PARTS:
-                    archive.write(part, part.name)
-        return dest
-
-    def _dxf(self, data: Vector, stem: str) -> Path:
-        dest = self._new_path(f"{stem}.dxf")
-        # DXF has no attributes and no multi-geometries.
-        query = sql.SQL("SELECT (ST_Dump(geom)).geom AS geom FROM {}").format(
-            sql.Identifier(SCHEMA, data.table)
-        )
-        self._ogr2ogr(data, dest, "-f", "DXF", query=query)
-        return dest
-
-    def _excel(self, data: Table, stem: str) -> Path:
-        columns = self._ws.columns(data)
-        with self._ws.connection() as conn:
-            row = conn.execute(
-                sql.SQL("SELECT count(*) FROM {}").format(
-                    sql.Identifier(SCHEMA, data.table)
-                )
-            ).fetchone()
-        if row and row[0] > EXCEL_ROWS:
-            raise ToolError(
-                f"An Excel sheet holds at most {EXCEL_ROWS:,} rows; export as CSV"
-            )
-        names: list[sql.Composable] = [sql.Identifier("fid")]
-        for column in columns:
-            name = sql.Identifier(column.name)
-            # Lists, JSON and the like have no counterpart in Excel.
-            names.append(
-                sql.SQL("{}::text AS {}").format(name, name)
-                if column.kind == "other"
-                else name
-            )
-        query = sql.SQL("SELECT {} FROM {} ORDER BY fid").format(
-            sql.SQL(", ").join(names), sql.Identifier(SCHEMA, data.table)
-        )
-        dest = self._new_path(f"{stem}.xlsx")
-        sheet = stem[:_SHEET_NAME].strip() or "Sheet1"
-        self._ogr2ogr(data, dest, "-f", "XLSX", "-nln", sheet, query=query)
+        save_zip(save_shapefile(self._ws, self._context, data, folder, stem), dest)
         return dest
 
     # --- rasters

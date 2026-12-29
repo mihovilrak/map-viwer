@@ -97,7 +97,7 @@ class Delivery:
         self._repo = repo
         self._settings = settings
         self._output = output
-        self._exporter = Exporter(workspace, context, settings)
+        self._exporter = Exporter(workspace, context)
 
     def deliver(
         self,

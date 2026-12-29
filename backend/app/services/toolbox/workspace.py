@@ -5,12 +5,14 @@ from __future__ import annotations
 import contextlib
 import re
 import threading
-from collections.abc import Generator, Sequence
+from collections.abc import Generator, Mapping, Sequence
 from pathlib import Path
 
 import psycopg
 from mapviewer import CancelledError, RunContext, Table, ToolError, Vector
+from mapviewer.files import FileLimits
 from mapviewer.postgis import GEOMETRY, Workspace
+from mapviewer.web import WebRules
 from psycopg import sql
 from psycopg_pool import ConnectionPool
 
@@ -89,6 +91,8 @@ class RunWorkspace(Workspace):
         journal: Path,
         *,
         timeout: float,
+        limits: FileLimits | None = None,
+        web: WebRules | None = None,
     ) -> None:
         """Create the workspace.
 
@@ -98,8 +102,10 @@ class RunWorkspace(Workspace):
             interrupter: Knows whether the run was cancelled.
             journal: File the table names are added to.
             timeout: Seconds that a statement or program may take.
+            limits: How large files from users may be.
+            web: What tools may load from the web.
         """
-        super().__init__(pool, directory, timeout=timeout)
+        super().__init__(pool, directory, timeout=timeout, limits=limits, web=web)
         self.interrupter = interrupter
         self._journal = journal
 
@@ -125,14 +131,14 @@ class RunWorkspace(Workspace):
             file.write(f"{name}\n")
         return name
 
-    def run_program(self, command: Sequence[str], context: RunContext) -> str:
-        """Run a program, see :meth:`mapviewer.postgis.Workspace.run_program`."""
-        return self.run_with_env(command, context, {})
-
-    def run_with_env(
-        self, command: Sequence[str], context: RunContext, env: dict[str, str]
+    def run_program(
+        self,
+        command: Sequence[str],
+        context: RunContext,
+        *,
+        env: Mapping[str, str] | None = None,
     ) -> str:
-        """Run a program with extra environment variables, such as a password.
+        """Run a program, see :meth:`mapviewer.postgis.Workspace.run_program`.
 
         Raises:
             CancelledError: If the run was cancelled.

@@ -13,6 +13,7 @@ from typing import Any
 
 import psycopg
 from mapviewer import CancelledError, RunContext, ToolError
+from mapviewer.web import WebRules
 from psycopg import sql
 from psycopg_pool import ConnectionPool
 
@@ -26,6 +27,7 @@ from app.services.toolbox.runs import INTERRUPTED, EndStatus, RunRecord, RunStor
 from app.services.toolbox.sources import Sources
 from app.services.toolbox.uploads import ToolUploads
 from app.services.toolbox.workspace import Interrupter, RunWorkspace
+from app.utils.files import file_limits
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +35,11 @@ MAX_WAITING = 100
 """Runs that may wait for a free thread."""
 
 SHUTDOWN_SECONDS = 5.0
+
+
+def web_rules(settings: Settings) -> WebRules:
+    """Return what tools may load from the web: as much as can be uploaded."""
+    return WebRules(max_bytes=settings.max_upload_size_bytes)
 
 
 class BusyError(Exception):
@@ -327,6 +334,8 @@ class ToolRunner:
             job.interrupter,
             job.record.journal,
             timeout=self._settings.command_timeout_seconds,
+            limits=file_limits(self._settings),
+            web=web_rules(self._settings),
         )
 
     def _clean_up(self, job: _Job, workspace: RunWorkspace) -> None:
