@@ -92,14 +92,15 @@ def _count_misfits(ws: Workspace, layer: Vector, srid: int, *, move: bool) -> in
                 " WHERE NOT ST_IsEmpty(a.geom) OFFSET 0) AS q WHERE NOT ("
                 "abs(ST_YMin(q.first) - ST_YMin(q.second)) < {near}"
                 " AND abs(ST_YMax(q.first) - ST_YMax(q.second)) < {near}"
-                " AND ST_XMin(q.there) > '-Infinity' AND ST_YMin(q.there) > '-Infinity'"
-                " AND ST_XMax(q.there) < 'Infinity' AND ST_YMax(q.there) < 'Infinity')"
+                " AND ST_XMin(q.there) > -{far} AND ST_YMin(q.there) > -{far}"
+                " AND ST_XMax(q.there) < {far} AND ST_YMax(q.there) < {far})"
             ).format(
                 first=first,
                 there=there,
                 second=second,
                 layer=ws.relation(layer),
                 near=near,
+                far=sql.Literal(s.FARTHEST),
             ),
             {},
         ).fetchone()
@@ -444,7 +445,12 @@ def reproject_raster(
         f"{old.width} x {old.height} cells become {grid.width} x {grid.height},"
         f" each {dx:.6g} x {dy:.6g} in units of the new system"
     )
-    with open_raster(raster, grid, method) as reader:
+    # Maps of the world do not fill a rectangle. Without this option, GDAL repeats
+    # places from the other side of the earth in its corners.
+    with (
+        rasterio.Env(CHECK_WITH_INVERT_PROJ=True),
+        open_raster(raster, grid, method) as reader,
+    ):
         layout = keep_layout([reader], context, gaps=target != old.crs)
 
         def part(window: Window) -> tuple[Cells, Cells]:

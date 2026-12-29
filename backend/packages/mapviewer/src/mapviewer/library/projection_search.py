@@ -42,11 +42,19 @@ def _known(ws: Workspace) -> set[int]:
 def _systems(
     ws: Workspace, box: s.Box, kinds: list[PJType], *, margin: float, contains: bool
 ) -> dict[int, pyproj.CRS]:
-    """Return the systems made for a place, by EPSG code."""
+    """Return the systems made for a place, by EPSG code.
+
+    WGS 84 stands for the other systems in degrees for the whole earth. They are at
+    most some metres apart, and there are many of them.
+    """
     known = _known(ws)
     codes = {
         int(info.code)
         for info in query_crs_info("EPSG", kinds, box.area(margin), contains=contains)
+        if info.type == PJType.PROJECTED_CRS
+        or info.code == "4326"
+        or info.area_of_use is None
+        or info.area_of_use.east - info.area_of_use.west < 360
     }
     result = {}
     for code in sorted(codes & known):
@@ -102,23 +110,40 @@ class _Landing:
     off: float
     inside: float
 
-    @property
-    def rank(self) -> tuple[float | bool, ...]:
-        """For sorting, the best first.
 
-        Differences below one kilometre say nothing if only the area is known.
-        Among systems that fit alike, the usual ones come first: WGS 84 for degrees,
-        newer datums, and systems for a small area.
-        """
-        return (
-            round(self.gap / 10),
-            self.inside < 0.5,
-            round(self.off / 1000),
-            self.crs.is_geographic and self.code != 4326,
-            not s.is_modern(self.crs),
-            _size(self.crs),
-            self.code,
+def _groups(values: list[float], tolerance: float) -> list[int]:
+    """Number values from the smallest; those that are about the same share one."""
+    numbers = [0] * len(values)
+    start, group = -math.inf, -1
+    for index in sorted(range(len(values)), key=values.__getitem__):
+        if values[index] > 1.2 * start + tolerance:
+            start, group = values[index], group + 1
+        numbers[index] = group
+    return numbers
+
+
+def _ranked(found: list[_Landing]) -> list[_Landing]:
+    """Sort systems, the best first.
+
+    Small differences say nothing if the layer is not exactly at the place. Among
+    systems that fit alike, the usual ones come first: WGS 84 for degrees, newer
+    datums, and systems for a small area.
+    """
+    gaps = _groups([item.gap for item in found], 10)
+    offs = _groups([item.off for item in found], 1000)
+    ranks = {
+        item.code: (
+            gap,
+            item.inside < 0.5,
+            off,
+            item.crs.is_geographic and item.code != 4326,
+            not s.is_modern(item.crs),
+            _size(item.crs),
+            item.code,
         )
+        for item, gap, off in zip(found, gaps, offs, strict=True)
+    }
+    return sorted(found, key=lambda item: ranks[item.code])
 
 
 def _land(
@@ -197,17 +222,13 @@ def _search(
     context: RunContext,
 ) -> list[_Landing]:
     """Return the systems that put a layer near a place, the best first."""
-    # Nothing in metres is as small as degrees, unless it is next to the origin.
-    small = np.abs(places.xs).max() <= 400 and np.abs(places.ys).max() <= 100
     found = []
     for number, (code, crs) in enumerate(systems.items()):
         context.progress(0.1 + 0.4 * number / len(systems))
-        if crs.is_geographic and not small:
-            continue
         landing = _land(code, crs, places, wanted)
         if landing is not None and landing.gap <= within:
             found.append(landing)
-    return sorted(found, key=lambda landing: landing.rank)
+    return _ranked(found)
 
 
 def _title(code: int, crs: pyproj.CRS) -> str:
@@ -283,7 +304,8 @@ def find_projection(
     Say where the data should be: with a reference layer, a known point, an extent, or
     several of them. The tool tries all systems with an EPSG code that are made for
     that area, and lists those in which the coordinates of the layer fall there. The
-    system that is recorded for the layer now is ignored.
+    system that is recorded for the layer now is ignored. EPSG:4326 stands for all
+    systems in degrees that are made for the whole earth.
 
     The best comes first: nearest to the place, then in the area the system is made
     for, then with its middle nearest to the middle of the place. "Distance" is 0 if
@@ -299,12 +321,15 @@ def find_projection(
     wanted = _wanted(ws, reference, longitude, latitude, extent)
     places = s.places_of(ws, layer)
     margin = within / 111
+    kinds = [PJType.PROJECTED_CRS]
+    if max(np.abs(places.xs).max(), np.abs(places.ys).max()) <= 400:
+        kinds.append(PJType.GEOGRAPHIC_2D_CRS)  # degrees, or grads
     systems: dict[int, pyproj.CRS] = {}
     for box in wanted:
         systems |= _systems(
             ws,
             box,
-            [PJType.PROJECTED_CRS, PJType.GEOGRAPHIC_2D_CRS],
+            kinds,
             margin=min(margin / max(0.1, math.cos(math.radians(box.north))), 180),
             contains=False,
         )

@@ -30,6 +30,9 @@ _GEOD = pyproj.Geod(ellps="WGS84")
 _NEAR = 0.01
 """Degrees that a point may be off after it was moved there and back. Changes of the
 datum are smaller, and results that make no sense are much further off."""
+FARTHEST = 1e9
+"""Coordinates are not larger than this. Some projections show the opposite pole at
+numbers that are not infinite only because they are rounded."""
 _PARTS = 5000
 """About so many parts of features are looked at to find where a layer is."""
 
@@ -157,6 +160,7 @@ def move(
     with np.errstate(invalid="ignore"):
         east = np.abs((back_lon - lon + 180) % 360 - 180) * np.cos(np.radians(lat))
         good = (np.abs(back_lat - lat) < _NEAR) & (east < _NEAR)
+        good &= (np.abs(x) < FARTHEST) & (np.abs(y) < FARTHEST)
     x[~good] = y[~good] = np.nan
     return x, y
 
@@ -166,6 +170,9 @@ def accuracy(source: pyproj.CRS, target: pyproj.CRS, box: Box) -> float | None:
 
     Grid files are not downloaded, so more accurate ways may exist.
     """
+    one, other = source.geodetic_crs, target.geodetic_crs
+    if one is not None and other is not None and one.datum == other.datum:
+        return 0.0
     try:
         found = TransformerGroup(
             source,
@@ -281,8 +288,8 @@ def box_of(lon: Cells, lat: Cells) -> Box | None:
         turned = np.unique(lon[good] % 360)
         gaps = np.diff(turned, append=turned[0] + 360)
         widest = int(np.argmax(gaps))
-        # Data all around the earth has no such gap.
-        if gaps[widest] > 360 - (east - west) + 60:
+        # Data all around the earth has no wide gap.
+        if gaps[widest] > max(120, 360 - (east - west)):
             start = float(turned[(widest + 1) % len(turned)])
             west = start - 360 if start >= 180 else start
             east = west + 360 - float(gaps[widest])
