@@ -1,12 +1,23 @@
 # mapviewer
 
-Run Map Viewer's tools from Python: single, piped or in batches. The API, scripts
-and the model builder are meant to use this one package, so that a tool behaves
-the same everywhere. It has no dependencies.
+Run Map Viewer's tools from Python: single, piped or in batches. The API uses this
+package, and scripts and the model builder will, so that a tool behaves the same
+everywhere. The framework has no dependencies; the tools need `psycopg`, `numpy`,
+`rasterio`, `numexpr`, `pyproj` and the GDAL programs.
 
-**Status:** the framework works and is tested. The package has no GIS tools yet:
-`mapviewer.tools` is empty until they are added. `mapviewer.catalogue()` lists
-the planned ones.
+`mapviewer.library.load()` adds the 475 finished tools to `mapviewer.tools`;
+`mapviewer.catalogue()` lists all planned ones. The tools read and write PostGIS
+tables and raster files through a `Workspace` (see `postgis.py`), so outside the
+backend a script has to create one:
+
+```python
+from mapviewer import RunContext, library, tools
+from mapviewer.postgis import Workspace
+
+library.load()
+context = RunContext(resources={"workspace": Workspace(pool, folder)})
+result = tools.buffer(layer, distance=100, context=context)
+```
 
 ## Define a tool
 

@@ -1,9 +1,14 @@
 # GIS and table tools
 
-The tools sidebar, scripts and the model builder will share one Python package,
-`backend/packages/mapviewer`. It has the framework to define, pipe and batch
-tools, and a list of 1,165 planned tools (`catalogue.csv`). **None of the listed
-tools can be run yet.**
+The tools sidebar, the API and scripts share one Python package,
+`backend/packages/mapviewer`; the model builder will use it too. It has the
+framework to define, pipe and batch tools, a list of 1,165 planned tools
+(`catalogue.csv`), and the tools themselves (`library/`). **475 of the planned
+tools can be run**, among them 330 of the 451 most important ones (stage 1).
+
+In the app, the "Tools" button in the header or the `T` key opens a panel with the
+tools. Planned tools are listed there too, but cannot be opened.
+`GET /api/tools` says which tools are available; see the [HTTP API](api.md).
 
 QGIS (native and GDAL algorithms) was used as the reference for what a GIS user
 expects. Mesh, metadata, project and model-builder algorithms were left out,
@@ -11,33 +16,41 @@ because the app has nothing they could work on.
 
 ## Categories
 
-| Category | Tools | Stage 1 | Stage 2 | Stage 3 |
-| -------- | ----: | ------: | ------: | ------: |
-| Vector geometry | 161 | 67 | 57 | 37 |
-| Vector overlay and proximity | 46 | 28 | 13 | 5 |
-| Vector selection and extraction | 29 | 17 | 10 | 2 |
-| Vector creation and sampling | 35 | 12 | 18 | 5 |
-| Spatial statistics | 41 | 9 | 18 | 14 |
-| Geometry checks and repair | 44 | 18 | 23 | 3 |
-| Attribute table | 94 | 46 | 33 | 15 |
-| Table tools | 59 | 26 | 24 | 9 |
-| Raster management | 71 | 33 | 25 | 13 |
-| Raster analysis | 88 | 35 | 32 | 21 |
-| Terrain and hydrology | 65 | 25 | 26 | 14 |
-| Interpolation and density | 25 | 9 | 7 | 9 |
-| Image processing | 69 | 20 | 26 | 23 |
-| Remote sensing | 67 | 20 | 21 | 26 |
-| Network analysis | 24 | 10 | 8 | 6 |
-| Point clouds | 70 | 21 | 24 | 25 |
-| 3D | 20 | 2 | 5 | 13 |
-| Projections | 14 | 7 | 5 | 2 |
-| Import, export and web | 48 | 24 | 14 | 10 |
-| Database | 19 | 2 | 9 | 8 |
-| Machine learning | 76 | 20 | 33 | 23 |
-| **Total** | **1,165** | **451** | **431** | **283** |
+| Category | Planned | Ready | Stage 1 | Stage 1 ready |
+| -------- | ------: | ----: | ------: | ------------: |
+| Vector geometry | 161 | 113 | 67 | 67 |
+| Vector overlay and proximity | 46 | 41 | 28 | 28 |
+| Vector selection and extraction | 29 | 27 | 17 | 17 |
+| Vector creation and sampling | 35 | 24 | 12 | 12 |
+| Spatial statistics | 41 | 0 | 9 | 0 |
+| Geometry checks and repair | 44 | 31 | 18 | 18 |
+| Attribute table | 94 | 73 | 46 | 44 |
+| Table tools | 59 | 47 | 26 | 25 |
+| Raster management | 71 | 33 | 33 | 33 |
+| Raster analysis | 88 | 35 | 35 | 35 |
+| Terrain and hydrology | 65 | 25 | 25 | 25 |
+| Interpolation and density | 25 | 6 | 9 | 6 |
+| Image processing | 69 | 0 | 20 | 0 |
+| Remote sensing | 67 | 15 | 20 | 15 |
+| Network analysis | 24 | 0 | 10 | 0 |
+| Point clouds | 70 | 0 | 21 | 0 |
+| 3D | 20 | 0 | 2 | 0 |
+| Projections | 14 | 0 | 7 | 0 |
+| Import, export and web | 48 | 5 | 24 | 5 |
+| Database | 19 | 0 | 2 | 0 |
+| Machine learning | 76 | 0 | 20 | 0 |
+| **Total** | **1,165** | **475** | **451** | **330** |
 
 Stage 1 is what most users need, stage 2 is regular GIS work, stage 3 is for
 specialists.
+
+Most of the missing stage 1 tools need a new library or a new kind of data (see
+[Dependencies to add](#dependencies-to-add)). Three were left out on purpose:
+
+- "Create attribute index" and "Create spatial index": a tool returns a new table,
+  which cannot carry an index. Every layer gets its spatial indexes anyway.
+- "SQL query": it would let anyone read the whole database. It needs a role that
+  can only read the chosen layers.
 
 ## Columns
 
@@ -62,45 +75,49 @@ trains it, others evaluate it or use it to predict.
 - **Tools** declare their inputs, outputs and settings. The dialog, its help
   section and the API are generated from that (`Tool.describe()`).
 - **Pipelines** connect tools. They can branch and join, have inputs and settings
-  of their own, are checked before they run, and are saved as JSON. This is
-  what the model builder will edit and the API will accept.
+  of their own, are checked before they run, and are saved as JSON. The API runs
+  them; a visual model builder will edit them.
 - **Batches** run a tool or a pipeline for many inputs or settings. One failure
   does not stop the others.
 - **Logs, progress and cancelling** work across all steps and items.
 
 The `README.md` of the package has examples.
 
-## What the runner has to solve
+## How tools behave
 
-- **Distances and areas.** Layers keep their own coordinate system. Tools can
-  measure in it if it is projected and suits the area. For degrees and for
-  EPSG:3857 (all layers uploaded before this change), where lengths are stretched
-  about 1.41 times at 45°, they must use the ellipsoid or a local projection.
-- **Different coordinate systems.** Tools with several inputs transform the others
-  to the system of the first.
-- **Data between steps.** Results between steps of a pipeline must be temporary,
-  and removed when no later step needs them or the run fails.
-- **Tables without geometry.** Ingestion rejects them today. They need a new
-  provider next to `postgis` and `cog`.
-- **Point clouds.** They need a layer type and storage as well.
-- **Editing in place** is only possible if the geometry type stays the same, or
-  if the column type is changed too. It must increase `data_version`.
-- **Long runs.** `DB_STATEMENT_TIMEOUT_MS` (60 s) is too short for some tools.
-  Runs need their own limit, a job with a log, and a way to cancel.
+- **Distances and areas** are true metres. Layers keep their own coordinate system.
+  If it is in degrees or EPSG:3857, where lengths are stretched about 1.41 times at
+  45°, tools measure on the ellipsoid or in the UTM zone in the middle of the layer.
+  Some refuse layers that are too wide for one zone.
+- **Several inputs** are transformed to the coordinate system of the first.
+- **Inputs are never changed** while a tool runs. The result replaces the layer at the
+  end, in one transaction, if "edit in place" was chosen, and only if nobody changed
+  the layer in the meantime. This cannot be undone.
+- **Features without a geometry** are left out of results that have new shapes, and
+  kept by tools that change attributes.
+- **Limits.** Hydrology and cost tools take rasters up to 9 million cells, other tools
+  that need the whole raster up to 50 million. Two runs work at the same time
+  (`MAX_CONCURRENT_RUNS`); others wait.
+- **Conditions and formulas** typed by users go through the expression language or a
+  strict list of allowed functions, never into SQL or Python directly.
+
+## Still to solve
+
+- **Point clouds** need a layer type and storage.
 - **Models from others.** Only ONNX files may be imported. Python's pickle files
   can run any code when they are opened, so they must never be accepted.
-- **SQL and expressions** typed by users must go through the expression language
-  or a read-only role.
+- **Services.** Tools that read an address (WFS, URL) must not reach servers in the
+  internal network.
 
 ## Dependencies to add
 
 | For | Needed |
 | --- | ------ |
-| `gdal` | Nothing for most tools. The image has GDAL 3.10 from Debian trixie, so the catalogue uses the classic programs; the new `gdal raster …` commands start with 3.11. |
+| `gdal` | Nothing for most tools. The image has GDAL 3.10 from Debian trixie, while CI tests with 3.12, so the tools use the classic programs; the new `gdal raster …` commands start with 3.11. |
 | `pdal` | The `pdal` program in the backend image |
 | `scipy` | `scipy` (NumPy, numexpr, rasterio and pyproj are installed already) |
 | `sklearn` | `scikit-learn` |
 | `onnxruntime` | `onnxruntime`, and trained networks: buildings, roads and trees need a model that suits the images, and its licence must allow the use |
 | `opencv` | `opencv-contrib-python-headless`; the contrib build has `ximgproc` |
 | `sfcgal` | The `postgis_sfcgal` extension |
-| Text and cross tables | The `unaccent`, `pg_trgm`, `fuzzystrmatch`, `tablefunc` and `hstore` extensions, through a migration |
+| Comparing text | The `unaccent`, `pg_trgm`, `fuzzystrmatch` and `hstore` extensions, through a migration |

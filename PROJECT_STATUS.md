@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-28 (v0.2.0, unreleased).
+Last updated: 2026-12-29 (v0.2.0, unreleased).
 
 ## Decisions
 
@@ -47,15 +47,22 @@ Last updated: 2026-12-28 (v0.2.0, unreleased).
       move, copy, rotate, scale, split, reshape, merge, rings, parts, offset,
       simplify; snapping, topological editing, construction panel; new empty
       layers.
+- [x] Tables without geometry as layers: upload of CSV, XLSX, ODS and DBF.
+- [x] Tools sidebar with categories and search, and a dialog with settings, log and
+      help. Results are saved as a new layer, replace the input, or are exported.
+- [x] API to run tools, batches and pipelines, with progress, log and cancelling.
+- [x] 475 GIS and table tools (330 of the 451 in stage 1): vector geometry, overlay,
+      selection, geometry checks, attributes, tables, charts, rasters, terrain,
+      hydrology, spectral indices and simple interpolation.
 - [x] Regenerated sample data (`tools/make_sample_data.py`).
 
 ## In progress
 
-- GIS, table and machine learning tools: the catalogue of 1,165 planned tools
-  (`docs/docs/backend/tools.md`) and the `mapviewer` package with the framework
-  for tools, pipelines and batches are written. Next: the first tools, the API,
-  the categorised sidebar and the tool dialog (inputs, output, log, help).
-- Later: scripting and a visual model builder, both on the same package.
+- The other tools of the catalogue of 1,165 (`docs/docs/backend/tools.md`). In stage 1,
+  121 are left: spatial statistics, projections, import and export need nothing new;
+  image processing, network analysis and machine learning need libraries; point
+  clouds need a new layer type and come last.
+- Later: scripting and a visual model builder, both on the `mapviewer` package.
 
 ## Possible next steps
 
