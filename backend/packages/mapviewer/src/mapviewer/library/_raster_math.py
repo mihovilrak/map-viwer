@@ -338,6 +338,20 @@ def _shifted(offset: int, size: int) -> tuple[slice, slice]:
     )
 
 
+def _by_width(halves: Sequence[int], height: int) -> Iterator[tuple[int, list[int]]]:
+    """Group the rows of a window by their width.
+
+    Large circles have hundreds of different widths. Working on one after the other
+    needs the memory for one array only.
+    """
+    radius = len(halves) // 2
+    offsets: dict[int, list[int]] = {}
+    for offset, half in enumerate(halves, -radius):
+        if abs(offset) < height:
+            offsets.setdefault(half, []).append(offset)
+    yield from offsets.items()
+
+
 def window_sum(values: Cells, halves: Sequence[int]) -> Cells:
     """Sum the cells in a moving window; cells outside count as 0.
 
@@ -350,12 +364,12 @@ def window_sum(values: Cells, halves: Sequence[int]) -> Cells:
     data = values.astype(np.float64)
     if len(set(halves)) == 1:
         return _row_sums(_row_sums(data, halves[0]).T, radius).T
-    rows = {half: _row_sums(data, half) for half in set(halves)}
     result = np.zeros(data.shape)
-    for offset, half in enumerate(halves, -radius):
-        if abs(offset) < height:
+    for half, offsets in _by_width(halves, height):
+        rows = _row_sums(data, half)
+        for offset in offsets:
             to, source = _shifted(offset, height)
-            result[to] += rows[half][source]
+            result[to] += rows[source]
     return result
 
 
@@ -400,12 +414,12 @@ def focal_extreme(values: Cells, halves: Sequence[int], highest: bool) -> Cells:
         rows = _row_extremes(values, halves[0], pick)
         result = _row_extremes(rows.T, radius, pick).T
     else:
-        by_half = {half: _row_extremes(values, half, pick) for half in set(halves)}
         result = np.full(values.shape, np.nan, values.dtype)
-        for offset, half in enumerate(halves, -radius):
-            if abs(offset) < height:
+        for half, offsets in _by_width(halves, height):
+            rows = _row_extremes(values, half, pick)
+            for offset in offsets:
                 to, source = _shifted(offset, height)
-                result[to] = pick(result[to], by_half[half][source])
+                result[to] = pick(result[to], rows[source])
     return np.where(np.isnan(values), np.nan, result)
 
 

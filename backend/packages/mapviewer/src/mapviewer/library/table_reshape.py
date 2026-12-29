@@ -34,6 +34,7 @@ from mapviewer.library._fields import (
     pivot_query,
     random_seed,
     type_sql,
+    unquote,
 )
 from mapviewer.library.attribute_dates import INTERVALS
 from mapviewer.library.attribute_fields import definitions
@@ -510,7 +511,8 @@ def sort_table(context: RunContext, rows: Table, fields: str) -> Table:
         if item not in t.names:
             for ending in (" desc", " asc"):
                 if item.lower().endswith(ending):
-                    name, descending = item[: -len(ending)].strip(), ending == " desc"
+                    name = unquote(item[: -len(ending)].strip())
+                    descending = ending == " desc"
         order.append(t.order(name, descending))
     if not order:
         raise ToolError("Enter the fields to sort by")
