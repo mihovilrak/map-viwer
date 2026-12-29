@@ -803,10 +803,10 @@ def recipe(kind: str, settings: Mapping[str, Any], seed: int) -> Recipe:
 # --- training
 
 
-def prepare(model: Model, scale: bool) -> ColumnTransformer:
+def prepare(inputs: Sequence[Input], scale: bool) -> ColumnTransformer:
     """Return the steps before the estimator: fill gaps, scale, split categories."""
-    numbers = [i for i, field in enumerate(model.inputs) if field.kind != "category"]
-    codes = [i for i, field in enumerate(model.inputs) if field.kind == "category"]
+    numbers = [i for i, field in enumerate(inputs) if field.kind != "category"]
+    codes = [i for i, field in enumerate(inputs) if field.kind == "category"]
     steps: list[Any] = [SimpleImputer(strategy="median", keep_empty_features=True)]
     if scale:
         steps.append(StandardScaler())
@@ -843,7 +843,9 @@ def untrained(model: Model, recipe: Recipe | None = None) -> Any:
             for i, member in enumerate(model.members)
         ]
         return estimator
-    return Pipeline([("prepare", prepare(model, kind.scale)), ("model", estimator)])
+    return Pipeline(
+        [("prepare", prepare(model.inputs, kind.scale)), ("model", estimator)]
+    )
 
 
 def memory(model: Model) -> float:

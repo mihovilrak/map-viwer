@@ -236,6 +236,83 @@ def extract_training_pixels(
     """
     t = Rows(context, features)
     seed = random_seed(context, seed)
+    found = training_cells(
+        context,
+        rasters,
+        t,
+        label_field,
+        most_per_class=most_per_class,
+        touching=touching,
+        seed=seed,
+    )
+    kept, names = found.cells, found.names
+    fids = found.fids
+    table, _ = stage(
+        t.ws,
+        ["bigint", "integer", *(["double precision"] * len(names))],
+        (
+            (cell, fid, *(None if v != v else v for v in row))
+            for cell, fid, row in zip(
+                kept.cells.tolist(), fids, kept.values.tolist(), strict=True
+            )
+        ),
+    )
+    taken = {"fid", "geom", *names}
+    label = unique_name(label_field, taken)
+    feature = unique_name("feature_id", taken | {label})
+    columns = [
+        sql.SQL(", {} AS {}").format(sql.Identifier("s", f"c{i}"), identifier(name))
+        for i, name in enumerate(names, 2)
+    ]
+    query = sql.SQL(
+        "SELECT row_number() OVER (ORDER BY s.c0) AS fid, {} AS {}, s.c1 AS {} {}"
+        " FROM {} AS s JOIN {} AS t ON t.fid = s.c1"
+    ).format(
+        t.ref(label_field),
+        identifier(label),
+        identifier(feature),
+        sql.Composed(columns),
+        table,
+        t.source,
+    )
+    return t.table(query, "training pixels")
+
+
+@dataclasses.dataclass(slots=True, frozen=True)
+class TrainingCells:
+    """Cells under labelled features.
+
+    Attributes:
+        names: Names of the bands.
+        classes: The labels as text, sorted.
+        cells: The cells; their codes are places in :attr:`classes`.
+        fids: Feature of each cell.
+    """
+
+    names: list[str]
+    classes: list[str]
+    cells: Cells
+    fids: list[int]
+
+
+def training_cells(
+    context: RunContext,
+    rasters: Sequence[Raster],
+    t: Rows,
+    label_field: str,
+    *,
+    most_per_class: int,
+    touching: bool,
+    seed: int,
+) -> TrainingCells:
+    """Read the cells under features that have a label.
+
+    Raises:
+        ToolError: If there are none, or too many.
+    """
+    layer = t.data
+    if not isinstance(layer, Vector):
+        raise ToolError("A layer with shapes is needed")
     labels = {
         fid: value
         for fid, value in t.query(
@@ -249,16 +326,14 @@ def extract_training_pixels(
         names = s.band_names(readers)
         grid = readers[0].grid
         shapes = [
-            shape
-            for shape in read_shapes(t.ws, features, grid.crs)
-            if shape.fid in labels
+            shape for shape in read_shapes(t.ws, layer, grid.crs) if shape.fid in labels
         ]
         if not shapes:
             raise ToolError(f'No feature has a shape and a value in "{label_field}"')
         classes, codes = np.unique(
             [labels[shape.fid] for shape in shapes], return_inverse=True
         )
-        kept = _Cells(len(names), most_per_class, len(classes))
+        kept = Cells(len(names), most_per_class, len(classes))
         blocks = list(readers[0].blocks(_BLOCK))
         for number, window in enumerate(blocks):
             context.progress(0.05 + 0.7 * number / len(blocks))
@@ -299,39 +374,15 @@ def extract_training_pixels(
         )
     for name, code in zip(classes, range(len(classes)), strict=True):
         context.log(f"{name}: {int((kept.codes == code).sum()):,} cells")
-    fids = [shapes[i].fid for i in kept.features]
-    table, _ = stage(
-        t.ws,
-        ["bigint", "integer", *(["double precision"] * len(names))],
-        (
-            (cell, fid, *(None if v != v else v for v in row))
-            for cell, fid, row in zip(
-                kept.cells.tolist(), fids, kept.values.tolist(), strict=True
-            )
-        ),
+    return TrainingCells(
+        names,
+        [str(name) for name in classes],
+        kept,
+        [shapes[i].fid for i in kept.features],
     )
-    taken = {"fid", "geom", *names}
-    label = unique_name(label_field, taken)
-    feature = unique_name("feature_id", taken | {label})
-    columns = [
-        sql.SQL(", {} AS {}").format(sql.Identifier("s", f"c{i}"), identifier(name))
-        for i, name in enumerate(names, 2)
-    ]
-    query = sql.SQL(
-        "SELECT row_number() OVER (ORDER BY s.c0) AS fid, {} AS {}, s.c1 AS {} {}"
-        " FROM {} AS s JOIN {} AS t ON t.fid = s.c1"
-    ).format(
-        t.ref(label_field),
-        identifier(label),
-        identifier(feature),
-        sql.Composed(columns),
-        table,
-        t.source,
-    )
-    return t.table(query, "training pixels")
 
 
-class _Cells:
+class Cells:
     """Cells that were chosen so far, at most a number of each class."""
 
     def __init__(self, bands: int, limit: int, classes: int) -> None:

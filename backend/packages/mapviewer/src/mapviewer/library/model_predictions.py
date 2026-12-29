@@ -153,7 +153,7 @@ def predict_class_probabilities(
     )
 
 
-def _to_raster(
+def to_raster(
     context: RunContext,
     rasters: Sequence[Raster],
     model: Model,
@@ -238,7 +238,7 @@ def predict_to_raster(
     if known.classes:
         numbers = s.typed_classes(known) if known.class_type == "bigint" else None
         stored = class_layout(known.classes, numbers, name=known.target)
-        result = _to_raster(
+        result = to_raster(
             context,
             rasters,
             known,
@@ -255,7 +255,7 @@ def predict_to_raster(
         extra = m.spread(estimator, cells, context).values()
         return np.stack([m.predict(estimator, cells, context), *extra])
 
-    return _to_raster(
+    return to_raster(
         context,
         rasters,
         known,
@@ -314,7 +314,7 @@ def prediction_uncertainty_raster(
 
     else:
         values = _regression_spread(context, known, estimator)
-    return _to_raster(
+    return to_raster(
         context,
         rasters,
         known,
@@ -416,7 +416,7 @@ def area_where_the_model_applies(
         raise ToolError("A text classifier cannot be used with rasters")
     if len(known.y) < 3:
         raise ToolError("The model has too few samples to compare cells with")
-    prepare = m.prepare(known, scale=True)
+    prepare = m.prepare(known.inputs, scale=True)
     with m.learning("The samples cannot be compared"):
         points = np.asarray(prepare.fit_transform(known.x), float)
     tree = cKDTree(points)
@@ -443,7 +443,7 @@ def area_where_the_model_applies(
         else Layout(YES_NO.dtype, YES_NO.nodata, descriptions=("applies",))
     )
     what = "dissimilarity" if result == "dissimilarity" else "where the model applies"
-    return _to_raster(context, rasters, known, match_by, layout, values, what)
+    return to_raster(context, rasters, known, match_by, layout, values, what)
 
 
 def mean_distance(points: Numbers) -> float:

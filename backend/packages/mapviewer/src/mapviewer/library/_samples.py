@@ -842,3 +842,61 @@ def chosen(model: Model, places: Numbers) -> Model:
     """Return a model with only some of its samples."""
     texts = tuple(model.texts[i] for i in places) if model.kind.text else ()
     return dataclasses.replace(model, x=model.x[places], y=model.y[places], texts=texts)
+
+
+# --- rows without answers
+
+
+def read_table(
+    rows: Rows, inputs: Sequence[Input], *, missing: str, limit: int
+) -> tuple[Numbers, Numbers]:
+    """Return the ids and inputs of all rows that can be used, by id.
+
+    Raises:
+        ToolError: If there are none, or too many.
+    """
+    values = [input_value(rows, field) for field in inputs]
+    found = rows.query(
+        sql.SQL("SELECT t.fid, {} FROM {} AS t ORDER BY t.fid LIMIT {}").format(
+            sql.SQL(", ").join(values), rows.source, sql.Literal(limit + 1)
+        )
+    )
+    if len(found) > limit:
+        raise ToolError(
+            f"This tool can use at most {limit:,} rows; take a random sample first"
+        )
+    if not found:
+        raise ToolError(f"{rows.data.name or 'The input'} has no rows")
+    columns = list(zip(*found, strict=True))
+    fids = np.array(columns[0], np.int64)
+    x = matrix(inputs, columns[1:])
+    gaps = np.isnan(x)
+    good = ~gaps.all(axis=1) if missing == "fill in" else ~gaps.any(axis=1)
+    if not good.any():
+        raise ToolError("No row has values in the chosen fields")
+    if not good.all():
+        rows.context.log(
+            f"{int((~good).sum()):,} rows have empty fields and are left out",
+            "warning",
+        )
+    return fids[good], x[good]
+
+
+def scaled(inputs: Sequence[Input], x: Numbers) -> Numbers:
+    """Fill gaps, bring fields to the same spread and split categories into 0 and 1."""
+    with m.learning("The rows cannot be compared"):
+        return np.asarray(m.prepare(inputs, scale=True).fit_transform(x), float)
+
+
+def by_size(numbers: Numbers) -> Numbers:
+    """Number groups anew: 1 for the largest, and 0 for rows without a group.
+
+    Args:
+        numbers: Group of each row in any order; negative for none.
+    """
+    result = np.zeros(len(numbers), np.int64)
+    used, first, counts = np.unique(numbers, return_index=True, return_counts=True)
+    order = [i for i in np.lexsort((first, -counts)) if used[i] >= 0]
+    for new, i in enumerate(order, 1):
+        result[numbers == used[i]] = new
+    return result

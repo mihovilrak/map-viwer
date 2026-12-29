@@ -877,13 +877,13 @@ principal_components,Principal components,Remote sensing,Transform and classify,
 minimum_noise_fraction,Minimum noise fraction,Remote sensing,Transform and classify,scipy,scipy.linalg.eigh,raster,raster,new|export,3,Orders bands by noise
 independent_components,Independent components,Remote sensing,Transform and classify,numpy,numpy.linalg.svd,raster,raster,new|export,3,Separates mixed signals
 tasseled_cap,Tasseled cap,Remote sensing,Transform and classify,numpy,numpy.tensordot,raster,raster,new|export,2,"Brightness, greenness and wetness"
-unsupervised_classification,Unsupervised classification,Remote sensing,Transform and classify,scipy,scipy.cluster.vq.kmeans2,raster,raster,new|export,1,K-means classes
+unsupervised_classification,Unsupervised classification,Remote sensing,Transform and classify,sklearn,sklearn.cluster.KMeans,raster,raster,new|export,1,K-means classes
 training_signatures,Training signatures,Remote sensing,Transform and classify,numpy,numpy.cov,raster|vector,table,new|export,2,Class statistics from samples
-maximum_likelihood_classification,Maximum likelihood classification,Remote sensing,Transform and classify,numpy,numpy.linalg.inv,raster|vector,raster,new|export,1,Classes by probability
+maximum_likelihood_classification,Maximum likelihood classification,Remote sensing,Transform and classify,numpy,numpy.linalg.cholesky,raster+|vector,raster,new|export,1,Classes by probability
 minimum_distance_classification,Minimum distance classification,Remote sensing,Transform and classify,scipy,scipy.spatial.distance.cdist,raster|vector,raster,new|export,2,Closest class average
 mahalanobis_classification,Mahalanobis classification,Remote sensing,Transform and classify,scipy,scipy.spatial.distance.cdist,raster|vector,raster,new|export,3,Distance scaled by spread
 spectral_angle_mapper,Spectral angle mapper,Remote sensing,Transform and classify,numpy,numpy.arccos,raster|vector,raster,new|export,2,Classes by spectral shape
-random_forest_classification,Random forest classification,Remote sensing,Transform and classify,sklearn,sklearn.ensemble.RandomForestClassifier,raster|vector,raster,new|export,1,Many decision trees
+random_forest_classification,Random forest classification,Remote sensing,Transform and classify,sklearn,sklearn.ensemble.RandomForestClassifier,raster+|vector,raster,new|export,1,Many decision trees
 support_vector_classification,Support vector classification,Remote sensing,Transform and classify,sklearn,sklearn.svm.SVC,raster|vector,raster,new|export,2,Best separating margin
 k_nearest_classification,K nearest classification,Remote sensing,Transform and classify,sklearn,sklearn.neighbors.KNeighborsClassifier,raster|vector,raster,new|export,2,Vote of similar samples
 neural_network_classification,Neural network classification,Remote sensing,Transform and classify,sklearn,sklearn.neural_network.MLPClassifier,raster|vector,raster,new|export,3,Small neural network
@@ -1141,12 +1141,12 @@ map_of_prediction_errors,Map of prediction errors,Machine learning,Evaluate and 
 gaussian_mixture_clusters,Gaussian mixture clusters,Machine learning,Groups and anomalies,sklearn,sklearn.mixture.GaussianMixture,table,table,new|in_place|export,2,Overlapping groups with probabilities
 hdbscan_clustering,HDBSCAN clustering,Machine learning,Groups and anomalies,sklearn,sklearn.cluster.HDBSCAN,vector,vector,new|in_place|export,1,Clusters of different density
 optics_clustering,OPTICS clustering,Machine learning,Groups and anomalies,sklearn,sklearn.cluster.OPTICS,vector,vector,new|in_place|export,3,Clusters by reachability
-regions_of_similar_neighbours,Regions of similar neighbours,Machine learning,Groups and anomalies,sklearn,sklearn.cluster.AgglomerativeClustering,vector,vector,new|in_place|export,2,Connected regions with similar values
+regions_of_similar_neighbours,Regions of similar neighbours,Machine learning,Groups and anomalies,numpy,heapq.heappop|scipy.spatial.cKDTree,vector,vector,new|in_place|export,2,Connected regions with similar values
 cluster_large_rasters,Cluster large rasters,Machine learning,Groups and anomalies,sklearn,sklearn.cluster.MiniBatchKMeans,raster,raster,new|export,2,K-means in small portions
-find_number_of_clusters,Find number of clusters,Machine learning,Groups and anomalies,sklearn,sklearn.metrics.silhouette_score,table,report,report|export,2,Compares several cluster counts
+find_number_of_clusters,Find number of clusters,Machine learning,Groups and anomalies,sklearn,sklearn.cluster.KMeans|sklearn.metrics.silhouette_score,table,report,report|export,2,Compares several cluster counts
 detect_anomalies,Detect anomalies,Machine learning,Groups and anomalies,sklearn,sklearn.ensemble.IsolationForest,table,table,new|in_place|export,1,Unusual rows across many fields
 detect_local_outliers,Detect local outliers,Machine learning,Groups and anomalies,sklearn,sklearn.neighbors.LocalOutlierFactor,table,table,new|in_place|export,2,Rows unlike their neighbours
-detect_raster_anomalies,Detect raster anomalies,Machine learning,Groups and anomalies,sklearn,sklearn.covariance.EllipticEnvelope,raster,raster,new|export,3,Pixels unlike the background
+detect_raster_anomalies,Detect raster anomalies,Machine learning,Groups and anomalies,sklearn,sklearn.covariance.MinCovDet,raster,raster,new|export,3,Pixels unlike the background
 reduce_to_two_dimensions,Reduce to two dimensions,Machine learning,Groups and anomalies,sklearn,sklearn.manifold.TSNE,table,table,new|export,3,Similar rows close together in a plot
 factorize_into_parts,Factorize into parts,Machine learning,Groups and anomalies,sklearn,sklearn.decomposition.NMF,table,table,new|export,3,Additive components of positive values
 segment_image,Segment image,Machine learning,Deep learning on images,onnxruntime,onnxruntime.InferenceSession,raster|model,raster,new|export,1,A class for each pixel
@@ -1159,7 +1159,7 @@ detect_changes_with_a_network,Detect changes with a network,Machine learning,Dee
 classify_image_chips,Classify image chips,Machine learning,Deep learning on images,onnxruntime,onnxruntime.InferenceSession,raster|vector|model,vector,new|in_place|export,2,A class for each polygon or tile
 increase_image_resolution,Increase image resolution,Machine learning,Deep learning on images,onnxruntime,onnxruntime.InferenceSession,raster|model,raster,new|export,3,Sharper image; details are estimated
 image_embeddings,Image embeddings,Machine learning,Deep learning on images,onnxruntime,onnxruntime.InferenceSession,raster|model,raster,new|export,3,Features for other models
-find_similar_places,Find similar places,Machine learning,Deep learning on images,sklearn,sklearn.neighbors.NearestNeighbors,raster|vector,vector,new|export,3,Areas that look like an example
+find_similar_places,Find similar places,Machine learning,Deep learning on images,scipy,scipy.spatial.cKDTree,raster|vector,vector,new|export,3,Areas that look like an example
 classify_point_cloud,Classify point cloud,Machine learning,Deep learning on images,onnxruntime,onnxruntime.InferenceSession,point_cloud|model,point_cloud,new|export,3,A class for each point
 import_onnx_model,Import ONNX model,Machine learning,Models,onnxruntime,onnxruntime.InferenceSession,file,model,new|export,1,Model trained in another program
 model_information,Model information,Machine learning,Models,python,json.loads,model,report,report|export,1,"Inputs, classes and training details"
