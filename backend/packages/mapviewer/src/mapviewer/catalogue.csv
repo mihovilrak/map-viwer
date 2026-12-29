@@ -1022,22 +1022,22 @@ fit_coordinates_to_control_points,Fit coordinates to control points,Projections,
 grid_shift_transformation,Grid shift transformation,Projections,Coordinate systems,ogr,ogr2ogr,vector,vector,new|export,2,Uses a national grid file
 split_at_antimeridian,Split at antimeridian,Projections,Coordinate systems,postgis,ST_Split,vector,vector,new|in_place|export,3,Cuts lines at 180 degrees
 import_vector_file,Import vector file,"Import, export and web",Import,ogr,ogr2ogr,file,vector,new|export,1,"GeoPackage, Shapefile, KML and more"
-import_csv_with_coordinates,Import CSV with coordinates,"Import, export and web",Import,ogr,ogr2ogr,file,vector,new|export,1,Points from a text file
-import_table,Import table,"Import, export and web",Import,ogr,ogr2ogr,file,table,new|export,1,"CSV, Excel or DBF without geometry"
+import_csv_with_coordinates,Import CSV with coordinates,"Import, export and web",Import,postgis,COPY|ST_MakePoint,file,vector,new|export,1,Points from a text file
+import_table,Import table,"Import, export and web",Import,postgresql,COPY|ogr2ogr,file,table,new|export,1,"CSV, Excel or DBF without geometry"
 import_dxf,Import DXF,"Import, export and web",Import,ogr,ogr2ogr,file,vector,new|export,1,CAD layers and blocks
 import_gpx,Import GPX,"Import, export and web",Import,ogr,ogr2ogr,file,vector,new|export,1,"Tracks, routes and waypoints"
 import_openstreetmap_file,Import OpenStreetMap file,"Import, export and web",Import,ogr,ogr2ogr,file,vector,new|export,1,"Points, lines and areas from PBF"
-import_from_wfs,Import from WFS,"Import, export and web",Import,ogr,ogr2ogr,url,vector,new|export,1,Features from a map service
-import_from_ogc_api,Import from OGC API,"Import, export and web",Import,ogr,ogr2ogr,url,vector,new|export,1,Features from a modern service
+import_from_wfs,Import from WFS,"Import, export and web",Import,ogr,ogr2ogr,none,vector,new|export,1,Features from a map service
+import_from_ogc_api,Import from OGC API,"Import, export and web",Import,ogr,ogr2ogr,none,vector,new|export,1,Features from a modern service
 import_from_arcgis_service,Import from ArcGIS service,"Import, export and web",Import,ogr,ogr2ogr,url,vector,new|export,2,Features from a feature server
 import_from_wms,Import from WMS,"Import, export and web",Import,gdal,gdal_translate,url,raster,new|export,2,Image of a map service
 import_from_wmts,Import from WMTS,"Import, export and web",Import,gdal,gdal_translate,url,raster,new|export,2,Image from map tiles
 import_from_wcs,Import from WCS,"Import, export and web",Import,gdal,gdal_translate,url,raster,new|export,3,Raster data from a service
-import_from_url,Import from URL,"Import, export and web",Import,ogr,ogr2ogr,url,vector,new|export,1,A file on the web
+import_from_url,Import from URL,"Import, export and web",Import,ogr,ogr2ogr,none,vector,new|export,1,A file on the web
 import_citygml,Import CityGML,"Import, export and web",Import,ogr,ogr2ogr,file,vector,new|export,3,3D city models
-import_raster_file,Import raster file,"Import, export and web",Import,gdal,gdalwarp,file,raster,new|export,1,GeoTIFF and other images
+import_raster_file,Import raster file,"Import, export and web",Import,gdal,gdal_translate,file,raster,new|export,1,GeoTIFF and other images
 list_layers_in_file,List layers in file,"Import, export and web",Import,ogr,ogrinfo,file,report,report|export,1,Contents before importing
-export_to_geopackage,Export to GeoPackage,"Import, export and web",Export,ogr,ogr2ogr,vector,file,export,1,One or more layers in one file
+export_to_geopackage,Export to GeoPackage,"Import, export and web",Export,ogr,ogr2ogr,vector+,file,export,1,One or more layers in one file
 export_to_shapefile,Export to Shapefile,"Import, export and web",Export,ogr,ogr2ogr,vector,file,export,1,"Zipped, with shortened names"
 export_to_geojson,Export to GeoJSON,"Import, export and web",Export,ogr,ogr2ogr,vector,file,export,1,Text format for the web
 export_to_kml,Export to KML,"Import, export and web",Export,ogr,ogr2ogr,vector,file,export,1,For Google Earth
@@ -1049,7 +1049,7 @@ export_to_gpx,Export to GPX,"Import, export and web",Export,ogr,ogr2ogr,vector,f
 export_to_mapinfo,Export to MapInfo,"Import, export and web",Export,ogr,ogr2ogr,vector,file,export,3,TAB or MIF
 export_to_spatialite,Export to SpatiaLite,"Import, export and web",Export,ogr,ogr2ogr,vector,file,export,3,SQLite with geometry
 export_to_svg,Export to SVG,"Import, export and web",Export,postgis,ST_AsSVG,vector,file,export,3,Drawing for graphics programs
-export_to_csv,Export to CSV,"Import, export and web",Export,ogr,ogr2ogr,table,file,export,1,"Attributes, with optional coordinates"
+export_to_csv,Export to CSV,"Import, export and web",Export,postgresql,COPY,table,file,export,1,"Attributes, with optional coordinates"
 export_to_excel,Export to Excel,"Import, export and web",Export,ogr,ogr2ogr,table,file,export,1,XLSX workbook
 export_to_opendocument,Export to OpenDocument,"Import, export and web",Export,ogr,ogr2ogr,table,file,export,3,ODS workbook
 export_to_sql,Export to SQL,"Import, export and web",Export,ogr,ogr2ogr,table,file,export,2,PostgreSQL dump

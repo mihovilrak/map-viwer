@@ -9,6 +9,8 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
+from mapviewer import files
+
 from app.core.config import Settings
 
 
@@ -30,6 +32,14 @@ def write_json(path: Path, data: Any) -> None:
         raise
 
 
+def file_limits(settings: Settings) -> files.FileLimits:
+    """Return the limits of uploaded archives for the tools."""
+    return files.FileLimits(
+        zip_members=settings.max_zip_members,
+        zip_bytes=settings.max_zip_uncompressed_bytes,
+    )
+
+
 def check_zip(path: Path, settings: Settings) -> list[zipfile.ZipInfo]:
     """List the files in a zip archive that is not a zip bomb.
 
@@ -43,13 +53,4 @@ def check_zip(path: Path, settings: Settings) -> list[zipfile.ZipInfo]:
     Raises:
         ValueError: If the archive is invalid or too large.
     """
-    try:
-        with zipfile.ZipFile(path) as zf:
-            infos = [i for i in zf.infolist() if not i.is_dir()]
-    except zipfile.BadZipFile as exc:
-        raise ValueError("Uploaded file is not a valid zip archive") from exc
-    if len(infos) > settings.max_zip_members:
-        raise ValueError(f"Zip archive has more than {settings.max_zip_members} files")
-    if sum(i.file_size for i in infos) > settings.max_zip_uncompressed_bytes:
-        raise ValueError("Zip archive is too large when uncompressed")
-    return infos
+    return files.check_zip(path, file_limits(settings))

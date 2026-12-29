@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import os
 import subprocess
 import uuid
 from collections.abc import Generator, Mapping, Sequence
@@ -24,8 +25,9 @@ from typing import TYPE_CHECKING, Any, LiteralString
 
 import psycopg
 from psycopg import sql
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
-from mapviewer.data import Table, Vector
+from mapviewer.data import GEOMETRY, ID, Table, Vector, unique_name
 from mapviewer.errors import ToolError
 from mapviewer.expressions import (
     Compiled,
@@ -35,6 +37,9 @@ from mapviewer.expressions import (
     compile_value,
     identifier,
 )
+from mapviewer.files import GDAL_ENV, FileLimits, input_options, layer_argument
+from mapviewer.text_tables import Check, TextTable, column_names, read_rows
+from mapviewer.web import WebRules
 
 if TYPE_CHECKING:
     from psycopg_pool import ConnectionPool
@@ -44,14 +49,22 @@ if TYPE_CHECKING:
 WEB_SRID = 3857
 """Coordinate system of the map, its tiles and all stored layer extents."""
 
-ID = "fid"
-GEOMETRY = "geom"
-
 _TYPES = {
     "POINT": "MultiPoint",
     "LINESTRING": "MultiLineString",
     "POLYGON": "MultiPolygon",
 }
+_TEXT_TABLE_TYPES = {
+    "text": sql.SQL("text"),
+    "bigint": sql.SQL("bigint"),
+    "double precision": sql.SQL("double precision"),
+    "boolean": sql.SQL("boolean"),
+    "date": sql.SQL("date"),
+    "timestamp": sql.SQL("timestamp"),
+    "timestamptz": sql.SQL("timestamptz"),
+}
+_OGR_ID = "ogr__fid"
+_OGR_GEOMETRY = "ogr__geom"
 _UTM_WIDTH = 12.0
 """Widest layer, in degrees, that is measured in one UTM zone."""
 
@@ -80,6 +93,59 @@ def create_web_index(
                 sql.Identifier(schema, table), web_geometry(srid)
             )
         )
+
+
+def ogr_pg_target(conninfo: str) -> tuple[str, dict[str, str]]:
+    """Build an OGR ``PG:`` datasource string without the password.
+
+    The password is returned separately as ``PGPASSWORD`` so it is passed via
+    the environment rather than being visible in the process list.
+
+    Args:
+        conninfo: libpq URL or key/value connection string.
+
+    Returns:
+        ``(pg_datasource, extra_env)``.
+    """
+    params = conninfo_to_dict(conninfo)
+    password = params.pop("password", None)
+    env = {"PGPASSWORD": str(password)} if password else {}
+    return f"PG:{make_conninfo('', **params)}", env
+
+
+def copy_text_table(
+    conn: psycopg.Connection,
+    schema: str,
+    table: str,
+    layout: TextTable,
+    check: Check | None = None,
+) -> None:
+    """Create a table with the rows of a CSV file.
+
+    Args:
+        conn: Connection with an open transaction.
+        schema: Schema of the new table.
+        table: Its name.
+        layout: The file, as :func:`mapviewer.text_tables.inspect_csv` found it.
+        check: Called now and then; it raises to stop the work.
+    """
+    target = sql.Identifier(schema, table)
+    columns = [sql.Identifier(name) for name in layout.names]
+    conn.execute(
+        sql.SQL("CREATE TABLE {} (fid serial PRIMARY KEY, {})").format(
+            target,
+            sql.SQL(", ").join(
+                sql.SQL("{} {}").format(name, _TEXT_TABLE_TYPES[type_])
+                for name, type_ in zip(columns, layout.types, strict=True)
+            ),
+        )
+    )
+    statement = sql.SQL("COPY {} ({}) FROM STDIN").format(
+        target, sql.SQL(", ").join(columns)
+    )
+    with conn.cursor() as cur, cur.copy(statement) as copy:
+        for row in read_rows(layout, check):
+            copy.write_row(row)
 
 
 @dataclasses.dataclass(slots=True, frozen=True)
@@ -138,6 +204,8 @@ class Workspace:
         *,
         schema: str = "layer_data",
         timeout: float = 1800,
+        limits: FileLimits | None = None,
+        web: WebRules | None = None,
     ) -> None:
         """Create the workspace of a run.
 
@@ -146,11 +214,15 @@ class Workspace:
             directory: Existing folder for the files of this run only.
             schema: Schema of the layer tables.
             timeout: Seconds that a statement or program may take.
+            limits: How large files from users may be.
+            web: What tools may load from the web.
         """
         self.pool = pool
         self.directory = directory
         self.schema = schema
         self.timeout = timeout
+        self.limits = limits or FileLimits()
+        self.web = web or WebRules()
         self._tables: list[str] = []
 
     @classmethod
@@ -383,6 +455,21 @@ class Workspace:
             self._create(conn, table, query, params)
         return Table(table, name)
 
+    def create_text_table(
+        self, layout: TextTable, context: RunContext, *, name: str = ""
+    ) -> Table:
+        """Store the rows of a CSV file as a table without geometry.
+
+        Args:
+            layout: The file, see :func:`mapviewer.text_tables.inspect_csv`.
+            context: Stops the work if the run is cancelled.
+            name: Name for the user.
+        """
+        table = self.new_table()
+        with self.connection() as conn:
+            copy_text_table(conn, self.schema, table, layout, context.check_cancelled)
+        return Table(table, name)
+
     def create_vector(
         self,
         query: sql.Composable,
@@ -531,8 +618,19 @@ class Workspace:
         """Return the path of a new file; it is removed after the run."""
         return self.directory / f"{uuid.uuid4().hex}{suffix}"
 
-    def run_program(self, command: Sequence[str], context: RunContext) -> str:
+    def run_program(
+        self,
+        command: Sequence[str],
+        context: RunContext,
+        *,
+        env: Mapping[str, str] | None = None,
+    ) -> str:
         """Run a program such as ``gdalwarp`` and return what it printed.
+
+        Args:
+            command: The program and its arguments; no shell is used.
+            context: Gets the warnings of the program.
+            env: More environment variables, such as a password.
 
         Raises:
             ToolError: If it fails, is missing or takes too long.
@@ -545,6 +643,7 @@ class Workspace:
                 text=True,
                 timeout=self.timeout,
                 check=False,
+                env={**os.environ, **GDAL_ENV, **(env or {})},
             )
         except FileNotFoundError:
             raise ToolError(f"{program} is not installed") from None
@@ -558,6 +657,166 @@ class Workspace:
         for line in lines[:20]:
             context.log(line, "warning")
         return done.stdout
+
+    # --- files with OGR
+
+    def _ogr_target(self) -> tuple[str, dict[str, str]]:
+        """Return the database for OGR, and its password for the environment."""
+        with self.pool.connection() as conn:
+            params = conn.info.get_parameters()
+            password = conn.info.password
+        # Such as the time limit of ordinary requests.
+        params.pop("options", None)
+        target, _ = ogr_pg_target(make_conninfo("", **params))
+        return target, {"PGPASSWORD": password} if password else {}
+
+    def read_ogr(
+        self,
+        source: str,
+        layer: str,
+        context: RunContext,
+        *,
+        name: str = "",
+        srid: int | None = None,
+        options: Sequence[str] = (),
+    ) -> Table:
+        """Copy a layer of a vector file to a table, as it is.
+
+        The table is not a result yet: it has no spatial index, and single and multi
+        geometries can be mixed. Pass it on to :meth:`create_vector` or
+        :meth:`create_table`.
+
+        Only the drivers of the file's extension are used, see
+        :func:`mapviewer.files.input_options`. Names of fields stay as they are,
+        but ``fid`` and ``geom`` get a number.
+
+        Args:
+            source: Absolute path, or the result of
+                :func:`mapviewer.files.zip_source`.
+            layer: Name of the layer in the file.
+            context: Gets the warnings of the program.
+            name: Name for the user.
+            srid: Coordinate system, whatever the file says.
+            options: More options for ``ogr2ogr``.
+
+        Returns:
+            The table; a :class:`Vector` if the layer has geometries.
+
+        Raises:
+            ToolError: If the file cannot be read, or its geometries have no
+                coordinate system or do not fit it.
+        """
+        drivers = input_options(source)
+        if not drivers:
+            raise ToolError("This type of file is not supported")
+        if source.lower().endswith(".gpkg"):
+            # In other formats, ids can start at 0 or be used more than once.
+            options = [*options, "-preserve_fid", "-lco", "FID64=YES"]
+        raw = self.new_table()
+        target, env = self._ogr_target()
+        self.run_program(
+            [
+                *("ogr2ogr", "-f", "PostgreSQL", *drivers, *options),
+                *("-nlt", "CONVERT_TO_LINEAR", "-nlt", "PROMOTE_TO_MULTI"),
+                *("-lco", f"FID={_OGR_ID}", "-lco", f"GEOMETRY_NAME={_OGR_GEOMETRY}"),
+                *("-lco", "SPATIAL_INDEX=NONE", "-lco", "LAUNDER=NO"),
+                *("-nln", f"{self.schema}.{raw}"),
+                *(target, source, layer_argument(layer)),
+            ],
+            context,
+            env=env,
+        )
+        with self.connection() as conn:
+            self._rename_ogr_columns(conn, raw)
+            row = conn.execute(
+                "SELECT srid FROM geometry_columns"
+                " WHERE f_table_schema = %s AND f_table_name = %s",
+                (self.schema, raw),
+            ).fetchone()
+            if row is None:
+                return Table(raw, name)
+            srid = srid or row[0]
+            if not srid:
+                raise ToolError(
+                    "The file does not say which coordinate system it has; choose it"
+                )
+            self._check_degrees(conn, raw, srid)
+        return Vector(raw, name, srid=srid)
+
+    def _rename_ogr_columns(self, conn: psycopg.Connection, table: str) -> None:
+        """Give the columns made by ``ogr2ogr`` the names that tools expect."""
+        target = sql.Identifier(self.schema, table)
+        found = [
+            row[0]
+            for row in conn.execute(
+                "SELECT attname FROM pg_attribute WHERE attrelid = %s::regclass"
+                " AND attnum > 0 AND NOT attisdropped ORDER BY attnum",
+                (target.as_string(conn),),
+            )
+        ]
+        names = [n for n in found if n not in (_OGR_ID, _OGR_GEOMETRY)]
+        changes = [
+            (old, new)
+            for old, new in zip(names, column_names(names), strict=True)
+            if old != new
+        ]
+        changes += [
+            (old, new)
+            for old, new in ((_OGR_ID, ID), (_OGR_GEOMETRY, GEOMETRY))
+            if old in found
+        ]
+        for old, new in changes:
+            conn.execute(
+                sql.SQL("ALTER TABLE {} RENAME COLUMN {} TO {}").format(
+                    target, sql.Identifier(old), sql.Identifier(new)
+                )
+            )
+
+    def _check_degrees(self, conn: psycopg.Connection, table: str, srid: int) -> None:
+        """Raise if the coordinates of a table cannot be degrees but should be."""
+        row = conn.execute(
+            sql.SQL(
+                "SELECT ST_XMin(e), ST_YMin(e), ST_XMax(e), ST_YMax(e)"
+                " FROM (SELECT ST_Extent(geom) AS e FROM {}) AS s WHERE EXISTS"
+                " (SELECT FROM spatial_ref_sys WHERE srid = {}"
+                " AND proj4text LIKE '%+proj=longlat%')"
+            ).format(sql.Identifier(self.schema, table), sql.Literal(srid))
+        ).fetchone()
+        if row is None or row[0] is None:
+            return
+        if max(abs(row[0]), abs(row[2])) > 360 or max(abs(row[1]), abs(row[3])) > 90:
+            raise ToolError(
+                f"The coordinates are not degrees, as EPSG:{srid} needs them; choose"
+                " the coordinate system of the file"
+            )
+
+    def write_ogr(
+        self,
+        data: Table,
+        dest: Path,
+        options: Sequence[str],
+        context: RunContext,
+        *,
+        query: sql.Composable | None = None,
+    ) -> None:
+        """Copy a table, or the result of a query, to a file.
+
+        Args:
+            data: The table; its selected rows are not looked at.
+            dest: The file.
+            options: Options for ``ogr2ogr``, such as the format.
+            context: Gets the warnings of the program.
+            query: Take the result of this query instead of the table.
+        """
+        target, env = self._ogr_target()
+        source = (
+            [f"{self.schema}.{data.table}"]
+            if query is None
+            else ["-sql", query.as_string(None)]
+        )
+        self.run_program(
+            ["ogr2ogr", *options, str(dest), target, *source], context, env=env
+        )
 
     # --- end of the run
 
@@ -584,19 +843,3 @@ def _common_type(types: Sequence[str]) -> str:
     names = {t.removesuffix("M").removeprefix("MULTI") for t in types}
     multi = {_TYPES.get(name, "Geometry") for name in names}
     return multi.pop() if len(multi) == 1 else "Geometry"
-
-
-def unique_name(name: str, taken: set[str]) -> str:
-    """Return a column name that is not taken and not too long."""
-    base = name
-    number = 1
-    name = _shorten(base, 63)
-    while name in taken:
-        number += 1
-        suffix = f"_{number}"
-        name = _shorten(base, 63 - len(suffix)) + suffix
-    return name
-
-
-def _shorten(name: str, size: int) -> str:
-    return name.encode()[:size].decode(errors="ignore")

@@ -14,9 +14,9 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
-from mapviewer.postgis import create_web_index
+from mapviewer.files import layer_argument
+from mapviewer.postgis import create_web_index, ogr_pg_target
 from psycopg import Connection, sql
-from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from psycopg_pool import ConnectionPool
 
 from app.core.config import Settings
@@ -44,24 +44,6 @@ def table_name_for(layer_id: str) -> str:
     return f"vec_{layer_id}"
 
 
-def ogr_pg_target(database_url: str) -> tuple[str, dict[str, str]]:
-    """Build an OGR ``PG:`` datasource string without the password.
-
-    The password is returned separately as ``PGPASSWORD`` so it is passed via
-    the environment rather than being visible in the process list.
-
-    Args:
-        database_url: libpq URL or key/value connection string.
-
-    Returns:
-        ``(pg_datasource, extra_env)``.
-    """
-    params = conninfo_to_dict(database_url)
-    password = params.pop("password", None)
-    env = {"PGPASSWORD": str(password)} if password else {}
-    return f"PG:{make_conninfo('', **params)}", env
-
-
 def first_vector_layer(source: str, *, timeout: float | None = None) -> str:
     """Return the name of the first layer with geometry in a dataset.
 
@@ -83,7 +65,7 @@ def first_vector_layer(source: str, *, timeout: float | None = None) -> str:
     )
     for layer in json.loads(out).get("layers", []):
         if layer.get("geometryFields"):
-            return layer["name"]
+            return layer_argument(layer["name"])
     raise ValueError("Dataset contains no layer with geometry")
 
 

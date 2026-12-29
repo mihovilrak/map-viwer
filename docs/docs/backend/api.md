@@ -274,7 +274,12 @@ Errors are JSON: `{"detail": "..."}`. Saving geometries can add `reason` and
 - **Table:** `.csv`, `.xlsx`, `.ods`, `.dbf`, see [Plain tables](#plain-tables).
 
 A file is only opened as the format its name says. Virtual datasets, which can refer to
-other files, are not accepted.
+other files, are not accepted, and addresses inside a file are never loaded.
+
+The import tools read more: any layer of a file, OpenStreetMap files (`.osm`, `.pbf`),
+Esri ASCII grids and pictures with a world file, and files and services on the web. For the
+web they take the address as a setting. Only `http` and `https` addresses of public servers
+work, also after a redirect, and at most `MAX_UPLOAD_SIZE_BYTES` are loaded.
 
 ## Authentication and rate limiting
 

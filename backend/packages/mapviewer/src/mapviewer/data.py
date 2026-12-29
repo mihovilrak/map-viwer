@@ -6,6 +6,12 @@ import dataclasses
 from pathlib import Path
 from typing import Any, Literal
 
+ID = "fid"
+"""Column of every table with a whole number that identifies the row."""
+
+GEOMETRY = "geom"
+"""Column of layers with the geometry."""
+
 
 @dataclasses.dataclass(slots=True, frozen=True)
 class Table:
@@ -111,3 +117,19 @@ class Report:
     def to_dict(self) -> dict[str, Any]:
         """Return the report as JSON data."""
         return dataclasses.asdict(self)
+
+
+def unique_name(name: str, taken: set[str]) -> str:
+    """Return a column name that is not taken and not too long."""
+    base = name
+    number = 1
+    name = _shorten(base, 63)
+    while name in taken:
+        number += 1
+        suffix = f"_{number}"
+        name = _shorten(base, 63 - len(suffix)) + suffix
+    return name
+
+
+def _shorten(name: str, size: int) -> str:
+    return name.encode()[:size].decode(errors="ignore")
