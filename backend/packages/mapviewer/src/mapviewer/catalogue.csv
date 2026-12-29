@@ -770,18 +770,18 @@ white_balance,White balance,Image processing,Enhance,numpy,numpy.mean|numpy.mult
 decorrelation_stretch,Decorrelation stretch,Image processing,Enhance,numpy,numpy.linalg.eigh,raster,raster,new|export,3,Exaggerates colour differences
 colour_space_conversion,Colour space conversion,Image processing,Enhance,opencv,cv2.cvtColor,raster,raster,new|export,2,"RGB, HSV, Lab and greyscale"
 posterize,Posterize,Image processing,Enhance,numpy,numpy.floor,raster,raster,new|export,3,Fewer tones per band
-box_blur,Box blur,Image processing,Noise filters,opencv,cv2.blur,raster,raster,new|export,2,Simple average
+box_blur,Box blur,Image processing,Noise filters,opencv,cv2.boxFilter,raster,raster,new|export,2,Simple average
 gaussian_blur,Gaussian blur,Image processing,Noise filters,opencv,cv2.GaussianBlur,raster,raster,new|export,1,Soft blur
-median_blur,Median blur,Image processing,Noise filters,opencv,cv2.medianBlur,raster,raster,new|export,1,Removes single bad pixels
-bilateral_filter,Bilateral filter,Image processing,Noise filters,opencv,cv2.bilateralFilter,raster,raster,new|export,1,Smooths but keeps edges
-non_local_means,Non-local means,Image processing,Noise filters,opencv,cv2.fastNlMeansDenoising,raster,raster,new|export,2,Strong noise removal
-wiener_filter,Wiener filter,Image processing,Noise filters,scipy,scipy.signal.wiener,raster,raster,new|export,3,Adapts to local noise
-lee_speckle_filter,Lee speckle filter,Image processing,Noise filters,scipy,scipy.ndimage.uniform_filter,raster,raster,new|export,2,Radar speckle removal
-frost_speckle_filter,Frost speckle filter,Image processing,Noise filters,scipy,scipy.ndimage.generic_filter,raster,raster,new|export,3,Radar speckle with distance weights
+median_blur,Median blur,Image processing,Noise filters,opencv,cv2.medianBlur|numpy.sort,raster,raster,new|export,1,Removes single bad pixels
+bilateral_filter,Bilateral filter,Image processing,Noise filters,numpy,numpy.exp,raster,raster,new|export,1,Smooths but keeps edges
+non_local_means,Non-local means,Image processing,Noise filters,opencv,cv2.boxFilter|numpy.exp,raster,raster,new|export,2,Strong noise removal
+wiener_filter,Wiener filter,Image processing,Noise filters,opencv,cv2.boxFilter,raster,raster,new|export,3,Adapts to local noise
+lee_speckle_filter,Lee speckle filter,Image processing,Noise filters,opencv,cv2.boxFilter,raster,raster,new|export,2,Radar speckle removal
+frost_speckle_filter,Frost speckle filter,Image processing,Noise filters,opencv,cv2.boxFilter|numpy.exp,raster,raster,new|export,3,Radar speckle with distance weights
 mean_shift_filter,Mean shift filter,Image processing,Noise filters,opencv,cv2.pyrMeanShiftFiltering,raster,raster,new|export,2,Flattens similar colours
-remove_stripes,Remove stripes,Image processing,Noise filters,numpy,numpy.fft.fft2,raster,raster,new|export,3,Removes scanner stripes
+remove_stripes,Remove stripes,Image processing,Noise filters,scipy,scipy.ndimage.correlate1d,raster,raster,new|export,3,Removes scanner stripes
 inpaint_gaps,Inpaint gaps,Image processing,Noise filters,opencv,cv2.inpaint,raster,raster,new|export,2,Fills damaged areas
-haze_removal,Haze removal,Image processing,Noise filters,opencv,cv2.erode,raster,raster,new|export,3,Clears hazy images
+haze_removal,Haze removal,Image processing,Noise filters,opencv,cv2.erode|cv2.boxFilter,raster,raster,new|export,3,Clears hazy images
 canny_edges,Canny edges,Image processing,Edges and features,opencv,cv2.Canny,raster,raster,new|export,1,"Thin, connected edges"
 sobel_gradient,Sobel gradient,Image processing,Edges and features,opencv,cv2.Sobel,raster,raster,new|export,2,Strength of change in X and Y
 scharr_gradient,Scharr gradient,Image processing,Edges and features,opencv,cv2.Scharr,raster,raster,new|export,3,More accurate small gradient

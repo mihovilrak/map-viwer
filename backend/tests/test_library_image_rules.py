@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 import rasterio
 from image_files import NAN, Maker, bands, file_context, noise
-from mapviewer import RunContext, ToolError, catalogue, library, tools
+from mapviewer import Raster, RunContext, ToolError, catalogue, library, tools
 from mapviewer.library import _images
 
 library.load()
@@ -29,13 +29,27 @@ AMOUNTS: list[tuple[str, dict[str, Any]]] = [
     ("colour_space_conversion", {"conversion": "RGB to Lab"}),
     ("colour_space_conversion", {"conversion": "RGB to greyscale"}),
     ("posterize", {}),
+    ("box_blur", {}),
+    ("gaussian_blur", {"sigma": 0.8}),
+    ("median_blur", {"radius": 2}),
+    ("median_blur", {"radius": 3}),
+    ("bilateral_filter", {"radius": 2}),
+    ("non_local_means", {"patch": 1, "search": 2}),
+    ("wiener_filter", {}),
+    ("lee_speckle_filter", {"radius": 1}),
+    ("frost_speckle_filter", {}),
+    ("mean_shift_filter", {"radius": 1}),
+    ("remove_stripes", {"width": 2}),
+    ("remove_stripes", {"direction": "columns"}),
+    ("inpaint_gaps", {}),
+    ("haze_removal", {"radius": 1}),
 ]
 """Tools for brightness, that refuse classes, with settings for small images."""
 
 MASKS: list[tuple[str, dict[str, Any]]] = []
 """Tools that also work on masks and classes."""
 
-FILLING: set[str] = set()
+FILLING = {"inpaint_gaps"}
 """Tools that may put values into empty cells."""
 
 ALL = AMOUNTS + MASKS
@@ -53,6 +67,16 @@ def run(tmp_path: Path) -> RunContext:
 @pytest.fixture
 def make(tmp_path: Path) -> Maker:
     return Maker(tmp_path)
+
+
+def attempt(
+    id_: str, raster: Raster, params: dict[str, Any], run: RunContext
+) -> Raster | str:
+    """Run a tool; return the message if it refuses."""
+    try:
+        return tools[id_](raster, **params, context=run)
+    except ToolError as exc:
+        return str(exc)
 
 
 def picture(dtype: str = "uint8", height: int = 23, width: int = 31) -> np.ndarray:
@@ -134,10 +158,9 @@ def test_tiny_images(
     shape: tuple[int, int],
 ) -> None:
     raster = make(noise(3, *shape) + 1, "uint16")
-    try:
-        result = tools[id_](raster, **params, context=run)
-    except ToolError as exc:
-        assert len(str(exc)) > 10
+    result = attempt(id_, raster, params, run)
+    if isinstance(result, str):
+        assert len(result) > 10
     else:
         assert np.isfinite(bands(result)).all()
         assert bands(result).shape[1:] == shape
@@ -149,13 +172,12 @@ def test_constant_images(
     make: Maker, run: RunContext, id_: str, params: dict[str, Any], dtype: str
 ) -> None:
     raster = make(np.full((3, 12, 14), 80), dtype)
-    try:
-        result = bands(tools[id_](raster, **params, context=run))
-    except ToolError as exc:
-        assert "same value" in str(exc)
+    result = attempt(id_, raster, params, run)
+    if isinstance(result, str):
+        assert "same value" in result
     else:
         # Nothing changes in the image, so nothing may appear in the result.
-        assert np.ptp(result, axis=(1, 2)).max() < 1e-9
+        assert np.ptp(bands(result), axis=(1, 2)).max() < 1e-9
 
 
 @pytest.mark.parametrize(("id_", "params"), ALL, ids=_ids(ALL))
@@ -163,10 +185,9 @@ def test_images_without_data(
     make: Maker, run: RunContext, id_: str, params: dict[str, Any]
 ) -> None:
     raster = make(np.full((3, 6, 7), NAN))
-    try:
-        result = tools[id_](raster, **params, context=run)
-    except ToolError as exc:
-        assert "data" in str(exc)
+    result = attempt(id_, raster, params, run)
+    if isinstance(result, str):
+        assert "data" in result
     else:
         assert np.isnan(bands(result)).all()
 

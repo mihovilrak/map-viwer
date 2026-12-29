@@ -47,7 +47,15 @@ from mapviewer.library._raster import (
     open_raster,
     write,
 )
-from mapviewer.library._raster_math import Cells, Window, parse_numbers, windows
+from mapviewer.library._raster_math import (
+    Cells,
+    Window,
+    focal_median,
+    footprint,
+    median_of,
+    parse_numbers,
+    windows,
+)
 from mapviewer.postgis import Workspace
 from mapviewer.tools import Param, Port
 
@@ -659,6 +667,59 @@ def change_filter(cells: Cells, kernel: Any) -> Cells:
     total = _planes(weigh, known)
     share = _planes(weigh, valid.astype(np.float64))
     return np.where(valid, total - known * share, np.nan)
+
+
+def median(cells: Cells, radius: int) -> Cells:
+    """Return the median of the cells with data in a square window.
+
+    Empty cells stay empty. OpenCV is used where it can be, which is much faster.
+    """
+    return _planes(lambda plane: _median(plane, radius), cells)
+
+
+def _median(plane: Cells, radius: int) -> Cells:
+    side = 2 * radius + 1
+    empty = np.isnan(plane)
+    known = np.where(empty, 0, plane)
+    small = to_bytes(known) if radius > 2 else known.astype(np.float32)
+    if min(plane.shape) < side or not np.array_equal(small, known):
+        return focal_median(plane, footprint(radius, "square"))
+    result = cv2.medianBlur(small, side).astype(np.float64)
+    # OpenCV would count the empty cells. All windows with one are done again.
+    near = cv2.dilate(
+        np.pad(empty, radius, constant_values=True).astype(np.uint8),
+        np.ones((side, side), np.uint8),
+    )
+    rows, columns = np.nonzero(trim(near, radius).astype(bool) & ~empty)
+    view = np.lib.stride_tricks.sliding_window_view(
+        np.pad(plane, radius, constant_values=np.nan), (side, side)
+    )
+    step = max(1, 16_000_000 // side**2)
+    for first in range(0, len(rows), step):
+        part = slice(first, first + step)
+        stack = view[rows[part], columns[part]].reshape(-1, side**2).T
+        result[rows[part], columns[part]] = median_of(stack)
+    return np.where(empty, np.nan, result)
+
+
+def extreme(cells: Cells, kernel: Cells, highest: bool) -> Cells:
+    """Return the lowest or highest value with data in a window.
+
+    Args:
+        cells: One or several bands; empty cells stay empty.
+        kernel: Which cells belong to the window, with an odd size.
+        highest: Whether to look for the highest value.
+    """
+    empty = np.isnan(cells)
+    nothing = -np.inf if highest else np.inf
+    function = cv2.dilate if highest else cv2.erode
+
+    def pick(plane: Cells) -> Cells:
+        return function(
+            plane, kernel, borderType=cv2.BORDER_CONSTANT, borderValue=nothing
+        )
+
+    return np.where(empty, np.nan, _planes(pick, np.where(empty, nothing, cells)))
 
 
 def steps_in(radius: int, shape: str) -> list[tuple[int, int]]:
