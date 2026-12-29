@@ -844,24 +844,31 @@ WITH_BANDS = [
 
 @pytest.mark.parametrize(("tool", "setting"), WITH_BANDS)
 def test_the_chosen_band_is_used(tool: Tool, setting: str, lab: Lab) -> None:
-    """The second band of a raster gives the same as a raster with that band only."""
+    """A band gives the same result, whether it is the first or the second one."""
     settings = settings_of(tool)
     if setting in settings or {tool.id, (tool.id, setting)} & set(
         inputs.BANDS_OF_AN_IMAGE
     ):
         return
     ports = [p for p in tool.inputs if p.type == "raster"]
-    named = [p for p in ports if setting.startswith(p.name)]
-    port = ports[0] if setting == "band" else (named or ports[1:])[0]
+    # "zone_band" is the band of "zones"; "band" is that of "raster", or of the first.
+    word = "raster" if setting == "band" else setting.removesuffix("_band")
+    named = [
+        p
+        for p in ports
+        if p.name == word or (setting != "band" and p.name.startswith(word))
+    ]
+    port = (named or (ports if setting == "band" else [*ports[1:], *ports]))[0]
     given = given_to(lab.data, tool, kind_for(lab, tool))
-    single = given[port.name][0] if port.many else given[port.name]
-    alone = lab.data.with_other_bands(single, before=0)
-    second = lab.data.with_other_bands(single, before=1)
-    if port.many:
-        alone, second = [alone, alone], [second, second]
+    alone, second = (
+        [lab.data.with_other_band(r, number=number) for r in given[port.name]]
+        if port.many
+        else lab.data.with_other_band(given[port.name], number=number)
+        for number in (1, 2)
+    )
     one = lab.run(tool, {**given, port.name: alone}, settings)
     other = lab.run(tool, {**given, port.name: second}, {**settings, setting: 2})
-    lab.note("one band", one)
+    lab.note("first band", one)
     lab.note("second band", other)
     if not _same(lab, one, other):
         lab.problems.append(f"another result: {one.error}, {other.error}")
