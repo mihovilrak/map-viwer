@@ -33,7 +33,8 @@ class Settings(pydantic_settings.BaseSettings):
         raster_cache_dir: Directory holding ingested Cloud Optimized GeoTIFFs.
         allow_origins: CORS origins. Accepts a JSON list or a comma-separated
             string in the environment.
-        max_upload_size_bytes: Maximum accepted upload size.
+        max_upload_size_bytes: Maximum accepted upload size, and the most that one
+            tool may load from the web.
         max_zip_members: Maximum number of entries in an uploaded zip archive.
         max_zip_uncompressed_bytes: Maximum total uncompressed size of a zip.
         command_timeout_seconds: Timeout for GDAL/OGR subprocesses, and for each
