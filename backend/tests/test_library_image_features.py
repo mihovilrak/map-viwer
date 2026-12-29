@@ -159,6 +159,20 @@ class TestCorners:
         # Each point is in the middle of a cell.
         np.testing.assert_allclose(found % 1, 0.5)
 
+    @pytest.mark.parametrize("shape", [(4, 5), (60, 80)])
+    @pytest.mark.parametrize("distance", [1e9, 1e15, 1e308])
+    def test_huge_distance(
+        self,
+        make: Maker,
+        context: RunContext,
+        shape: tuple[int, int],
+        distance: float,
+    ) -> None:
+        """This ended the whole server: numbers that are too large crash OpenCV."""
+        raster = make(noise(*shape), "uint8")
+        layer = tools.corner_detection(raster, distance=distance, context=context)
+        assert len(places(context, layer)) == 1
+
     def test_settings(self, make: Maker, context: RunContext) -> None:
         raster = make(noise(60, 60), "uint8")
 
@@ -636,3 +650,22 @@ def test_errors_of_opencv_are_explained() -> None:
         image_features.opencv(),
     ):
         cv2.GaussianBlur(np.zeros((3, 3)), (2, 2), 1)
+
+
+def test_blobs_among_faint_spots(make: Maker, context: RunContext) -> None:
+    """Spots at one level only have outlines, but no points; that mixed up the sizes."""
+    image = disc(60, 90, (30.5, 40.5, 8), low=20)
+    image[4:12, 4:12] = image[4:12, 40:48] = 31  # only the level 25 is in between
+    result = tools.blob_detection(make(image, "uint8"), context=context)
+    [(diameter,)] = rows_of(context, result, "diameter / 10")
+    assert diameter == pytest.approx(16, abs=0.6)
+    # Noise has many spots at one level.
+    tools.blob_detection(make(noise(40, 40), "uint8"), smallest=3, context=context)
+
+
+def test_limits_beyond_the_type(make: Maker, context: RunContext) -> None:
+    raster = make(np.arange(9.0).reshape(3, 3))
+    result = tools.contours_to_polygons(raster, maximum=1e300, context=context)
+    assert rows_of(context, result, "cells") == [(9,)]
+    with pytest.raises(ToolError, match=NOTHING):
+        tools.find_text_areas(raster, largest=1e300, context=context)

@@ -124,7 +124,7 @@ def median_blur(context: RunContext, raster: Raster, radius: int) -> Raster:
 
 
 def _difference(what: str) -> Param:
-    return Param("difference", "number", None, minimum=1e-9, help=what)
+    return Param("difference", "number", None, minimum=1e-9, maximum=1e100, help=what)
 
 
 def _usual(

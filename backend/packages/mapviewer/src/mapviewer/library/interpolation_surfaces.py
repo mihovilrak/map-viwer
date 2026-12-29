@@ -278,6 +278,7 @@ def natural_neighbour(
             "number",
             1,
             minimum=0,
+            maximum=1e100,
             help="How far the surface may be from the points, as the root of the mean"
             " square, in the unit of the values. Larger is smoother",
         ),
