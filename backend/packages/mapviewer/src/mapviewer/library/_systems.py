@@ -10,6 +10,7 @@ can not show become NaN here; they never raise.
 from __future__ import annotations
 
 import dataclasses
+import functools
 import math
 
 import numpy as np
@@ -116,12 +117,17 @@ def is_modern(crs: pyproj.CRS) -> bool:
 # --- moving coordinates
 
 
+@functools.lru_cache(maxsize=1024)
+def _transformer(source: pyproj.CRS, target: pyproj.CRS) -> pyproj.Transformer:
+    """Return a conversion; making one takes much longer than using it."""
+    return pyproj.Transformer.from_crs(source, target, always_xy=True)
+
+
 def _moved(
     source: pyproj.CRS, target: pyproj.CRS, xs: Cells, ys: Cells
 ) -> tuple[Cells, Cells]:
     try:
-        transformer = pyproj.Transformer.from_crs(source, target, always_xy=True)
-        x, y = transformer.transform(xs, ys)
+        x, y = _transformer(source, target).transform(xs, ys)
     except (ProjError, CRSError):
         raise ToolError(
             f"There is no way to convert coordinates from {source.name} to"

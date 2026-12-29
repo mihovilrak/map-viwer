@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import tracemalloc
 from collections.abc import Callable
 from typing import Any
 
@@ -345,3 +346,35 @@ def test_contour_levels_hold_every_value() -> None:
         levels = rm.contour_levels(low, high, interval, float(random.normal()))
         assert levels[0] <= low < levels[1]
         assert levels[-2] <= high < levels[-1]
+
+
+def test_large_circles_need_little_memory() -> None:
+    """There was an array for each width of the circle: gigabytes for real rasters."""
+    cells = np.random.default_rng(1).random((300, 300))
+    halves = rm.footprint(100, "circle")
+    for function in (
+        lambda: rm.window_sum(cells, halves),
+        lambda: rm.focal_extreme(cells, halves, highest=True),
+    ):
+        tracemalloc.start()
+        function()
+        _, peak = tracemalloc.get_traced_memory()
+        tracemalloc.stop()
+        assert peak < 12 * cells.nbytes
+
+
+@pytest.mark.parametrize("base", [0, 7, -1e15, 1e17, 1e308, -1e308])
+def test_contour_levels_with_a_base_far_away(base: float) -> None:
+    """Counting from there never reached the heights."""
+    levels = rm.contour_levels(12, 38, 10, base)
+    assert levels[0] <= 12 < levels[1]
+    assert levels[-2] <= 38 < levels[-1]
+    assert np.diff(levels) == pytest.approx(10)
+    assert (levels[0] - math.fmod(base, 10)) % 10 == pytest.approx(0)
+
+
+def test_infinite_numbers_do_not_fit() -> None:
+    values, outside = rm.to_type(np.array([1.5, math.inf], "float32"), "float32")
+    assert (values[0], outside.tolist()) == (1.5, [False, True])
+    values, outside = rm.to_type(np.array([1.5, 1e300]), "float32")
+    assert (values[0], outside.tolist()) == (1.5, [False, True])

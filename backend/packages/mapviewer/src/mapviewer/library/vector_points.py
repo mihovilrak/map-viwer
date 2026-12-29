@@ -266,7 +266,13 @@ def points_along_lines(
             minimum=0,
             help="Distance from the start of the line",
         ),
-        Param("unit", "choice", "percent", choices=("percent", "metres")),
+        Param(
+            "unit",
+            "choice",
+            "percent",
+            choices=("percent", "metres"),
+            help="What the position is measured in",
+        ),
     ],
 )
 def interpolate_point_on_line(

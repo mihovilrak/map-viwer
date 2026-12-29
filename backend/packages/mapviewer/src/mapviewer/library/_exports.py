@@ -30,7 +30,11 @@ OGR_OPTIONS: dict[str, tuple[str, ...]] = {
     ),
     "shp": ("-f", "ESRI Shapefile", "-lco", "ENCODING=UTF-8"),
     "kml": ("-f", "LIBKML", "-t_srs", "EPSG:4326"),
-    "fgb": ("-f", "FlatGeobuf"),
+    # This format has no lists.
+    "fgb": (
+        *("-f", "FlatGeobuf", "-fieldTypeToString"),
+        "StringList,IntegerList,Integer64List,RealList",
+    ),
 }
 """Options for ``ogr2ogr`` by file format, for formats made from a whole table."""
 

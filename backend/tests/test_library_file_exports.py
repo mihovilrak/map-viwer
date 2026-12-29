@@ -338,3 +338,23 @@ def test_several_layers(
     with zipfile.ZipFile(file.path) as archive:
         found = {tuple(name.rsplit(".", 1)) for name in archive.namelist()}
     assert found == {(name, ending) for name in ("a", "A_2") for ending in endings}
+
+
+def test_lists_in_flatgeobuf(workspace: Workspace, context: RunContext) -> None:
+    """The format has no lists; the export failed because of them."""
+    layer = workspace.create_vector(
+        sql.SQL(
+            "SELECT 'SRID=3765;POINT(1 2)'::geometry AS geom, ARRAY['a', 'č'] AS list"
+        ),
+        srid=3765,
+        name="popis",
+    )
+    file = tools.export_selected_layers([layer], format="FlatGeobuf", context=context)
+    info = subprocess.run(
+        ["ogrinfo", "-al", f"/vsizip/{file.path}/popis.fgb"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    assert "list (String)" in info
+    assert "a,č" in info

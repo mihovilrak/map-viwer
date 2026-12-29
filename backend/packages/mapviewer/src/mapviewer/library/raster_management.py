@@ -37,6 +37,7 @@ from mapviewer.library._raster import (
     open_raster,
     read_shapes,
     store_shapes,
+    turn_of,
     write,
     write_array,
 )
@@ -144,6 +145,19 @@ def clip_raster_by_extent(
 def _window_of_extent(grid: Grid, extent: Sequence[float]) -> Window:
     """Return the cells in an extent of the map."""
     web = CRS.from_epsg(3857)
+    turn = turn_of(grid.crs)
+    if turn is not None:
+        # Longitudes are not converted but calculated, as the raster and the map can go
+        # beyond 180 degrees.
+        width, height = turn_of(web) or 0, 20_037_508.0
+        west, south, east, north = extent
+        limits = [min(max(y, -height), height) for y in (south, north)]
+        if grid.crs != web:
+            _, (south, north) = rasterio.warp.transform(web, grid.crs, [0, 0], limits)
+        found = grid.window_of((west * turn / width, south, east * turn / width, north))
+        if found is None:
+            raise ToolError("The extent is outside of the raster")
+        return found
     try:
         # Only the shared part: the whole world does not fit into every system.
         own = rasterio.warp.transform_bounds(grid.crs, web, *grid.bounds)
@@ -203,7 +217,7 @@ def clip_raster_by_mask_layer(
     """
     ws = Workspace.of(context)
     with open_raster(raster) as reader:
-        shapes = list(read_shapes(ws, mask, reader.grid.crs))
+        shapes = list(read_shapes(ws, mask, reader.grid.crs, grid=reader.grid))
         if not shapes:
             raise ToolError("The mask layer has no features")
         window: Window | None = reader.grid.window
@@ -1034,15 +1048,17 @@ def values_to_nodata(
         raise ToolError("Enter values, a minimum or a maximum")
 
     def change(data: Cells, valid: Cells) -> tuple[Cells, Cells]:
-        if single:
-            wanted = np.array(single)
-            if data.dtype.kind == "f":
-                wanted = wanted.astype(data.dtype)
-            valid = valid & ~np.isin(data, wanted)
-        if minimum is not None:
-            valid = valid & (data >= minimum)
-        if maximum is not None:
-            valid = valid & (data <= maximum)
+        # Limits that are too large for the type become infinite, which is right here.
+        with np.errstate(over="ignore"):
+            if single:
+                wanted = np.array(single)
+                if data.dtype.kind == "f":
+                    wanted = wanted.astype(data.dtype)
+                valid = valid & ~np.isin(data, wanted)
+            if minimum is not None:
+                valid = valid & (data >= minimum)
+            if maximum is not None:
+                valid = valid & (data <= maximum)
         return data, valid
 
     return _change(context, raster, "without values", change, gaps=True)
@@ -1282,7 +1298,7 @@ def remove_small_patches(
         values = data[0].astype(np.int32)
         result = rasterio.features.sieve(
             values,
-            size=size,
+            size=min(size, values.size),
             mask=valid[0].astype(np.uint8),
             connectivity=8 if diagonal else 4,
         ).reshape(values.shape)
@@ -1384,7 +1400,7 @@ def burn_features_into_raster(
         reader.check_band(band)
         shapes = [
             (shape, value if field is None else shape.value)
-            for shape in read_shapes(ws, layer, reader.grid.crs, field)
+            for shape in read_shapes(ws, layer, reader.grid.crs, field, reader.grid)
         ]
         used = [(shape, number) for shape, number in shapes if number is not None]
         if not used:
@@ -1428,7 +1444,7 @@ def burn_features_into_raster(
     outputs=[RESULT],
     params=[
         Param("value", "number", 1, help="Value of all cells"),
-        Param("cell_size", "number", 10, minimum=1e-6, help="Metres"),
+        Param("cell_size", "number", 10, minimum=1e-6, maximum=1e7, help="Metres"),
     ],
 )
 def constant_raster(

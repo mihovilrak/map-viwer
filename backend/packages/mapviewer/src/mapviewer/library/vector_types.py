@@ -18,6 +18,7 @@ from mapviewer.context import RunContext
 from mapviewer.data import Raster, Table, Vector
 from mapviewer.errors import ToolError
 from mapviewer.expressions import identifier
+from mapviewer.library._raster import turn_of
 from mapviewer.library._shapes import (
     GROUP,
     LAYER,
@@ -95,7 +96,13 @@ def collect_to_multipart(
     inputs=[LAYER],
     outputs=[RESULT],
     params=[
-        Param("keep", "choice", "polygons", choices=("points", "lines", "polygons"))
+        Param(
+            "keep",
+            "choice",
+            "polygons",
+            choices=("points", "lines", "polygons"),
+            help="Kind of parts to keep",
+        )
     ],
 )
 def extract_geometry_type(context: RunContext, layer: Vector, keep: str) -> Vector:
@@ -267,7 +274,14 @@ def remove_null_geometries(context: RunContext, layer: Vector) -> Vector:
             0.0,
             help="Height for vertices outside the raster or where it has no data",
         ),
-        Param("factor", "number", 1.0, help="Raster values are multiplied by it"),
+        Param(
+            "factor",
+            "number",
+            1.0,
+            minimum=-1e6,
+            maximum=1e6,
+            help="Raster values are multiplied by it",
+        ),
     ],
 )
 def drape_on_raster(
@@ -324,6 +338,7 @@ def drape_on_raster(
                 )
                 xy = np.frombuffer(xy.tobytes(), "<f8").reshape(-1, 2)
                 x, y = to_raster.transform(xy[:, 0], xy[:, 1])
+                x = _within(np.asarray(x), dataset)
                 z = sample_cells(dataset, band, np.asarray(x), np.asarray(y)) * factor
                 empty = np.isnan(z)
                 without += int(empty.sum())
@@ -432,6 +447,16 @@ def with_heights(
         np.repeat(vertices + 16, 8),
         np.frombuffer(z.astype("<f8").tobytes(), np.uint8),
     ).tobytes()
+
+
+def _within(x: np.ndarray, dataset: DatasetReader) -> np.ndarray:
+    """Move longitudes by whole turns onto a raster that goes from 0 to 360 degrees."""
+    turn = turn_of(dataset.crs)
+    if turn is None:
+        return x
+    west, _, east, _ = dataset.bounds
+    with np.errstate(invalid="ignore"):
+        return np.where((x < west) | (x > east), west + (x - west) % turn, x)
 
 
 def sample_cells(

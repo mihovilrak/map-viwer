@@ -43,7 +43,7 @@ from mapviewer.library._raster_math import (
     windows,
     zone_area,
 )
-from mapviewer.postgis import Workspace, unique_name
+from mapviewer.postgis import WEB_SRID, Workspace, unique_name
 from mapviewer.tools import Param
 
 if TYPE_CHECKING:
@@ -114,6 +114,21 @@ def is_metric(crs: CRS) -> bool:
     )
 
 
+@functools.lru_cache(maxsize=256)
+def turn_of(crs: CRS) -> float | None:
+    """Return the length of the equator in the units of a system: 360 for degrees.
+
+    Coordinates that differ by it are the same place. ``None`` for systems in which that
+    is not so.
+    """
+    if crs.to_epsg() == WEB_SRID:
+        return 40_075_016.685578488
+    projection = _projection(crs)
+    if not projection.is_geographic:
+        return None
+    return math.tau / float(projection.axis_info[0].unit_conversion_factor)
+
+
 def crs_name(crs: CRS) -> str:
     """Return a short name for the log."""
     code = crs.to_epsg()
@@ -181,12 +196,23 @@ class Grid:
         )
 
     def window_of(self, bounds: Sequence[float], margin: int = 0) -> Window | None:
-        """Return the cells that touch a box; ``None`` if it is outside."""
+        """Return the cells that touch a box; ``None`` if it is outside.
+
+        A raster can go from 0 to 360 degrees, and the box from -180 to 180. The part of
+        the box that covers most of the raster counts.
+        """
         west, south, east, north = bounds
         if not all(map(math.isfinite, bounds)):
             return None
         dx, dy = self.size
-        x, _, _, y = self.bounds
+        x, _, x_east, y = self.bounds
+        turn = turn_of(self.crs)
+        if turn is not None:
+            shift = max(
+                (0, -1, 1),
+                key=lambda k: min(east + k * turn, x_east) - max(west + k * turn, x),
+            )
+            west, east = west + shift * turn, east + shift * turn
         # A box that ends on a cell border must not take the next cell along.
         tiny = 1e-6
         top = max(0, math.floor((y - north) / dy + tiny) - margin)
@@ -199,8 +225,13 @@ class Grid:
 
     def positions(self, xs: Cells, ys: Cells) -> tuple[Cells, Cells]:
         """Return row and column positions; 0.5 is the centre of the first."""
-        west, _, _, north = self.bounds
+        west, _, east, north = self.bounds
         dx, dy = self.size
+        turn = turn_of(self.crs)
+        if turn is not None:
+            with np.errstate(invalid="ignore"):
+                moved = west + (xs - west) % turn
+                xs = np.where((xs < west) | (xs > east), moved, xs)
         return (north - ys) / dy, (xs - west) / dx
 
     def centres(self, rows: Cells, columns: Cells) -> tuple[Cells, Cells]:
@@ -349,9 +380,13 @@ class Reader:
         colormap: Colour table of the first band, if there is one.
     """
 
-    def __init__(self, dataset: Any, view: Any, grid: Grid, name: str) -> None:
+    def __init__(
+        self, dataset: Any, views: Sequence[Any], grid: Grid, name: str
+    ) -> None:
         """Use :func:`open_raster`."""
+        view = views[0]
         self._view = view
+        self._others = views[1:]
         self.name = name
         self.grid = grid
         self.own_grid = _regular(dataset)
@@ -421,12 +456,22 @@ class Reader:
             The values and whether they are valid, each by band, row and column.
         """
         bands = list(self.bands if bands is None else bands)
+        data, valid = self._raw(self._view, window, bands)
+        for view in self._others:
+            if valid.all():
+                break
+            more, good = self._raw(view, window, bands)
+            np.copyto(data, more, where=good & ~valid)
+            valid |= good
+        return data, valid
+
+    def _raw(self, view: Any, window: Window, bands: list[int]) -> tuple[Cells, Cells]:
         area = ((window[0], window[1]), (window[2], window[3]))
         try:
-            data = self._view.read(bands, window=area)
-            valid = self._view.read_masks(bands, window=area) != 0
+            data = view.read(bands, window=area)
+            valid = view.read_masks(bands, window=area) != 0
             if self.alpha is not None:
-                valid &= self._view.read(self.alpha, window=area) > 0
+                valid &= view.read(self.alpha, window=area) > 0
         except RasterioError as exc:
             raise ToolError(f"{self.name} cannot be read: {exc}") from exc
         if data.dtype.kind == "f":
@@ -512,6 +557,8 @@ class Reader:
     @property
     def covers(self) -> Window:
         """The part of the grid in which the file has cells."""
+        if self._others:
+            return self.grid.window
         own, bounds = self.own_grid, self.own_grid.bounds
         if own.crs != self.grid.crs:
             try:
@@ -533,6 +580,36 @@ class Reader:
             context.check_cancelled()
             totals.add(self.read(band, window))
         return totals
+
+
+_THOROUGH = {"SAMPLE_GRID": "YES", "SAMPLE_STEPS": "ALL", "SOURCE_EXTRA": 2}
+"""Look at all cells to find out which part of the file is needed. Usually some on the
+edges are enough, but not if a jump in the coordinates is among them."""
+
+
+def _shifts(own: Grid, wanted: Grid) -> list[float]:
+    """Return how far a raster has to be moved to be found by every cell of a grid.
+
+    Conversions give longitudes from -180 to 180. Rasters that go from 0 to 360, or
+    cross the 180th meridian, are therefore also read one turn further west or east.
+    """
+    turn = turn_of(own.crs)
+    if turn is None:
+        return [0.0]
+    west, _, east, _ = own.bounds
+    if own.crs == wanted.crs:
+        low, _, high, _ = wanted.bounds
+    else:
+        low, high = -turn / 2, turn / 2
+        if turn_of(wanted.crs) == turn:
+            low, high = min(low, wanted.bounds[0]), max(high, wanted.bounds[2])
+    tiny = 1e-9 * turn
+    shifts = [0.0]
+    for number in (-1, 1, -2, 2):
+        shift = number * turn
+        if min(high, east + shift) - max(low, west + shift) > tiny:
+            shifts.append(shift)
+    return shifts
 
 
 @contextlib.contextmanager
@@ -560,26 +637,32 @@ def open_raster(
             own = Grid(dataset.crs, t, dataset.width, dataset.height)
             regular = _regular(dataset)
             wanted = grid or regular
-            view = dataset
+            views = [dataset]
             if own.transform != regular.transform or not wanted.matches(regular):
                 kinds = dataset.colorinterp
                 if kinds[0] == ColorInterp.palette and resampling != "mode":
                     resampling = "nearest"
-                view = stack.enter_context(
-                    WarpedVRT(
-                        dataset,
-                        crs=wanted.crs,
-                        transform=wanted.transform,
-                        width=wanted.width,
-                        height=wanted.height,
-                        resampling=Resampling[resampling],
-                        add_alpha=dataset.nodata is None
-                        and ColorInterp.alpha not in kinds,
+                shifts = _shifts(regular, wanted)
+                views = [
+                    stack.enter_context(
+                        WarpedVRT(
+                            dataset,
+                            src_transform=Affine(t.a, t.b, t.c + shift, t.d, t.e, t.f),
+                            crs=wanted.crs,
+                            transform=wanted.transform,
+                            width=wanted.width,
+                            height=wanted.height,
+                            resampling=Resampling[resampling],
+                            add_alpha=dataset.nodata is None
+                            and ColorInterp.alpha not in kinds,
+                            **(_THOROUGH if len(shifts) > 1 else {}),
+                        )
                     )
-                )
+                    for shift in shifts
+                ]
             else:
                 wanted = regular
-            reader = Reader(dataset, view, wanted, name)
+            reader = Reader(dataset, views, wanted, name)
         except RasterioError as exc:
             raise ToolError(f"{name} cannot be read: {exc}") from exc
         yield reader
@@ -911,8 +994,55 @@ def layer_crs(layer: Vector) -> CRS:
         ) from None
 
 
+def _shifted(geometry: dict[str, Any], shift: float) -> dict[str, Any]:
+    """Return a geometry in GeoJSON further to the east."""
+
+    def moved(part: Any) -> Any:
+        if part and isinstance(part[0], int | float):
+            return [part[0] + shift, *part[1:]]
+        return [moved(inner) for inner in part]
+
+    if geometry["type"] == "GeometryCollection":
+        parts = [_shifted(part, shift) for part in geometry["geometries"]]
+        return {**geometry, "geometries": parts}
+    return {**geometry, "coordinates": moved(geometry["coordinates"])}
+
+
+def _on_grid(geometry: dict[str, Any], grid: Grid) -> dict[str, Any]:
+    """Move a geometry to where a raster that goes beyond 180 degrees has it.
+
+    It is there twice if the raster ends in the middle of it.
+    """
+    turn = turn_of(grid.crs)
+    if turn is None:
+        return geometry
+    west, _, east, _ = rasterio.features.bounds(geometry)
+    low, _, high, _ = grid.bounds
+    shifts = [
+        shift
+        for shift in (0.0, -turn, turn)
+        if west + shift <= high and east + shift >= low
+    ]
+    if not any(shifts):
+        return geometry
+    copies = [_shifted(geometry, shift) if shift else geometry for shift in shifts]
+    if len(copies) == 1:
+        return copies[0]
+    kind = geometry["type"]
+    if kind == "GeometryCollection":
+        return {"type": kind, "geometries": copies}
+    if kind.startswith("Multi"):
+        parts = [part for copy in copies for part in copy["coordinates"]]
+        return {"type": kind, "coordinates": parts}
+    return {"type": f"Multi{kind}", "coordinates": [c["coordinates"] for c in copies]}
+
+
 def read_shapes(
-    ws: Workspace, layer: Vector, crs: CRS, field: str | None = None
+    ws: Workspace,
+    layer: Vector,
+    crs: CRS,
+    field: str | None = None,
+    grid: Grid | None = None,
 ) -> Iterator[Shape]:
     """Read features one by one, by id.
 
@@ -921,6 +1051,7 @@ def read_shapes(
         layer: The layer; only selected features are read.
         crs: Coordinate system to convert to.
         field: Number field to read as :attr:`Shape.value`.
+        grid: Raster on which they are used; it can go beyond 180 degrees.
 
     Raises:
         ToolError: If the field does not hold numbers.
@@ -942,8 +1073,13 @@ def read_shapes(
             rows = conn.execute(query, {"last": last}).fetchall()
         for fid, text, number in rows:
             geometry = json.loads(text)
+            if geometry["type"].startswith("Multi"):
+                filled = [part for part in geometry["coordinates"] if part]
+                geometry["coordinates"] = filled
             if source != crs:
                 geometry = rasterio.warp.transform_geom(source, crs, geometry)
+            if grid is not None:
+                geometry = _on_grid(geometry, grid)
             yield Shape(fid, geometry, rasterio.features.bounds(geometry), number)
         if len(rows) < 2000:
             return
@@ -1314,7 +1450,7 @@ def read_tracks(
     skipped = 0
     crs = layer_crs(layer)
     for shape in read_shapes(ws, layer, crs):
-        parts = shape.geometry["coordinates"]
+        parts = shape.geometry.get("coordinates")  # collections have none
         kind = shape.geometry["type"]
         if kind == "MultiLineString" and len(parts) == 1:
             parts = parts[0]

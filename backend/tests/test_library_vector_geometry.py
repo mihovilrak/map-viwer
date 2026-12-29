@@ -237,3 +237,25 @@ def test_wrong_settings(make_vector: MakeVector, context: RunContext) -> None:
         tools.multi_ring_buffer(points, distances="near", context=context)
     with pytest.raises(ToolError, match="does not hold dates"):
         tools.build_tracks_from_points(points, time_field="name", context=context)
+
+
+def test_single_sided_buffer_of_lines_with_heights(
+    workspace: Workspace, make_vector: MakeVector, context: RunContext
+) -> None:
+    layer = make_vector("LINESTRING Z (0 0 1, 100 0 2)")
+    result = tools.single_sided_buffer(layer, distance=5, context=context)
+    assert read_rows(workspace, result, "ST_Area(geom), ST_NDims(geom)") == approx(
+        [(500, 2)]
+    )
+
+
+def test_wedges_of_points_with_an_empty_part(
+    workspace: Workspace, make_vector: MakeVector, context: RunContext
+) -> None:
+    layer = make_vector("MULTIPOINT(0 0, EMPTY, 1000 0)")
+    result = tools.wedge_buffer(layer, radius=10, width=90, context=context)
+    [(parts, area)] = read_rows(
+        workspace, result, "ST_NumGeometries(geom), ST_Area(geom)"
+    )
+    assert parts == 2
+    assert area == pytest.approx(2 * 25 * math.pi, rel=0.001)

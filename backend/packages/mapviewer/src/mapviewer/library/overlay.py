@@ -641,7 +641,13 @@ def remove_covered(
     outputs=[r.RESULT],
     params=[
         Param("priority_field", "field", help="Field that decides which polygon wins"),
-        Param("wins", "choice", "highest", choices=("highest", "lowest")),
+        Param(
+            "wins",
+            "choice",
+            "highest",
+            choices=("highest", "lowest"),
+            help="Which priority stays on top where features overlap",
+        ),
     ],
 )
 def flatten_overlaps_by_priority(

@@ -65,7 +65,13 @@ _MANY_VALUES = 1_000_000
     inputs=[Port("rasters", "raster", many=True, help="The first one sets the cells")],
     outputs=[Port("result", "raster")],
     params=[
-        Param("statistic", "choice", "mean", choices=CELL_STATISTICS),
+        Param(
+            "statistic",
+            "choice",
+            "mean",
+            choices=CELL_STATISTICS,
+            help="What to calculate from the values at the same place",
+        ),
         BAND,
         Param(
             "skip_empty",
@@ -234,7 +240,7 @@ def _zone_statistics(
 
 
 def _polygons(ws: Workspace, zones: Vector, reader: Reader) -> Iterator[Shape]:
-    for shape in read_shapes(ws, zones, reader.grid.crs):
+    for shape in read_shapes(ws, zones, reader.grid.crs, grid=reader.grid):
         if shape.geometry["type"] not in ("Polygon", "MultiPolygon"):
             raise ToolError(f"Feature {shape.fid} is not a polygon")
         yield shape
@@ -574,6 +580,7 @@ def cross_tabulate_rasters(
             "choice",
             "square metres",
             choices=("square metres", "hectares", "cells"),
+            help="Unit of the areas in the table",
         ),
     ],
 )
@@ -689,8 +696,22 @@ def _plain(value: float | None) -> float | None:
             "band", "integer", None, minimum=1, help="Number of the band; empty for all"
         ),
         Param("classes", "integer", 50, minimum=2, maximum=1000, help="Number of bars"),
-        Param("minimum", "number", None, help="Empty for the lowest value"),
-        Param("maximum", "number", None, help="Empty for the highest value"),
+        Param(
+            "minimum",
+            "number",
+            None,
+            minimum=-1e300,
+            maximum=1e300,
+            help="Empty for the lowest value",
+        ),
+        Param(
+            "maximum",
+            "number",
+            None,
+            minimum=-1e300,
+            maximum=1e300,
+            help="Empty for the highest value",
+        ),
     ],
 )
 def raster_histogram(
@@ -832,7 +853,17 @@ def count_values(
     "Raster surface volume",
     inputs=[Port("raster", "raster", help="Heights in metres")],
     outputs=[REPORT],
-    params=[BAND, Param("level", "number", 0, help="Height of the level, in metres")],
+    params=[
+        BAND,
+        Param(
+            "level",
+            "number",
+            0,
+            minimum=-1e9,
+            maximum=1e9,
+            help="Height of the level, in metres",
+        ),
+    ],
 )
 def raster_surface_volume(
     context: RunContext, raster: Raster, band: int, level: float

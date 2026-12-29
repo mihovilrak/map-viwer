@@ -164,6 +164,9 @@ class TestTool:
         (Param("p", "extent"), [0, 0, 1, 1], [1, 0, 0, 1]),
         (Param("p", "extent"), [0, 0, 1, 1], None),
         (Param("p", "number", maximum=5), 5, 6),
+        (Param("p", "integer"), 2**63 - 1, 2**63),
+        (Param("p", "text"), "č 'x' %", "a\0b"),
+        (Param("p", "expression"), "1 + 1", "'\0'"),
     ],
 )
 def test_param_kinds(param: Param, good: Any, bad: Any) -> None:

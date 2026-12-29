@@ -25,6 +25,7 @@ from mapviewer.library._fields import (
     SEED,
     Rows,
     as_text,
+    check_size,
     new_field,
     numbers,
     overwrite,
@@ -527,7 +528,7 @@ def percentile_rank(
 
 
 # Kind of unit, factor to the first unit of the kind, and offset.
-_UNITS: dict[str, tuple[str, float, float]] = {
+UNITS: dict[str, tuple[str, float, float]] = {
     "metres": ("length", 1, 0),
     "millimetres": ("length", 0.001, 0),
     "centimetres": ("length", 0.01, 0),
@@ -589,14 +590,14 @@ _UNITS: dict[str, tuple[str, float, float]] = {
             "from_unit",
             "choice",
             "metres",
-            choices=tuple(_UNITS),
+            choices=tuple(UNITS),
             help="Unit of the values now",
         ),
         Param(
             "to_unit",
             "choice",
             "feet",
-            choices=tuple(_UNITS),
+            choices=tuple(UNITS),
             help="Unit of the result",
         ),
         overwrite(),
@@ -615,8 +616,8 @@ def unit_conversion(
     Lengths, areas, volumes, mass, speed, temperature, angles, time and pressure
     are supported. A foot is the international foot of 0.3048 m.
     """
-    kind, factor, offset = _UNITS[from_unit]
-    to_kind, to_factor, to_offset = _UNITS[to_unit]
+    kind, factor, offset = UNITS[from_unit]
+    to_kind, to_factor, to_offset = UNITS[to_unit]
     if kind != to_kind:
         raise ToolError(f"{from_unit} ({kind}) cannot become {to_unit} ({to_kind})")
     t = Rows(context, rows)
@@ -977,6 +978,7 @@ def natural_breaks(
         classes = len(found)
     context.progress(0.3)
     values = [v for v, _ in found]
+    check_size(values)
     limits = natural_limits(values, [n for _, n in found], classes)
     if sampled:
         # Other rows can lie in the gap, so the limit is put in its middle.

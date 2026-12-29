@@ -45,6 +45,10 @@ REQUIRED: Any = type("Required", (), {"__repr__": lambda _self: "REQUIRED"})()
 """Default of a parameter that has to be given."""
 
 
+_LARGEST = 2**63 - 1
+"""Largest whole number that a database can store."""
+
+
 def accepts(input_type: str, output_type: str) -> bool:
     """Whether an output can be connected to an input.
 
@@ -128,6 +132,8 @@ class Param:
             case _:
                 if not isinstance(value, str):
                     raise ToolError(f"{self.name}: expected text")
+                if "\0" in value:
+                    raise ToolError(f"{self.name}: contains an invalid character")
         return value
 
     def _check_number(self, value: Any) -> float | int:
@@ -144,6 +150,8 @@ class Param:
             raise ToolError(f"{self.name}: must be at least {self.minimum:g}")
         if self.maximum is not None and value > self.maximum:
             raise ToolError(f"{self.name}: must be at most {self.maximum:g}")
+        if whole and abs(value) > _LARGEST:
+            raise ToolError(f"{self.name}: the number is too large")
         return int(value) if whole else float(value)
 
     def _check_extent(self, value: Any) -> tuple[float, ...]:

@@ -16,7 +16,7 @@ from psycopg import sql
 from mapviewer.context import RunContext
 from mapviewer.data import Report, ReportTable, Table
 from mapviewer.errors import ToolError
-from mapviewer.library._fields import REPORT, ROWS, Rows, plain
+from mapviewer.library._fields import REPORT, ROWS, Rows, check_size, plain
 from mapviewer.tools import Param, tools
 
 X = Param("x_field", "field", help="Field with the first values")
@@ -453,6 +453,7 @@ def _series(
     if len(found) < 4:
         raise ToolError("At least four rows with values are needed")
     data = np.array(found, dtype=float)
+    check_size(data.ravel())
     return data[:, 0], data[:, 1]
 
 

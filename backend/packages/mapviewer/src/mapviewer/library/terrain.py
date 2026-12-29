@@ -45,6 +45,8 @@ FACTOR = Param(
     "height_factor",
     "number",
     1,
+    minimum=-1e6,
+    maximum=1e6,
     help="Turns heights into metres: 0.3048 if they are in feet; larger numbers"
     " exaggerate the relief",
 )
@@ -104,7 +106,13 @@ ALGORITHM = Param(
     outputs=[RESULT],
     params=[
         BAND,
-        Param("unit", "choice", "degrees", choices=("degrees", "percent")),
+        Param(
+            "unit",
+            "choice",
+            "degrees",
+            choices=("degrees", "percent"),
+            help="100 percent is 45 degrees",
+        ),
         FACTOR,
         ALGORITHM,
     ],
@@ -550,7 +558,8 @@ def contours(
         between: Leave out lines with these values, and those beyond them.
     """
     _limits(context, raster, band, interval)
-    options = ["-i", repr(interval), "-off", repr(base), "-a", "height"]
+    offset = math.fmod(base, interval)
+    options = ["-i", repr(interval), "-off", repr(offset), "-a", "height"]
     rows = _contours(context, raster, band, options)
     with open_raster(raster) as reader:
         crs = reader.grid.crs
@@ -785,6 +794,7 @@ TARGET = Param(
             "number",
             10_000,
             minimum=1,
+            maximum=1e8,
             help="How far to look, in metres",
         ),
     ],
@@ -814,6 +824,9 @@ def viewshed(
         raise ToolError(f"{len(found.fids)} points are too many; select up to 100")
     seen = np.zeros((grid.height, grid.width), bool)
     used = 0
+    # The program reserves memory for the whole distance.
+    diagonal = math.hypot(grid.width * grid.size[0], grid.height * grid.size[1])
+    reach = min(maximum_distance, diagonal + 2 * max(grid.size))
     with open_raster(source) as reader:
         for number, cell in enumerate(found.cells(grid).tolist()):
             context.progress(0.3 + 0.6 * number / len(found.fids))
@@ -840,7 +853,7 @@ def viewshed(
                     "-tz",
                     repr(target_height),
                     "-md",
-                    repr(maximum_distance),
+                    repr(reach),
                     "-vv",
                     "1",
                     "-iv",
@@ -866,6 +879,13 @@ def viewshed(
                 ):
                     raise ToolError("gdal_viewshed returned an unexpected extent")
                 seen[area[0] : area[1], area[2] : area[3]] |= data
+            # Nothing is between the point and the cells next to it, but some versions
+            # of the program say that those above and below are hidden.
+            top, left = max(0, row - 1), max(0, column - 1)
+            next_to = seen[top : row + 2, left : column + 2]
+            across = (np.arange(next_to.shape[1]) + left - column) * grid.size[0]
+            down = (np.arange(next_to.shape[0]) + top - row) * grid.size[1]
+            next_to |= np.hypot(across, down[:, None]) <= reach
             path.unlink()
         if not used:
             raise ToolError("No point is on a cell with a height")

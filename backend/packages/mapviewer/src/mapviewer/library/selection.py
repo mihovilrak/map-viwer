@@ -441,7 +441,13 @@ def random_selection_within_groups(
     outputs=[SELECTED],
     params=[
         Param("field", "field", help="Field to compare"),
-        Param("value", "choice", "maximum", choices=("minimum", "maximum")),
+        Param(
+            "value",
+            "choice",
+            "maximum",
+            choices=("minimum", "maximum"),
+            help="Which end of the values to select",
+        ),
         Param("group_field", "field", None, help="Search within each of its values"),
     ],
 )
