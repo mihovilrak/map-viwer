@@ -525,7 +525,7 @@ def given_to(
         tool: The tool.
         kind: Kind of layer for the first input.
         changed: Variant of the data by input.
-        extra: More text fields for the first input.
+        extra: More text fields for all layers and tables.
         odd: Give the fields odd names.
     """
     try:
@@ -537,9 +537,7 @@ def given_to(
         source = sources[port.name]
         if changed and port.name in changed:
             source = Source(source.kind, changed[port.name])
-        given[port.name] = data.get(
-            port, source, extra if number == 0 else (), number, odd=odd
-        )
+        given[port.name] = data.get(port, source, extra, number, odd=odd)
     return given
 
 
@@ -875,7 +873,8 @@ def _with(
     tool: Tool, name: str, value: Any, settings: Mapping[str, Any]
 ) -> dict[str, Any]:
     names = inputs.field_names()
-    more = inputs.TOGETHER.get((tool.id, name, value), {})
+    together = inputs.TOGETHER
+    more = together.get((tool.id, name, value)) or together.get((None, name, value), {})
     return {
         **settings,
         name: value,

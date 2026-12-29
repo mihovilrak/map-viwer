@@ -87,7 +87,7 @@ COLUMNS: dict[str, tuple[str, list[Any]]] = {
     "geohash": ("text", ["u24", "u2", "u24q", "u25", "u26", "u27", "u28", "u29"]),
     "bearing": ("double precision", [0, 90, 45, 180, 270, 10, 359, 123]),
     "length": ("double precision", [10, 20, 5, 12, 40, 1, 7, 33]),
-    "oneway": ("text", ["yes", "no", "yes", "-1", None, "yes", "no", "yes"]),
+    "oneway": ("text", ["yes", "yes", "yes", None, "-1", "-1", "-1", "yes"]),
     "low": ("double precision", [0, 5, 10, 1, 2, 3, 4, 5]),
     "high": ("double precision", [5, 10, 40, 9, 12, 13, 44, 15]),
 }
@@ -182,9 +182,9 @@ lines with one part that do not touch each other."""
 SHAPES["streets"] = [
     f"LINESTRING{_path(start, end)}"
     for start, end in (
-        *(((0, 0), (100, 0)), ((100, 0), (200, 0)), ((200, 0), (200, 100))),
-        *(((100, 0), (100, 100)), ((100, 100), (200, 100)), ((0, 0), (0, 100))),
-        *(((0, 100), (100, 100)), ((200, 100), (300, 100))),
+        *(((0, 0), (100, 0)), ((100, 0), (213, 0)), ((213, 0), (207, 90))),
+        *(((100, 0), (104, 90)), ((104, 90), (207, 90)), ((0, 0), (0, 90))),
+        *(((0, 90), (104, 90)), ((150, 0), (155, 130))),
     )
 ]
 SHAPES["one point"] = SHAPES["points"][:1]
@@ -192,7 +192,8 @@ SHAPES["two points"] = SHAPES["points"][:2]
 SHAPES["many points"] = [
     f"POINT{_path((i * 37 % 300, i * i * 7 % 211))}" for i in range(30)
 ]
-"""Layers for networks and surfaces. "streets" form two blocks and a dead end."""
+"""Layers for networks and surfaces. "streets" form two blocks, and a street that
+starts in the middle of another one and crosses a second one."""
 
 INVALID: dict[str, list[str]] = {
     "points": [
@@ -383,6 +384,7 @@ EXTENT = (1_836_828.0, 5_643_641.0, 1_837_111.0, 5_643_783.0)
 """200 by 100 m, 40 m from the south-west corner of the layers, in EPSG:3857."""
 _POINT = "'POINT(' || \"{x:s}\" || ' ' || \"{y:s}\" || ')'"
 
+ONE_WAY = {"direction_field": "{oneway}"}
 NAMES = {"field": "{name}", "other_field": "{name}"}
 
 SETTINGS: dict[str, dict[str, Any]] = {
@@ -556,8 +558,13 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "dot_density": {"amount_per_dot": 1},
     "geometry_by_expression": {"wkt": _POINT},
     "indicator_kriging": {"limit": 5},
-    "isochrone_contours": {"interval": 50},
-    "one_way_dead_ends": {"direction_field": "{oneway}"},
+    "isochrone_contours": {**ONE_WAY, "interval": 50},
+    "one_way_dead_ends": ONE_WAY,
+    "service_area_lines": {**ONE_WAY, "limits": "150"},
+    "service_area_polygons": {**ONE_WAY, "limits": "150"},
+    "closest_facility": ONE_WAY,
+    "location_allocation": ONE_WAY,
+    "assign_points_to_facilities": {**ONE_WAY, "capacity": 5},
     "correct_lens_distortion": {"k1": 0.1},
     "georeference_image": {
         "points": f"0, 0, {X}, {Y + 2000}; 200, 0, {X + 2000}, {Y + 2000};"
@@ -638,6 +645,8 @@ INPUTS: dict[str, dict[str, str]] = {
     "bivariate_spline": {"points": "many points"},
     "regression_kriging": {"points": "many points"},
     "alternative_paths": {"points": "two points"},
+    "closest_facility": {"facilities": "two points"},
+    "assign_points_to_facilities": {"facilities": "two points"},
     "maximum_flow": {"points": "two points"},
     "import_dxf": {"file": "lines.dxf"},
     "import_gpx": {"file": "trip.gpx"},
@@ -669,7 +678,17 @@ PORTS: dict[tuple[str, str], str] = {
 }
 """Test data by the type and name of an input."""
 
-TOGETHER: dict[tuple[str, str, Any], dict[str, Any]] = {
+TOGETHER: dict[tuple[str | None, str, Any], dict[str, Any]] = {
+    # For all tools with these settings.
+    (None, "cost", "time"): {"default_speed": 50},
+    (None, "cost", "field"): {"cost_field": "{whole}"},
+    (None, "cost_field", "whole"): {"cost": "field"},
+    ("isochrone_contours", "cost", "time"): {"default_speed": 1, "interval": 0.5},
+    ("isochrone_contours", "cost", "field"): {
+        "cost_field": "{whole}",
+        "interval": 1,
+    },
+    ("isochrone_contours", "cost_field", "whole"): {"cost": "field", "interval": 1},
     ("rotate", "around", "point"): {"x": X, "y": Y},
     ("scale", "around", "point"): {"x": X, "y": Y},
     ("fill_empty_values", "fill_with", "other field"): {"other_field": "{whole}"},
@@ -690,7 +709,7 @@ TOGETHER: dict[tuple[str, str, Any], dict[str, Any]] = {
     },
     ("cloud_mask_from_quality_band", "kind", "other: list of bits"): {"numbers": "1"},
 }
-"""Settings that a choice of another setting needs."""
+"""Settings that a choice of another setting needs, by tool, setting and value."""
 
 for _tool, _field in (
     ("cross_table", "value_field"),
@@ -706,6 +725,10 @@ for _unit, (_kind, *_) in UNITS.items():
     TOGETHER["unit_conversion", "to_unit", _unit] = {"from_unit": _same}
 
 NEEDS_OTHER_DATA: dict[tuple[str, str], str] = {
+    ("alternative_paths", "connect"): "with line ends only, parts are not connected",
+    ("round_trip", "connect"): "with line ends only, parts are not connected",
+    ("round_trip", "direction_field"): "one street has no way back",
+    ("maximum_flow", "connect"): "with line ends only, parts are not connected",
     ("import_from_url", "format"): "the test server has GeoJSON, CSV and GPX only",
     ("time_series_chart", "period"): "the dates are too far apart for minutes",
     ("import_vector_file", "encoding"): "only for Shapefiles",
@@ -731,6 +754,7 @@ NO_EFFECT: dict[tuple[str, str], str] = {
     ("line_of_sight", "curvature"): "the lines are too short",
     ("fast_simplify", "keep_small"): "no shape disappears",
     ("concave_hull", "holes"): "there are no holes",
+    ("origin_and_destination_matrix", "keep_unreachable"): "all can be reached",
     ("merge_lines", "keep_direction"): "all lines go the same way",
 }
 """Settings that change nothing with the test data, and why. The tests of the tool have
@@ -752,6 +776,7 @@ UNITS_OF_THE_LAYER: dict[str, str] = {
         ("transects", "points_along_lines", "regular_points_in_polygons"),
         "some places are exactly at the end of a line, or on a border",
     ),
+    "isochrone_contours": "the cells are at other places",
     "create_stationing": "0 degrees can also be 359",
 }
 """Tools that measure differently in a layer in degrees, and why."""
