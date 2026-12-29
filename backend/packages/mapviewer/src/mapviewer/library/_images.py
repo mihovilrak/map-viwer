@@ -31,6 +31,7 @@ from typing import Any
 
 import cv2
 import numpy as np
+import rasterio.features
 from scipy import ndimage
 
 from mapviewer.context import RunContext
@@ -42,6 +43,7 @@ from mapviewer.library._raster import (
     Grid,
     Layout,
     Reader,
+    cell_areas,
     keep_layout,
     metres_per_unit,
     named,
@@ -878,3 +880,35 @@ def cell_metres(grid: Grid) -> tuple[float, float]:
     east, north = metres_per_unit(grid)
     dx, dy = grid.size
     return dx * east, dy * north
+
+
+def shape_polygons(
+    labels: Cells, grid: Grid, *, holes: bool = True
+) -> Iterator[tuple[dict[str, Any], int]]:
+    """Draw the outline of each group of cells with the same number.
+
+    The outlines follow the edges of the cells. 0 is left out. Cells that touch only
+    at a corner give polygons of their own.
+
+    Args:
+        labels: Whole numbers.
+        grid: Position of the cells.
+        holes: Whether the holes of the polygons are kept.
+    """
+    shapes = rasterio.features.shapes(
+        labels.astype(np.int32),
+        mask=labels != 0,
+        connectivity=4,
+        transform=grid.transform,
+    )
+    for geometry, label in shapes:
+        if not holes:
+            geometry = {**geometry, "coordinates": geometry["coordinates"][:1]}
+        yield geometry, int(label)
+
+
+def true_areas(labels: Cells, count: int, grid: Grid) -> Cells:
+    """Return the square metres of the cells with each number from 1."""
+    rows, columns = np.nonzero(labels)
+    found = np.bincount(labels[rows, columns], cell_areas(grid)[rows], count + 1)
+    return found[1:]

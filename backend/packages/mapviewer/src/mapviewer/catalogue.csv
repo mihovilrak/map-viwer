@@ -787,12 +787,12 @@ sobel_gradient,Sobel gradient,Image processing,Edges and features,opencv,cv2.fil
 scharr_gradient,Scharr gradient,Image processing,Edges and features,opencv,cv2.filter2D,raster,raster,new|export,3,More accurate directions
 laplacian,Laplacian,Image processing,Edges and features,opencv,cv2.filter2D,raster,raster,new|export,2,Second derivative
 difference_of_gaussians,Difference of Gaussians,Image processing,Edges and features,opencv,cv2.GaussianBlur,raster,raster,new|export,3,Edges at one scale
-corner_detection,Corner detection,Image processing,Edges and features,opencv,cv2.goodFeaturesToTrack,raster,vector,new|export,2,Strong corners as points
+corner_detection,Corner detection,Image processing,Edges and features,opencv,cv2.goodFeaturesToTrackWithQuality,raster,vector,new|export,2,Strong corners as points
 keypoints_orb,Keypoints (ORB),Image processing,Edges and features,opencv,cv2.ORB_create,raster,vector,new|export,3,Distinctive points
-line_detection,Line detection,Image processing,Edges and features,opencv,cv2.HoughLinesP,raster,vector,new|export,1,Straight lines as vectors
+line_detection,Line detection,Image processing,Edges and features,opencv,cv2.Canny|cv2.HoughLinesP,raster,vector,new|export,1,Straight lines as vectors
 circle_detection,Circle detection,Image processing,Edges and features,opencv,cv2.HoughCircles,raster,vector,new|export,2,Round objects such as tanks
 blob_detection,Blob detection,Image processing,Edges and features,opencv,cv2.SimpleBlobDetector_create,raster,vector,new|export,2,Compact spots such as trees
-contours_to_polygons,Contours to polygons,Image processing,Edges and features,opencv,cv2.findContours,raster,vector,new|export,1,Outlines of a mask
+contours_to_polygons,Contours to polygons,Image processing,Edges and features,rasterio,rasterio.features.shapes,raster,vector,new|export,1,Outlines of a mask
 template_matching,Template matching,Image processing,Edges and features,opencv,cv2.matchTemplate,raster|raster,vector,new|export,2,Finds copies of a small image
 find_text_areas,Find text areas,Image processing,Edges and features,opencv,cv2.MSER_create,raster,vector,new|export,3,Likely labels on scanned maps
 erode,Erode,Image processing,Morphology,opencv,cv2.erode,raster,raster,new|export,1,Shrinks bright areas
