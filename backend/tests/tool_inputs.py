@@ -1,0 +1,1184 @@
+"""Valid inputs and settings for every tool, for ``test_library_contract.py``.
+
+Every registered tool has to run in the contract test. Most new tools need nothing
+here: inputs are chosen by their type and name, settings by their default, and fields
+by :data:`FIELDS`. Add to one of these tables if a tool needs more:
+
+* :data:`SETTINGS`: settings without a default, or for which the default does not suit
+  the test data. ``{num}`` is the name of the field ``num`` of the test data (see
+  :data:`COLUMNS`), ``{num:q}`` the same in double quotes, for lists and expressions.
+* :data:`INPUTS`: which test data an input gets, such as ``lines`` or ``classes``.
+* :data:`TOGETHER`: settings that a choice needs, such as x and y for "point".
+* :data:`SLOW`: values to try for a setting that takes too long with extreme ones.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import functools
+import json
+import math
+import zipfile
+from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import rasterio
+import rasterio.warp
+from mapviewer import File, Param, Port, Raster, RunContext, Table, Tool, Vector, tools
+from mapviewer.expressions import identifier
+from mapviewer.library._fields import STATISTICS
+from mapviewer.library.attribute_numbers import UNITS
+from mapviewer.postgis import Workspace
+from mapviewer.tools import REQUIRED
+from psycopg import sql
+from rasterio import Affine
+from rasterio.crs import CRS  # ty: ignore[import-not-found]
+from web_server import WebServer
+
+SRID = 3765
+X, Y = 500_000, 5_000_000
+NAN = math.nan
+INF = math.inf
+
+
+# --- attributes
+
+COLUMNS: dict[str, tuple[str, list[Any]]] = {
+    "name": (
+        "text",
+        ["Ana", "Čakovec", "Žuti", "O'Brien", 'a "b"', "100 %", "x_y\\z", "ana"],
+    ),
+    "grp": ("text", ["A", "B", "A", "B", "A", "A", "B", "B"]),
+    "num": ("double precision", [3.5, -1.25, 10, 4, 4, 7.75, 0.5, 22]),
+    "whole": ("integer", [5, 3, 8, 1, 7, 2, 6, 4]),
+    "money": ("numeric(12,2)", [10, 20.5, 3.33, 0, -4.1, 100, 7, 8]),
+    "day": (
+        "timestamp",
+        [f"2026-0{1 + i // 3}-{10 + 5 * (i % 3)} 1{i}:30" for i in range(8)],
+    ),
+    "until": ("date", [f"2027-0{i + 1}-28" for i in range(8)]),
+    "clock": ("text", ["12:30", "0:05", "23:59:59", "7:00", "8:00", "9", "x", ""]),
+    "flag": ("boolean", [True, False, True, True, False, False, True, False]),
+    "csv": ("text", ["a,b", "a", "b, c,d", "", ",", "x,,y", "č,ž", "1,2"]),
+    "digits": ("text", ["12.5 m", "3", "-4", "1e3", "a7b8", "0", "1,5", "x"]),
+    "plain": ("text", ["1.5", "3", "-4", "1000", "7", "0", "2", ".5"]),
+    "dates": (
+        "text",
+        ["01.02.2026", "31.12.2025", "1.1.2024", "29.2.2024", *["05.06.2026"] * 4],
+    ),
+    "json": ("text", ['{"a": 1, "b": {"c": "ž"}}', '{"a": "x", "d": null}'] * 4),
+    "jsons": ("text", ["[1, 2]", '[{"a": 1}]', "[]", '["ž"]', "5", *["[3]"] * 3]),
+    "list": ("text[]", [["a", "b"], ["č"], [], ["x"], None, ["y"], ["z"], ["q"]]),
+    "id": ("integer", [1, 2, 3, 4, 5, 6, 7, 8]),
+    "parent": ("integer", [None, 1, 1, 2, 3, 99, 8, 7]),
+    "x": ("double precision", [X + 10.0 * i for i in range(8)]),
+    "y": ("double precision", [Y + 7.0 * i * i for i in range(8)]),
+    "x2": ("double precision", [X + 50.0 + 3 * i for i in range(8)]),
+    "y2": ("double precision", [Y + 90.0 - i for i in range(8)]),
+    "wkt": ("text", [f"POLYGON((0 0, {i} 0, {i} 5, 0 0))" for i in range(1, 9)]),
+    "wkb": ("text", ["0101000000000000000000F03F0000000000000040"] * 8),
+    "geojson": (
+        "text",
+        [f'{{"type":"Point","coordinates":[16.{i},45]}}' for i in range(8)],
+    ),
+    "geohash": ("text", ["u24", "u2", "u24q", "u25", "u26", "u27", "u28", "u29"]),
+    "bearing": ("double precision", [0, 90, 45, 180, 270, 10, 359, 123]),
+    "length": ("double precision", [10, 20, 5, 12, 40, 1, 7, 33]),
+    "low": ("double precision", [0, 5, 10, 1, 2, 3, 4, 5]),
+    "high": ("double precision", [5, 10, 40, 9, 12, 13, 44, 15]),
+}
+"""The fields of all test layers and tables: type and the values of eight rows."""
+
+EXTREMES: dict[str, list[Any]] = {
+    "text": ["", " ", "NaN", "\t\n", "%s {} %(a)s", "'; --", "ž" * 3000, None],
+    "double precision": [NAN, INF, -INF, 1e308, -1e308, 5e-324, 0.0, None],
+    "integer": [2**31 - 1, -(2**31), 0, 0, 1, -1, 2**31 - 1, None],
+    "numeric(12,2)": [NAN, 9999999999.99, -9999999999.99, 0, 0.01, -0.01, 1, None],
+    "timestamp": [
+        *("9999-12-31 23:59:59", "0001-01-01", "2026-03-29 02:30", "1970-01-01"),
+        *("2024-02-29", "1900-01-01", "2000-01-01", None),
+    ],
+    "date": [
+        *("9999-12-31", "0001-01-01", "2024-02-29", "1970-01-01"),
+        *("2026-01-01", "1900-02-28", "2000-01-01", None),
+    ],
+    "boolean": [True, None, True, None, False, None, None, None],
+    "text[]": [[], [None], ["", ""], None, ["a"], ["%"], ['"'], ["ž"]],
+}
+"""Values that are allowed in a table, but hard to calculate with."""
+
+
+def odd_name(key: str) -> str:
+    """Return a field name with everything that can go wrong in a query."""
+    return f'{key.upper()} "x", %s {{0}} č\''
+
+
+# --- geometries
+
+
+def _box(x: float, y: float, width: float, height: float) -> str:
+    west, south, east, north = X + x, Y + y, X + x + width, Y + y + height
+    return (
+        f"({west} {south}, {west} {north}, {east} {north}, {east} {south},"
+        f" {west} {south})"
+    )
+
+
+def _path(*points: tuple[float, float]) -> str:
+    return f"({', '.join(f'{X + x} {Y + y}' for x, y in points)})"
+
+
+SHAPES: dict[str, list[str]] = {
+    "points": [
+        f"POINT{_path(p)}"
+        for p in (
+            *((10, 10), (120, 35), (150, 160), (60, 150)),
+            *((280, 40), (260, 160), (10, 10), (330, 20)),
+        )
+    ],
+    "lines": [
+        f"LINESTRING{_path((0, 0), (100, 0), (200, 50))}",
+        f"LINESTRING{_path((200, 50), (300, 50))}",
+        f"LINESTRING{_path((50, -20), (50, 120))}",
+        f"LINESTRING{_path((10, 150), (60, 200), (110, 150), (10, 150))}",
+        f"MULTILINESTRING({_path((0, 220), (90, 220))}, {_path((120, 220), (150, 9))})",
+        f"LINESTRING{_path((160, 160), (170, 170), (180, 160), (190, 170))}",
+        f"LINESTRING{_path((305, 50), (390, 80))}",
+        f"LINESTRING{_path((20, 0), (80, 0))}",
+    ],
+    "polygons": [
+        f"POLYGON({_box(0, 0, 100, 100)})",
+        f"POLYGON({_box(100, 0, 100, 100)})",
+        f"POLYGON({_box(0, 100, 100, 100)})",
+        f"POLYGON({_box(100, 100, 100, 100)}, {_box(130, 130, 20, 20)})",
+        f"POLYGON({_box(250, 0, 60, 60)})",
+        f"MULTIPOLYGON(({_box(250, 150, 30, 30)}), ({_box(300, 150, 20, 50)}))",
+        f"POLYGON({_box(80, 20, 50, 40)})",
+        f"POLYGON({_path((330, 0), (390, 0), (330, 90), (330, 0))})",
+    ],
+    "coverage": [
+        f"POLYGON({_box(100.0 * (i % 4), 100.0 * (i // 4), 100, 100)})"
+        for i in range(8)
+    ],
+    "ring": [
+        f"POLYGON({_box(100.0 * (i % 3), 100.0 * (i // 3), 100, 100)})"
+        for i in range(9)
+        if i != 4
+    ],
+    "strips": [f"POLYGON({_box(0, 20.0 * i, 300, 1 + i)})" for i in range(8)],
+    "routes": [
+        f"LINESTRING{_path((0, 40 * i), (100, 40 * i), (200 + i, 40 * i + 9))}"
+        for i in range(8)
+    ],
+}
+"""Ordinary layers of eight features. "coverage" are polygons without overlaps,
+"ring" are eight squares around a gap, "strips" are long and thin, and "routes" are
+lines with one part that do not touch each other."""
+
+INVALID: dict[str, list[str]] = {
+    "points": [
+        f"MULTIPOINT{_path((5, 5), (5, 5), (9, 9))}",
+        f"MULTIPOINT({X} {Y}, EMPTY)",
+        f"POINT{_path((10, 10))}",
+        f"POINT{_path((10, 10))}",
+    ],
+    "lines": [
+        f"LINESTRING{_path((5, 5), (5, 5))}",
+        f"MULTILINESTRING({_path((0, 0), (0, 0))}, {_path((0, 0), (50, 5))})",
+        f"LINESTRING{_path((0, 0), (90, 0), (30, 0), (30, 0), (60, 0))}",
+        f"LINESTRING{_path((0, 0), (90, 90), (0, 90), (90, 0))}",
+        f"LINESTRING{_path((10, 5), (60, 70))}",
+    ],
+    "polygons": [
+        f"POLYGON({_path((0, 0), (100, 100), (100, 0), (0, 100), (0, 0))})",
+        f"POLYGON({_box(200, 0, 50, 50)}, {_box(300, 0, 10, 10)})",
+        f"POLYGON({_path((0, 0), (50, 0), (90, 0), (0, 0))})",
+        f"MULTIPOLYGON(({_box(0, 100, 90, 90)}), ({_box(10, 110, 20, 20)}))",
+        f"POLYGON({_path((5, 5), (5, 5), (5, 5), (5, 5))})",
+        "POLYGON("
+        + _path((0, 200), (90, 200), (90, 290), (40, 290), (40, 200), (0, 200))
+        + ")",
+        f"POLYGON({_box(210, 210, 40, 40)})",
+    ],
+}
+
+_EMPTY = {
+    "points": "POINT EMPTY",
+    "lines": "LINESTRING EMPTY",
+    "polygons": "POLYGON EMPTY",
+}
+
+_LIKE = {
+    "coverage": "polygons",
+    "ring": "polygons",
+    "strips": "polygons",
+    "routes": "lines",
+}
+
+KINDS = ("polygons", "lines", "points", "coverage", "routes")
+"""Layers that are tried until one suits the first input of a tool."""
+
+VARIANTS = (
+    *("empty", "nothing", "one", "invalid", "mixed", "z", "m", "zm"),
+    *("degrees", "date line", "empty values", "extreme values"),
+)
+"""Difficult layers; see :meth:`Data.vector`."""
+
+TABLE_VARIANTS = ("empty", "one", "empty values", "extreme values")
+
+SECOND_VARIANTS = ("empty", "nothing", "invalid", "mixed", "zm", "degrees")
+"""Difficult layers for all inputs but the first, where fewer things can go wrong."""
+
+
+def _shapes(kind: str, variant: str) -> list[str | None]:
+    """Return the geometries of a layer as WKT."""
+    base = _LIKE.get(kind, kind)
+    match variant:
+        case "nothing":
+            return [None, _EMPTY[base], None, _EMPTY[base]]
+        case "invalid":
+            return [*INVALID[base], None]
+        case "mixed":
+            point, line, polygon = (
+                SHAPES[k][0] for k in ("points", "lines", "polygons")
+            )
+            return [
+                *(SHAPES[base][1], point, line, polygon),
+                f"GEOMETRYCOLLECTION({point}, {line}, {polygon})",
+                *("GEOMETRYCOLLECTION EMPTY", None, SHAPES[base][2]),
+            ]
+        case "one":
+            return [SHAPES[kind][0]]
+        case _:
+            return list(SHAPES[kind])
+
+
+# --- rasters
+
+ROWS, COLS = 40, 45
+CELL = 10.0
+CORNER = (X - 50.0, Y + 350.0)
+
+RASTER_VARIANTS = (
+    *("no data", "nan", "infinite", "constant", "cell", "row", "column", "bytes"),
+    *("small integers", "large integers", "integers with gaps", "degrees", "palette"),
+    *("south up", "whole world"),
+)
+"""Difficult rasters; see :meth:`Data.raster`. Most have four bands."""
+
+
+def _surface() -> np.ndarray:
+    """Return heights that fall to the south-east, with hills and a hollow."""
+    row, column = np.mgrid[0:ROWS, 0:COLS]
+    waves = 6 * np.sin(row / 4) * np.cos(column / 5)
+    return 200 - 1.5 * row - 1.1 * column + waves
+
+
+def _bands(base: np.ndarray, dtype: str = "float32") -> np.ndarray:
+    return np.stack([base, base * 0.8 + 3, base[::-1] * 1.3, base[:, ::-1]]).astype(
+        dtype
+    )
+
+
+# --- which data and settings a tool gets
+
+FIELDS: dict[str, str] = {
+    "field": "num",
+    "field_name": "num",
+    "group_field": "grp",
+    "order_field": "whole",
+    "other_field": "whole",
+    "weight_field": "whole",
+    "value_field": "num",
+    "date_field": "day",
+    "start_field": "day",
+    "end_field": "until",
+    "time_field": "day",
+    "object_field": "grp",
+    "x_field": "x",
+    "y_field": "y",
+    "z_field": "num",
+    "start_x_field": "x",
+    "start_y_field": "y",
+    "end_x_field": "x2",
+    "end_y_field": "y2",
+    "wkt_field": "wkt",
+    "wkb_field": "wkb",
+    "geojson_field": "geojson",
+    "geohash_field": "geohash",
+    "bearing_field": "bearing",
+    "azimuth_field": "bearing",
+    "rotation_field": "bearing",
+    "distance_field": "length",
+    "width_field": "length",
+    "height_field": "length",
+    "amount_field": "whole",
+    "count_field": "whole",
+    "name_field": "name",
+    "description_field": "csv",
+    "category_field": "grp",
+    "row_field": "grp",
+    "column_field": "flag",
+    "zone_field": "name",
+    "class_field": "grp",
+    "key_field": "id",
+    "layer_key": "id",
+    "updates_key": "id",
+    "layer_field": "id",
+    "hub_field": "parent",
+    "line_field": "id",
+    "event_line_field": "id",
+    "offset_field": "low",
+    "from_field": "low",
+    "to_field": "high",
+    "other_date_field": "until",
+    "code_field": "whole",
+    "id_field": "id",
+    "parent_field": "parent",
+    "priority_field": "num",
+    "point_id": "id",
+}
+"""Field of the test data by the name of a setting of the kind ``field``."""
+
+EXTENT = (1_836_828.0, 5_643_641.0, 1_837_111.0, 5_643_783.0)
+"""200 by 100 m, 40 m from the south-west corner of the layers, in EPSG:3857."""
+_POINT = "'POINT(' || \"{x:s}\" || ' ' || \"{y:s}\" || ')'"
+
+SETTINGS: dict[str, dict[str, Any]] = {
+    "fill_empty_values": {"value": "5"},
+    "text_to_date": {"field": "{dates}"},
+    "date_difference": {"end_field": "{until}"},
+    "clamp_values": {"minimum": 1, "maximum": 5},
+    "convert_time_zone": {"field": "{day}"},
+    "date_to_text": {"field": "{day}"},
+    "extract_date_parts": {"field": "{day}"},
+    "truncate_dates": {"field": "{day}"},
+    "add_time_to_dates": {"field": "{day}"},
+    "fill_missing_dates": {"field": "{day}"},
+    "time_bins": {"field": "{day}"},
+    "combine_date_and_time": {"time_field": "{clock}"},
+    "field_calculator": {"field_name": "{num}", "expression": "{num:q} * 2"},
+    "drop_fields": {"fields": "{num:q}"},
+    "keep_fields": {"fields": "{num:q}, {name:q}"},
+    "rename_fields": {"names": "{num:q} = novo ime"},
+    "refactor_fields": {"fields": "{name:q}; twice: decimal = {num:q} * 2"},
+    "change_field_type": {"fields": "{num:q}", "type": "text"},
+    "copy_field": {"to_field": "copy"},
+    "row_statistics": {"fields": "{num:q}, {whole:q}"},
+    "custom_breaks": {"limits": "2, 5"},
+    "reclassify_values": {"rules": "..5 = low; 5.. = high"},
+    "category_codes": {"field": "{grp}"},
+    "find_and_replace": {"find": "a"},
+    "replace_with_pattern": {"field": "{name}", "pattern": "[a-c]+"},
+    "extract_with_pattern": {"field": "{name}", "pattern": "[a-c]+"},
+    "validate_with_pattern": {"field": "{name}", "pattern": "[a-c]+"},
+    "split_text_to_fields": {"field": "{csv}"},
+    "split_text_to_rows": {"field": "{csv}"},
+    "join_fields": {"fields": "{name:q}, {num:q}"},
+    "pad_text": {"length": 5},
+    "extract_part_of_text": {"field": "{name}"},
+    "text_length": {"field": "{name}", "new_field": "letters"},
+    "text_to_number": {"field": "{digits}"},
+    "extract_numbers_from_text": {"field": "{digits}"},
+    "expand_json_field": {"field": "{json}"},
+    "json_list_to_rows": {"field": "{jsons}"},
+    "get_json_value": {"field": "{json}", "path": "b.c"},
+    "list_to_rows": {"field": "{list}"},
+    "subtotals": {"group_fields": "{grp:q}, {flag:q}", "fields": "{num:q}"},
+    "unique_values": {"fields": "{grp:q}"},
+    "frequency_table": {"field": "{grp}"},
+    "most_common_value": {"field": "{grp}"},
+    "concatenate_per_group": {"field": "{name}"},
+    "select_by_attribute": {"value": "4"},
+    "extract_by_attribute": {"value": "4"},
+    "select_by_expression": {"expression": "{num:q} > 3"},
+    "extract_by_expression": {"expression": "{num:q} > 3"},
+    "select_within_distance": {"distance": 20},
+    "extract_within_distance": {"distance": 20},
+    "select_duplicates": {"fields": "{grp:q}"},
+    "random_selection_within_groups": {"group_field": "{grp}"},
+    "extract_by_extent": {"extent": EXTENT},
+    "clip_by_extent": {"extent": EXTENT},
+    "clip_raster_by_extent": {"extent": EXTENT},
+    "extract_by_geometry_type": {"geometry_type": "polygons"},
+    "split_layer_by_field": {"field": "{grp}"},
+    "split_table_by_field": {"field": "{grp}"},
+    "traverse_from_bearings": {"x": X, "y": Y, "crs": SRID},
+    "bearing_and_distance_to_line": {"crs": SRID},
+    "points_from_table": {"crs": SRID},
+    "lines_from_start_and_end_columns": {"crs": SRID},
+    "geometry_from_wkt_column": {"crs": SRID},
+    "geometry_from_wkb_column": {"crs": SRID},
+    "point_from_coordinates": {"x": 16.5, "y": 45.0},
+    "polygon_from_extent": {"extent": (16.0, 45.0, 17.0, 46.0)},
+    "check_undershoots": {"distance": 10},
+    "check_small_segments": {"minimum_length": 20},
+    "check_small_polygons": {"minimum_area": 3000},
+    "erase_inside_buffer": {"distance": 5},
+    "areal_interpolation": {"source_fields": "{num:q}"},
+    "snap_line_ends_together": {"distance": 10},
+    "simplify_coverage": {"tolerance": 5},
+    "flood_extent_by_water_level": {"level": 180},
+    "stream_network": {"limit": 5},
+    "resample_raster": {"cell_size": 15},
+    "rearrange_bands": {"order": "4, 1, 3, 2"},
+    "set_nodata_value": {"value": -1},
+    "values_to_nodata": {"minimum": 0, "maximum": 100},
+    "change_data_type": {"type": "decimal numbers, 32 bit"},
+    "find_projection": {"longitude": 16.5, "latitude": 45.1},
+    "reproject_vector": {"crs": 32633},
+    "assign_vector_projection": {"crs": 32633},
+    "reproject_raster": {"crs": 32633},
+    "assign_raster_projection": {"crs": 32633},
+    "transform_coordinate_table": {"from_crs": SRID, "to_crs": 4326},
+    "near_table": {"distance": 20},
+    "snap_to_layer": {"distance": 20},
+    "service_areas_by_straight_distance": {"distance": 50},
+    "collect_values_in_polygons": {"value_field": "{name}"},
+    "raster_calculator": {"formula": "A * 2 + 1"},
+    "conditional_raster": {"condition": "A > 100"},
+    "compare_with_value": {"value": 100},
+    "weighted_sum": {"weights": "2, 1"},
+    "weighted_overlay": {"weights": "60, 40"},
+    "reclassify_by_table": {"table": ":100=1; 100:=2"},
+    "replace_values": {"replacements": "1=10; 2=nodata"},
+    "inverse_distance_weighting": {"field": "{num}"},
+    "dbscan_clustering": {"distance": 100, "minimum_features": 2},
+    "cluster_within_distance": {"distance": 30},
+    "k_means_clustering": {"clusters": 2},
+    "global_morans_i": {"neighbours": 3},
+    "local_morans_i": {"neighbours": 3},
+    "hot_spot_analysis_gi_star": {"neighbours": 3},
+    "linear_regression": {"x_field": "{num}", "y_field": "{whole}"},
+    "pearson_correlation": {"x_field": "{num}", "y_field": "{whole}"},
+    "spearman_correlation": {"x_field": "{num}", "y_field": "{whole}"},
+    "scatter_plot": {"x_field": "{num}", "y_field": "{whole}"},
+    "chi_square_test": {"x_field": "{grp}", "y_field": "{flag}"},
+    "ndvi": {"red": 1, "near_infrared": 2},
+    "evi": {"blue": 1, "red": 2, "near_infrared": 3},
+    "savi": {"red": 1, "near_infrared": 2},
+    "ndwi": {"green": 1, "near_infrared": 2},
+    "mndwi": {"green": 1, "shortwave_infrared": 2},
+    "ndmi": {"near_infrared": 1, "shortwave_infrared": 2},
+    "ndbi": {"shortwave_infrared": 1, "near_infrared": 2},
+    "nbr": {"near_infrared": 1, "shortwave_infrared": 2},
+    "custom_normalized_difference": {"first_band": 1, "second_band": 2},
+    "dnbr_burn_severity": {"near_infrared": 1, "shortwave_infrared": 2},
+    "join_by_field": {"field": "{whole}"},
+    "join_by_several_fields": {"fields": "{grp:q}, {whole:q}"},
+    "flatten_relationship": {"field": "{grp}", "other_field": "{grp}"},
+    "keep_matching_rows": {"field": "{whole}"},
+    "find_unmatched_rows": {"field": "{whole}"},
+    "full_join": {"field": "{whole}"},
+    "check_relationship": {"field": "{whole}"},
+    "lookup_values": {"field": "{whole}"},
+    "pivot": {"row_fields": "{grp:q}"},
+    "unpivot": {"fields": "{num:q}, {whole:q}", "keep_fields": "{name:q}"},
+    "date_series": {"start": "2026-01-31", "end": "2026-04-01"},
+    "common_rows": {"fields": "{grp:q}, {flag:q}"},
+    "sort_table": {"fields": "{grp:q}, {num:q} desc"},
+    "create_table": {"fields": "name: text; pop: integer", "empty_rows": 2},
+    "delete_rows_by_condition": {"condition": "{num:q} > 3"},
+    "densify_by_interval": {"interval": 20},
+    "snap_points_to_grid": {"size": 25},
+    "reduce_precision": {"size": 1},
+    "remove_small_parts": {"width": 25, "height": 25},
+    "rotate": {"angle": 30},
+    "array_of_translated_features": {"east": 50},
+    "extend_lines": {"start": 10},
+    "connect_points_by_table": {"from_field": "{id}", "to_field": "{parent}"},
+    "offset_lines": {"distance": 5},
+    "array_of_offset_lines": {"spacing": 5},
+    "buffer": {"distance": 10},
+    "single_sided_buffer": {"distance": 10},
+    "wedge_buffer": {"radius": 50},
+    "square_grid": {"size": 100},
+    "rectangular_grid": {"width": 100, "height": 50},
+    "hexagon_grid": {"side": 50},
+    "point_grid": {"width": 100, "height": 50},
+    "line_grid": {"width": 100, "height": 50},
+    "graticule": {"interval": 0.001},
+    "map_tile_grid": {"zoom": 16},
+    "split_lines_by_maximum_length": {"length": 30},
+    "points_along_lines": {"spacing": 25},
+    "eliminate_small_polygons": {"area": 3000},
+    "locate_by_measure": {"measure": 3},
+    "segments_by_measure_range": {"lowest": 2, "highest": 6},
+    "build_tracks_from_points": {"time_field": "{day}"},
+    "regular_points": {"spacing": 50},
+    "regular_points_in_polygons": {"spacing": 20},
+    "dot_density": {"amount_per_dot": 1},
+    "geometry_by_expression": {"wkt": _POINT},
+    "import_dxf": {"crs": SRID},
+    "import_from_url": {"url": "/towns.geojson"},
+    "import_from_ogc_api": {"url": "/ogc", "collection": "towns"},
+    "import_from_wfs": {"url": "/wfs", "layer_name": "towns"},
+}
+
+INPUTS: dict[str, dict[str, str]] = {
+    "flow_accumulation": {"direction": "@direction"},
+    "clean_coverage": {"layer": "coverage"},
+    "simplify_coverage": {"layer": "coverage"},
+    "dissolve_coverage": {"layer": "coverage"},
+    "locate_by_measure": {"layer": "routes:m"},
+    "segments_by_measure_range": {"layer": "routes:m"},
+    "extract_z_values": {"layer": "lines:z"},
+    "climb_along_line": {"layer": "lines:z"},
+    "3d_length": {"layer": "lines:z"},
+    "geodesic_line": {"layer": "lines:degrees"},
+    "extract_selected_features": {"layer": "polygons:selected"},
+    "delete_selected_features": {"layer": "polygons:selected"},
+    "check_validity": {"layer": "polygons:invalid"},
+    "check_self_intersections": {"layer": "polygons:invalid"},
+    "check_duplicate_vertices": {"layer": "lines:invalid"},
+    "check_empty_geometries": {"layer": "polygons:mixed"},
+    "check_gaps": {"layer": "ring"},
+    "fill_gaps": {"layer": "ring"},
+    "check_sliver_polygons": {"layer": "strips"},
+    "line_intersections": {"other": "lines"},
+    "shared_paths": {"overlay": "lines:in place"},
+    "export_to_csv": {"rows": "points"},
+    "export_to_excel": {"rows": "points"},
+    "convert_raster_format": {"raster": "picture"},
+    "compress_raster": {"raster": "picture"},
+    "rearrange_bands": {"raster": "four bands"},
+    "remove_small_patches": {"raster": "classes"},
+    "group_regions": {"raster": "classes"},
+    "patch_area": {"raster": "classes"},
+    "raster_to_polygons": {"raster": "classes"},
+    "cross_tabulate_rasters": {"raster": "classes", "second": "classes"},
+    "change_matrix": {"before": "classes", "after": "classes"},
+    "zonal_histogram": {"raster": "classes"},
+    "zonal_majority": {"raster": "classes"},
+    "unique_values_report": {"raster": "classes"},
+    "replace_values": {"raster": "classes"},
+    "weighted_overlay": {"rasters": "classes"},
+    "import_csv_with_coordinates": {"file": "points.csv"},
+    "import_table": {"file": "points.csv"},
+    "import_dxf": {"file": "lines.dxf"},
+    "import_gpx": {"file": "trip.gpx"},
+    "import_openstreetmap_file": {"file": "town.osm"},
+    "import_raster_file": {"file": "heights.tif"},
+}
+
+PORTS: dict[tuple[str, str], str] = {
+    ("vector", "points"): "points",
+    ("vector", "lines"): "lines",
+    ("vector", "sources"): "points",
+    ("raster", "image"): "four bands",
+    ("raster", "images"): "four bands",
+    ("raster", "before"): "four bands",
+    ("raster", "after"): "four bands",
+    ("raster", "quality"): "classes",
+    ("raster", "direction"): "@direction",
+    ("raster", "accumulation"): "@accumulation",
+    ("raster", "streams"): "@streams",
+    ("raster", "slope"): "@slope",
+    ("file", "file"): "towns.geojson",
+}
+"""Test data by the type and name of an input."""
+
+TOGETHER: dict[tuple[str, str, Any], dict[str, Any]] = {
+    ("rotate", "around", "point"): {"x": X, "y": Y},
+    ("scale", "around", "point"): {"x": X, "y": Y},
+    ("fill_empty_values", "fill_with", "other field"): {"other_field": "{whole}"},
+    ("change_field_type", "type", "date"): {"fields": "{day:q}"},
+    ("change_field_type", "type", "datetime"): {"fields": "{until:q}"},
+    ("number_to_text", "thousands_separator", "point"): {"decimal_separator": "comma"},
+    ("export_to_csv", "decimal_comma", True): {"delimiter": "semicolon"},
+    ("import_from_url", "format", "Shapefile (zip)"): {"url": "/towns.zip"},
+    ("import_from_url", "format", "CSV"): {"url": "/points.csv"},
+    ("import_from_url", "format", "GPX"): {"url": "/trip.gpx"},
+    ("global_morans_i", "neighbourhood", "within distance"): {"distance": 200},
+    ("local_morans_i", "neighbourhood", "within distance"): {"distance": 200},
+    ("hot_spot_analysis_gi_star", "neighbourhood", "within distance"): {
+        "distance": 200
+    },
+    ("cloud_mask_from_quality_band", "kind", "other: list of values"): {
+        "numbers": "1, 2"
+    },
+    ("cloud_mask_from_quality_band", "kind", "other: list of bits"): {"numbers": "1"},
+}
+"""Settings that a choice of another setting needs."""
+
+for _tool, _field in (
+    ("cross_table", "value_field"),
+    ("bar_chart", "value_field"),
+    ("time_series_chart", "value_field"),
+):
+    for _statistic in STATISTICS:
+        TOGETHER[_tool, "statistic", _statistic] = {_field: "{whole}"}
+
+for _unit, (_kind, *_) in UNITS.items():
+    _same = next(u for u, (k, *_) in UNITS.items() if k == _kind and u != _unit)
+    TOGETHER["unit_conversion", "from_unit", _unit] = {"to_unit": _same}
+    TOGETHER["unit_conversion", "to_unit", _unit] = {"from_unit": _same}
+
+NEEDS_OTHER_DATA: dict[tuple[str, str], str] = {
+    ("import_from_url", "format"): "the test server has GeoJSON, CSV and GPX only",
+    ("time_series_chart", "period"): "the dates are too far apart for minutes",
+    ("import_vector_file", "encoding"): "only for Shapefiles",
+    ("import_csv_with_coordinates", "delimiter"): "the file has commas",
+}
+"""Settings with choices that are refused with the test data, and why. The tests of the
+tool have to try these choices."""
+
+SLOW: dict[tuple[str, str], tuple[float, float]] = {
+    ("find_projection", "within"): (0, 100),
+    ("random_points_in_extent", "count"): (1, 10_000),
+    ("rectangular_grid", "width"): (2, 1e308),
+    ("rectangular_grid", "height"): (2, 1e308),
+    ("point_grid", "width"): (2, 1e308),
+    ("point_grid", "height"): (2, 1e308),
+    ("line_grid", "width"): (2, 1e308),
+    ("line_grid", "height"): (2, 1e308),
+}
+"""The range of values to try, for settings that take too long with others. The smallest
+value that is allowed is always tried: tools have to refuse too much work at once."""
+
+
+class Name(str):
+    """A field name; ``{name:q}`` puts it in quotes, ``{name:s}`` only doubles them."""
+
+    __slots__ = ()
+
+    def __format__(self, spec: str) -> str:
+        if not spec:
+            return str(self)
+        doubled = self.replace('"', '""')
+        return f'"{doubled}"' if spec == "q" else doubled
+
+
+def field_names(odd: bool = False) -> dict[str, Name]:
+    """Return the names of the fields of the test data, ordinary or odd ones."""
+    return {key: Name(odd_name(key) if odd else key) for key in COLUMNS}
+
+
+def filled(value: Any, names: Mapping[str, Name]) -> Any:
+    """Put field names into a setting."""
+    if isinstance(value, str) and "{" in value:
+        return value.format_map(names)
+    return value
+
+
+def field_for(param: Param) -> str:
+    """Return the test field for a setting of the kind ``field``."""
+    return f"{{{FIELDS.get(param.name, 'num')}}}"
+
+
+def settings_for(tool: Tool) -> dict[str, Any]:
+    """Return settings with which a tool runs, with field names to fill in.
+
+    Raises:
+        KeyError: If there is no value for a setting without a default; the text
+            says which.
+    """
+    chosen = dict(SETTINGS.get(tool.id, {}))
+    for param in tool.params:
+        if param.name in chosen:
+            continue
+        if param.name == "seed":
+            chosen["seed"] = 7
+        elif param.default is not REQUIRED:
+            continue
+        elif param.kind == "field":
+            chosen[param.name] = field_for(param)
+        else:
+            raise KeyError(
+                f'add a value for "{param.name}" to SETTINGS["{tool.id}"] in'
+                " tests/tool_inputs.py"
+            )
+    return chosen
+
+
+@dataclasses.dataclass(frozen=True)
+class Source:
+    """Which test data an input gets."""
+
+    kind: str
+    variant: str = ""
+
+    @classmethod
+    def read(cls, text: str) -> Source:
+        kind, _, variant = text.partition(":")
+        return cls(kind, variant)
+
+
+def sources_for(tool: Tool, first: str = "polygons") -> dict[str, Source]:
+    """Return the test data for each input.
+
+    Args:
+        tool: The tool.
+        first: Kind of layer for the first input, if it can be any.
+    """
+    chosen: dict[str, Source] = {}
+    for number, port in enumerate(tool.inputs):
+        text = INPUTS.get(tool.id, {}).get(port.name) or PORTS.get(
+            (port.type, port.name)
+        )
+        if text is None:
+            match port.type:
+                case "vector":
+                    text = first if number == 0 else "polygons"
+                case "raster":
+                    text = "heights"
+                case "table":
+                    text = "rows"
+                case _:
+                    raise KeyError(
+                        f'say which data "{port.name}" gets in INPUTS["{tool.id}"] in'
+                        " tests/tool_inputs.py"
+                    )
+        chosen[port.name] = Source.read(text)
+    return chosen
+
+
+# --- the data itself
+
+
+class Data:
+    """Test data, made when it is needed and shared by all tests of a module."""
+
+    def __init__(self, workspace: Workspace, folder: Path, site: WebServer) -> None:
+        self.ws = workspace
+        self.folder = folder
+        self.site = site
+        self.made: dict[tuple[Any, ...], Any] = {}
+        self._routes()
+
+    def _cached(self, key: tuple[Any, ...], make: Callable[[], Any]) -> Any:
+        if key not in self.made:
+            self.made[key] = make()
+        return self.made[key]
+
+    def context(self) -> RunContext:
+        return RunContext(resources={"workspace": self.ws})
+
+    def get(
+        self,
+        port: Port,
+        source: Source,
+        extra: Sequence[str] = (),
+        number: int = 0,
+        *,
+        odd: bool = False,
+    ) -> Any:
+        """Return the data for an input; two data sets if it takes several.
+
+        Args:
+            port: The input.
+            source: Which data.
+            extra: Names of more text fields.
+            number: Position of the input; layers of later ones are moved a little.
+            odd: Give the fields odd names.
+        """
+        kind, variant = source.kind, source.variant
+        if port.type == "vector":
+            more: Any = {
+                "extra": extra,
+                "odd": odd,
+                "moved": number > 0 and variant != "in place",
+            }
+            if variant == "in place":
+                variant = ""
+            if variant == "selected":
+                return dataclasses.replace(self.vector(kind, **more), fids=(2, 3))
+            one = self.vector(kind, variant, **more)
+            return [one, self.vector(kind, moved=True)] if port.many else one
+        if port.type == "table":
+            if kind != "rows":
+                return self.vector(kind, variant, extra=extra, odd=odd)
+            one = self.table(variant, extra=extra, moved=number > 0, odd=odd)
+            return [one, self.table(moved=True)] if port.many else one
+        if port.type == "raster":
+            one = self.raster(kind, variant)
+            return [one, self.raster(kind)] if port.many else one
+        return self.file(kind)
+
+    # --- layers and tables
+
+    def _rows(
+        self, variant: str, count: int, extra: Sequence[str], moved: bool, odd: bool
+    ) -> sql.Composable:
+        """Return ``SELECT``: attributes of the first rows, with the number ``i``."""
+        names = field_names(odd)
+        columns: list[sql.Composable] = []
+        for key, (type_, values) in COLUMNS.items():
+            if variant == "empty values":
+                values = [None] * 8
+            elif variant == "extreme values":
+                values = EXTREMES[type_]
+            elif moved and key in ("num", "whole", "id"):
+                values = [value + 3 for value in values]
+            texts = [_text(value) for value in values]
+            columns.append(
+                sql.SQL("({}::text[])[i] AS {}").format(
+                    _literal(texts), identifier(names[key])
+                )
+            )
+        rows = sql.SQL("SELECT i, {} FROM generate_series(1, {}) AS i").format(
+            sql.SQL(", ").join(columns), sql.Literal(count)
+        )
+        typed: list[sql.Composable] = [
+            sql.SQL("{}::{} AS {}").format(
+                identifier(names[key]),
+                sql.SQL(type_),  # ty: ignore[invalid-argument-type]
+                identifier(names[key]),
+            )
+            for key, (type_, _) in COLUMNS.items()
+        ]
+        typed += [sql.SQL("'keep' AS {}").format(identifier(n)) for n in extra]
+        return sql.SQL("SELECT i, {} FROM ({}) AS v").format(
+            sql.SQL(", ").join(typed), rows
+        )
+
+    def table(
+        self,
+        variant: str = "",
+        *,
+        extra: Sequence[str] = (),
+        moved: bool = False,
+        odd: bool = False,
+    ) -> Table:
+        """Return a table without geometries; ``moved`` changes some numbers."""
+        count = {"empty": 0, "one": 1}.get(variant, 8)
+
+        def make() -> Table:
+            query = sql.SQL(
+                "SELECT i AS fid, * FROM ({}) AS s"  # i goes away below
+            ).format(self._rows(variant, count, extra, moved, odd))
+            table = self.ws.create_table(query, name="Tablica")
+            with self.ws.connection() as conn:
+                conn.execute(
+                    sql.SQL("ALTER TABLE {} DROP COLUMN i").format(
+                        sql.Identifier(self.ws.schema, table.table)
+                    )
+                )
+            return table
+
+        return self._cached(("table", variant, moved, odd, *extra), make)
+
+    def vector(
+        self,
+        kind: str,
+        variant: str = "",
+        *,
+        extra: Sequence[str] = (),
+        moved: bool = False,
+        odd: bool = False,
+    ) -> Vector:
+        """Return a layer.
+
+        Args:
+            kind: One of :data:`SHAPES`.
+            variant: One of :data:`VARIANTS`; an ordinary layer if empty.
+            extra: Names of more text fields.
+            moved: Move it 30 m to the east and 20 m to the north.
+            odd: Give the fields odd names.
+        """
+
+        def make() -> Vector:
+            shapes = _shapes(kind, "" if variant == "empty" else variant)
+            srid = 4326 if variant in ("degrees", "date line") else SRID
+            geometry = sql.SQL("ST_GeomFromText(w, {})").format(sql.Literal(SRID))
+            if moved:
+                geometry = sql.SQL("ST_Translate({}, 30, 20)").format(geometry)
+            if variant in ("z", "zm"):
+                geometry = sql.SQL("ST_Force3DZ({}, 100 + i)").format(geometry)
+            if variant in ("m", "zm"):
+                geometry = sql.SQL(
+                    "CASE WHEN ST_Dimension(w) = 1 THEN ST_AddMeasure({g}, 0, 10)"
+                    " ELSE ST_Force3DM({g}, 5) END"
+                    if variant == "m"
+                    else "ST_Force4D({g}, 100 + i, 5)"
+                ).format(g=geometry)
+            if variant == "date line":
+                # 0.005 degrees for a metre; from both sides of 180 degrees.
+                geometry = sql.SQL(
+                    "ST_SetSRID(ST_Affine({}, 5e-3, 0, 0, 5e-3,"
+                    " CASE WHEN i %% 2 = 0 THEN 179 ELSE -181 END - {} * 5e-3,"
+                    " 10 - {} * 5e-3), 4326)"
+                ).format(geometry, sql.Literal(X), sql.Literal(Y))
+            elif srid != SRID:
+                geometry = sql.SQL("ST_Transform({}, 4326)").format(geometry)
+            query = sql.SQL(
+                "SELECT i AS fid, {} AS geom, s.* FROM ({}) AS s"
+                " JOIN unnest({}::text[]) WITH ORDINALITY AS u(w, n) ON n = i"
+            ).format(
+                geometry,
+                self._rows(variant, len(shapes), extra, moved, odd),
+                sql.Literal(shapes),
+            )
+            layer = self.ws.create_vector(
+                query, srid=srid, name="Sloj", keep_empty=True
+            )
+            target = sql.Identifier(self.ws.schema, layer.table)
+            with self.ws.connection() as conn:
+                conn.execute(sql.SQL("ALTER TABLE {} DROP COLUMN i").format(target))
+                if variant == "empty":
+                    conn.execute(sql.SQL("DELETE FROM {}").format(target))
+            return layer
+
+        return self._cached(("vector", kind, variant, moved, odd, *extra), make)
+
+    # --- rasters
+
+    def raster(self, kind: str = "heights", variant: str = "") -> Raster:
+        """Return a raster.
+
+        Args:
+            kind: ``heights``, ``four bands``, ``classes``, ``picture``, or ``@`` and
+                the name of an input of the hydrology tools.
+            variant: One of :data:`RASTER_VARIANTS`; an ordinary raster if empty.
+        """
+        if kind.startswith("@"):
+            return self._cached(
+                ("derived", kind, variant), self._derived(kind, variant)
+            )
+        if variant:
+            kind = ""
+        return self._cached(
+            ("raster", kind, variant), lambda: self._write(kind, variant)
+        )
+
+    def _derived(self, kind: str, variant: str) -> Callable[[], Raster]:
+        def make() -> Raster:
+            context = self.context()
+            if kind == "@slope":
+                return tools.slope(self.raster("heights", variant), context=context)
+            if kind == "@direction":
+                return tools.flow_direction_d8(
+                    self.raster("heights", variant), context=context
+                )
+            if kind == "@accumulation":
+                return tools.flow_accumulation(
+                    self.raster("@direction", variant), context=context
+                )
+            return tools.stream_network(
+                self.raster("@accumulation", variant), limit=5, context=context
+            )
+
+        return make
+
+    def _write(self, kind: str, variant: str) -> Raster:
+        base = _surface()
+        options: dict[str, Any] = {"nodata": None}
+        colours: dict[int, Any] | None = None
+        transform = Affine(CELL, 0, CORNER[0], 0, -CELL, CORNER[1])
+        crs = CRS.from_epsg(SRID)
+        cells: np.ndarray = _bands(base)
+        match kind or variant:
+            case "heights":
+                cells = base[None].astype("float32")
+                cells[0, 12:15, 20:23] = -9999
+                options["nodata"] = -9999
+            case "four bands":
+                pass
+            case "picture":
+                cells = np.stack([base, base[::-1], base[:, ::-1]]).astype("uint8")
+            case "classes" | "palette":
+                cells = (base[None] // 20 % 5).astype("uint8")
+                if variant == "palette":
+                    colours = {i: (40 * i, 0, 255 - 40 * i, 255) for i in range(5)}
+                else:
+                    options["nodata"] = 4
+            case "no data":
+                cells = np.full((4, ROWS, COLS), -9999, "float32")
+                options["nodata"] = -9999
+            case "nan":
+                cells = _bands(base, "float64")
+                cells[:, 5:20, 10:40] = NAN
+            case "infinite":
+                cells[:, 3, 4], cells[:, 8, 8] = INF, -INF
+            case "constant":
+                cells = np.full((4, ROWS, COLS), 7, "float32")
+            case "cell":
+                cells = cells[:, :1, :1]
+            case "row":
+                cells = cells[:, :1, :]
+            case "column":
+                cells = cells[:, :, :1]
+            case "bytes":
+                cells = _bands(
+                    np.arange(ROWS * COLS).reshape(ROWS, COLS) % 256, "int64"
+                )
+                cells = (cells % 256).astype("uint8")
+            case "small integers":
+                cells = _bands(base, "int16")
+                cells[:, 0, 0], cells[:, 1, 1] = -32768, 32767
+            case "large integers":
+                cells = _bands(base * 1e7, "int64").clip(0, 2**32 - 1).astype("uint32")
+                cells[:, 0, 0] = 2**32 - 1
+            case "integers with gaps":
+                cells = _bands(base, "int16")
+                cells[:, 10:20, 5:25] = -32768
+                cells[1, 30] = -32768
+                options["nodata"] = -32768
+            case "degrees":
+                box = rasterio.warp.transform_bounds(
+                    *(crs, CRS.from_epsg(4326)),
+                    *(CORNER[0], CORNER[1] - ROWS * CELL),
+                    *(CORNER[0] + COLS * CELL, CORNER[1]),
+                )
+                crs = CRS.from_epsg(4326)
+                dx, dy = (box[2] - box[0]) / COLS, (box[3] - box[1]) / ROWS
+                transform = Affine(dx, 0, box[0], 0, -dy, box[3])
+            case "south up":
+                transform = Affine(CELL, 0, CORNER[0], 0, CELL, CORNER[1] - ROWS * CELL)
+            case "whole world":
+                crs = CRS.from_epsg(4326)
+                transform = Affine(360 / COLS, 0, -180, 0, -180 / ROWS, 90)
+            case _:
+                raise KeyError(f"no raster {kind or variant}")
+        path = self.folder / f"raster{len(self.made)}.tif"
+        with rasterio.open(
+            path,
+            "w",
+            driver="GTiff",
+            count=cells.shape[0],
+            height=cells.shape[1],
+            width=cells.shape[2],
+            dtype=cells.dtype,
+            crs=crs,
+            transform=transform,
+            alpha="UNSPECIFIED",
+            photometric="palette" if colours else "minisblack",
+            **options,
+        ) as file:
+            if colours:
+                file.write_colormap(1, colours)
+            file.write(cells)
+        return Raster(path, "Raster")
+
+    # --- files and web addresses
+
+    def file(self, name: str) -> File:
+        """Return a file to import."""
+        return self._cached(("file", name), lambda: self._file(name))
+
+    def _file(self, name: str) -> File:
+        path = self.folder / name
+        if name == "lines.dxf":
+            made = tools.export_to_dxf(self.vector("lines"), context=self.context())
+            path.write_bytes(made.path.read_bytes())
+        elif name == "heights.tif":
+            path.write_bytes(self.raster("heights").path.read_bytes())
+        elif name == "towns.zip":
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.writestr("towns.geojson", TOWNS)
+        else:
+            path.write_text(FILES[name], encoding="utf-8")
+        return File(path, name)
+
+    def _routes(self) -> None:
+        from web_server import Answer
+
+        towns = Answer(TOWNS.encode(), "application/geo+json")
+        self.site.routes |= {
+            f"/{name}": Answer(text.encode(), "text/plain")
+            for name, text in FILES.items()
+        }
+        self.site.routes |= {
+            "/towns.geojson": towns,
+            "/ogc": Answer(
+                json.dumps(
+                    {"links": [{"rel": "data", "href": "/ogc/collections"}]}
+                ).encode()
+            ),
+            "/ogc/collections": Answer(
+                json.dumps(
+                    {"collections": [{"id": "towns", "title": "Towns"}]}
+                ).encode()
+            ),
+            "/ogc/collections/towns": Answer(
+                json.dumps({"id": "towns", "title": "Towns"}).encode()
+            ),
+            "/ogc/collections/towns/items": towns,
+        }
+        self.site.routes["/wfs"] = lambda query: (
+            Answer(CAPABILITIES.encode(), "text/xml")
+            if query.get("request", "").lower() == "getcapabilities"
+            else towns
+        )
+
+
+def _literal(value: Any) -> sql.Composable:
+    """Return a value for a query that is run with parameters."""
+    return sql.SQL(sql.Literal(value).as_string(None).replace("%", "%%"))  # ty: ignore[invalid-argument-type]
+
+
+def _text(value: Any) -> str | None:
+    """Return a value as PostgreSQL reads it from text."""
+    if value is None or isinstance(value, str):
+        return value
+    if isinstance(value, bool):
+        return str(value).lower()
+    if isinstance(value, list):
+        items = [
+            "NULL"
+            if v is None
+            else '"' + v.replace("\\", "\\\\").replace('"', '\\"') + '"'
+            for v in value
+        ]
+        return f"{{{','.join(items)}}}"
+    if isinstance(value, float) and math.isinf(value):
+        return "Infinity" if value > 0 else "-Infinity"
+    return str(value)
+
+
+TOWNS = json.dumps(
+    {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "id": i,
+                "geometry": {"type": "Point", "coordinates": [16 + i / 10, 45]},
+                "properties": {"name": name, "n": i},
+            }
+            for i, name in enumerate(["Čazma", "Žminj", "O'Brien"], 1)
+        ],
+    }
+)
+
+CAPABILITIES = """<?xml version="1.0"?>
+<wfs:WFS_Capabilities version="2.0.0" xmlns:wfs="http://www.opengis.net/wfs/2.0"
+ xmlns:ows="http://www.opengis.net/ows/1.1">
+<ows:OperationsMetadata><ows:Operation name="GetFeature">
+<ows:Parameter name="outputFormat"><ows:AllowedValues>
+<ows:Value>application/json</ows:Value>
+</ows:AllowedValues></ows:Parameter></ows:Operation></ows:OperationsMetadata>
+<wfs:FeatureTypeList><wfs:FeatureType><wfs:Name>towns</wfs:Name>
+<wfs:DefaultCRS>urn:ogc:def:crs:EPSG::4326</wfs:DefaultCRS>
+</wfs:FeatureType></wfs:FeatureTypeList></wfs:WFS_Capabilities>"""
+
+FILES = {
+    "towns.geojson": TOWNS,
+    "points.csv": "name,x,y\nČazma,16.6,45.7\nŽminj,13.9,45.1\n",
+    "trip.gpx": """<?xml version="1.0"?>
+<gpx version="1.1" creator="x" xmlns="http://www.topografix.com/GPX/1/1">
+<wpt lat="45.1" lon="16.1"><ele>12</ele><name>Vrh</name></wpt>
+<rte><name>Put</name><rtept lat="45" lon="16"/><rtept lat="45.1" lon="16.2"/></rte>
+<trk><name>Izlet</name><trkseg><trkpt lat="45" lon="16"><ele>1</ele></trkpt>
+<trkpt lat="45.1" lon="16.1"><ele>2</ele></trkpt></trkseg></trk></gpx>""",
+    "town.osm": """<?xml version="1.0"?><osm version="0.6">
+<node id="1" lat="45" lon="16" version="1"><tag k="name" v="Trg"/></node>
+<node id="2" lat="45.1" lon="16" version="1"/>
+<node id="3" lat="45.1" lon="16.1" version="1"/>
+<way id="4" version="1"><nd ref="1"/><nd ref="2"/><nd ref="3"/>
+<tag k="highway" v="path"/></way>
+<way id="5" version="1"><nd ref="1"/><nd ref="2"/><nd ref="3"/><nd ref="1"/>
+<tag k="building" v="yes"/></way>
+<relation id="6" version="1"><member type="way" ref="4" role=""/>
+<tag k="type" v="route"/><tag k="route" v="bus"/></relation>
+<relation id="7" version="1"><member type="way" ref="4" role=""/>
+<tag k="type" v="other"/></relation></osm>""",
+}
+
+
+@functools.cache
+def is_random(tool: Tool) -> bool:
+    """Whether a tool gives other results without a seed."""
+    return any(p.name == "seed" for p in tool.params)

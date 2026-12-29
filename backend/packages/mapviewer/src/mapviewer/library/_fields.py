@@ -145,6 +145,12 @@ def numbers(text: str, what: str) -> list[float]:
     return result
 
 
+def check_size(values: Iterable[float]) -> None:
+    """Raise if numbers are so large that their squares are not numbers any more."""
+    if any(abs(value) > 1e150 for value in values):
+        raise ToolError("There are numbers that are too large to calculate with")
+
+
 def unescape(text: str) -> str:
     r"""Return a separator; ``\t`` and ``\n`` stand for a tab and a new line."""
     return text.replace("\\t", "\t").replace("\\n", "\n")
@@ -470,6 +476,16 @@ class Rows:
         if column.kind not in ("date", "datetime"):
             raise ToolError(f'"{name}" does not hold dates; use "Text to date" first')
         return self.ref(name)
+
+    def possible(self, name: str, value: sql.Composable) -> sql.Composable:
+        """Leave out dates that were calculated, but are not in the years 1 to 9999.
+
+        PostgreSQL can store them, but most programs cannot read them.
+        """
+        value = sql.SQL(
+            "(CASE WHEN {v} >= '0001-01-01' AND {v} < '10000-01-01' THEN {v} END)"
+        ).format(v=value)
+        return self.check_converted(name, value, "became dates out of range")
 
     def sortable(self, name: str) -> sql.Composable:
         """Return a field for sorting and grouping."""

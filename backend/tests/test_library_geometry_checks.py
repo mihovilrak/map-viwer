@@ -317,3 +317,15 @@ def test_coverage(
     rows = read_rows(workspace, result, "feature_id")
     assert sorted(rows) == [(1,), (2,)]
     assert result.geom_type == "MultiLineString"
+
+
+def test_coverage_of_polygons_with_heights(
+    workspace: Workspace, make_vector: MakeVector, context: RunContext
+) -> None:
+    layer = make_vector(
+        "POLYGON Z ((0 0 1, 0 10 1, 10 10 1, 10 0 1, 0 0 1))",
+        "POLYGON Z ((10 0 2, 10 4 2, 20 4 2, 20 0 2, 10 0 2))",
+    )
+    result = tools.check_polygon_coverage(layer, context=context)
+    # The corner in the middle of the border is only in one of them.
+    assert read_rows(workspace, result, "feature_id") == [(1,), (2,)]

@@ -343,7 +343,13 @@ COMPARISONS = {
     outputs=[RESULT],
     params=[
         BAND,
-        Param("comparison", "choice", "greater than", choices=tuple(COMPARISONS)),
+        Param(
+            "comparison",
+            "choice",
+            "greater than",
+            choices=tuple(COMPARISONS),
+            help="What the cells have to be to get a 1",
+        ),
         Param("value", "number", help="Value to compare the cells with"),
     ],
 )
@@ -360,7 +366,8 @@ def compare_with_value(
 
         def part(window: Window) -> tuple[Cells, Cells]:
             values = reader.read(band, window)
-            limit = values.dtype.type(value)  # 0.1 is another number in 32 bit
+            with np.errstate(over="ignore"):
+                limit = values.dtype.type(value)  # 0.1 is another number in 32 bit
             return COMPARISONS[comparison](values, limit), ~np.isnan(values)
 
         return write(

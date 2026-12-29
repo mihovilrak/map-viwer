@@ -11,7 +11,7 @@ from rasterio.errors import RasterioError
 
 from mapviewer.context import RunContext
 from mapviewer.data import Raster, Vector
-from mapviewer.errors import ToolError
+from mapviewer.errors import ProgramError, ToolError
 from mapviewer.library._raster import (
     Grid,
     Layout,
@@ -33,7 +33,7 @@ from mapviewer.tools import Param, Port, tools
 POINTS = Port("points", "vector", help="Points with a measured value")
 RESULT = Port("result", "raster")
 FIELD = Param("field", "field", help="Number field of the points to interpolate")
-CELL_SIZE = Param("cell_size", "number", 10, minimum=1e-6, help="Metres")
+CELL_SIZE = Param("cell_size", "number", 10, minimum=1e-6, maximum=1e7, help="Metres")
 MARGIN = Param(
     "margin",
     "number",
@@ -317,7 +317,17 @@ def linear_interpolation_tin(
     system of the points if that is projected in metres, otherwise in the UTM zone in
     their middle.
     """
-    return _grid(context, points, field, cell_size, 0, "linear:radius=0.0", "triangles")
+    try:
+        return _grid(
+            context, points, field, cell_size, 0, "linear:radius=0.0", "triangles"
+        )
+    except ProgramError as exc:
+        if "Delaunay" not in str(exc):
+            raise
+        raise ToolError(
+            "The points do not form a triangle; at least three points that are not on"
+            " one line are needed"
+        ) from exc
 
 
 ELLIPSE = (

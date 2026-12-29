@@ -418,6 +418,8 @@ def severity(change: Cells) -> Cells:
             "gain",
             "number",
             0.0001,
+            minimum=-1e15,
+            maximum=1e15,
             help="Factor: 0.00002 for Landsat 8 and 9 level 1, 0.0000275 for Landsat"
             " collection 2 level 2, 0.0001 for Sentinel-2",
         ),
@@ -425,6 +427,8 @@ def severity(change: Cells) -> Cells:
             "offset",
             "number",
             0,
+            minimum=-1e15,
+            maximum=1e15,
             help="Added after the factor: -0.1 for Landsat level 1, -0.2 for level 2,"
             " -0.1 for Sentinel-2 since January 2022",
         ),
@@ -541,7 +545,9 @@ def clouds(
             help="For other quality bands: values or bits (from 0) to hide, separated"
             " by commas",
         ),
-        Param("hide_water", "boolean", False),
+        Param(
+            "hide_water", "boolean", False, help="Water, if the quality band marks it"
+        ),
         Param("hide_snow", "boolean", False, help="Snow and ice"),
     ],
 )

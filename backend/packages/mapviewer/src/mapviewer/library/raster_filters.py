@@ -37,7 +37,13 @@ from mapviewer.tools import Param, Port, tools
 
 RASTER = Port("raster", "raster", help="Raster to process")
 RESULT = Port("result", "raster")
-SHAPE = Param("shape", "choice", "square", choices=("square", "circle"))
+SHAPE = Param(
+    "shape",
+    "choice",
+    "square",
+    choices=("square", "circle"),
+    help="Shape of the window around each cell",
+)
 DIAGONAL = Param(
     "diagonal",
     "boolean",

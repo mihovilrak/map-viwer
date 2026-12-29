@@ -500,7 +500,8 @@ def shared_paths(context: RunContext, layer: Vector, overlay: Vector) -> Vector:
             "SELECT s.geom {} {} FROM {} AS a JOIN {} AS b"
             " ON ST_Intersects(a.geom, b.geom)"
             " CROSS JOIN LATERAL (SELECT ST_CollectionExtract(ST_SharedPaths("
-            "ST_CollectionExtract(a.geom, 2), ST_CollectionExtract(b.geom, 2)), 2)"
+            "ST_CollectionExtract(ST_Force2D(a.geom), 2),"
+            " ST_CollectionExtract(ST_Force2D(b.geom), 2)), 2)"
             " AS geom) AS s WHERE NOT ST_IsEmpty(s.geom) ORDER BY a.fid, b.fid"
         ).format(attributes, more, ws.relation(layer), ws.relation(other)),
         srid=layer.srid,

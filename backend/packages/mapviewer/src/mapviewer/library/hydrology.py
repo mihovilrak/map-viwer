@@ -619,7 +619,13 @@ def topographic_wetness_index(
     outputs=[Port("result", "vector")],
     params=[
         BAND,
-        Param("level", "number", help="Water level, in the unit of the heights"),
+        Param(
+            "level",
+            "number",
+            minimum=-1e9,
+            maximum=1e9,
+            help="Water level, in the unit of the heights",
+        ),
         Param(
             "diagonal",
             "boolean",
@@ -648,7 +654,7 @@ def flood_extent_by_water_level(
         reader.grid.limit(IN_MEMORY)
         grid = reader.grid
         cells = reader.read_all(band)
-    shapes = list(read_shapes(ws, source, grid.crs))
+    shapes = list(read_shapes(ws, source, grid.crs, grid=grid))
     if not shapes:
         raise ToolError("The source has no features")
     context.progress(0.2)

@@ -606,3 +606,139 @@ def test_inputs_are_not_changed(
             sql.SQL("SELECT count(*) FROM {} AS t").format(workspace.relation(zones))
         ).fetchone()
     assert row == (1,)
+
+
+# --- mistakes that were made
+
+
+def test_line_tools_skip_other_shapes(
+    make: MakeRaster, layer: MakeVector, context: RunContext
+) -> None:
+    """A collection stopped them with an internal error."""
+    raster = make(np.arange(16).reshape(4, 4))
+    lines = layer(
+        f"GEOMETRYCOLLECTION({point(5, 5)}, {line((0, 5), (40, 5))})",
+        line((5, 5), (35, 5)),
+    )
+    table = tools.raster_value_profile(lines, raster, step=10, context=context)
+    ws = Workspace.of(context)
+    assert read_rows(ws, table, "value") == [(0,), (1,), (2,), (3,)]
+    report = tools.elevation_profile(lines, raster, step=10, context=context)
+    assert len(report.charts) == 1
+    result = tools.line_of_sight(lines, raster, context=context)
+    assert len(read_rows(ws, result, "fid")) > 0
+
+
+def test_points_with_an_empty_part_are_sources(
+    make: MakeRaster, layer: MakeVector, context: RunContext
+) -> None:
+    raster = make(np.ones((1, 4)))
+    source = layer(f"MULTIPOINT(({X + 5} {Y - 5}), EMPTY)")
+    same(tools.cost_distance(source, raster, context=context), [[0, 10, 20, 30]])
+
+
+def test_names_that_are_reserved(make: MakeRaster, context: RunContext) -> None:
+    raster = make([[1, 2]], "uint8")
+    for name in ("geom", "fid", "", "x" * 64):
+        with pytest.raises(ToolError, match=r"field name|reserved"):
+            tools.raster_to_polygons(raster, field=name, context=context)
+
+
+def test_points_on_one_line_make_no_triangles(
+    layer: MakeVector, context: RunContext
+) -> None:
+    points = layer(point(0, 0), point(50, 50), point(100, 100))
+    with pytest.raises(ToolError, match="do not form a triangle"):
+        tools.linear_interpolation_tin(points, field="value", context=context)
+
+
+def test_contours_with_a_base_far_away(make: MakeRaster, context: RunContext) -> None:
+    """Counting from there never ended."""
+    raster = make([[0, 10], [0, 10]])
+    ws = Workspace.of(context)
+    polygons = tools.contour_polygons(raster, interval=5, base=1e18, context=context)
+    assert read_rows(ws, polygons, "lower") == [(0,), (5,), (10,)]
+    lines = tools.contour_lines(raster, interval=6, base=1e18, context=context)
+    assert 10**18 % 6 == 4
+    assert set(read_rows(ws, lines, "height")) == {(4,), (10,)}
+
+
+@pytest.mark.parametrize("place", [(5, 5), (25, 15), (45, 25)])
+def test_everything_is_visible_on_a_plain(
+    make: MakeRaster, layer: MakeVector, context: RunContext, place: tuple[int, int]
+) -> None:
+    """The program ran out of memory for large distances, and hid cells next to it."""
+    raster = make(np.zeros((3, 5)))
+    points = layer(point(*place))
+    result = tools.viewshed(points, raster, maximum_distance=1e8, context=context)
+    same(result, np.ones((3, 5)))
+    result = tools.viewshed(points, raster, maximum_distance=10, context=context)
+    assert 3 <= cells(result).sum() <= 5
+
+
+class TestBeyond180Degrees:
+    """Rasters from 0 to 360 degrees, as climate models have, and layers in the west."""
+
+    @pytest.fixture
+    def raster(self, make: MakeRaster) -> Raster:
+        """Values are the longitudes of the cells, from 0.5 to 359.5."""
+        cells = np.tile(np.arange(360) + 0.5, (4, 1))
+        return make(cells, srid=4326, corner=(0, 2), size=1)
+
+    def test_values_at_points(
+        self, raster: Raster, make_vector: MakeVector, context: RunContext
+    ) -> None:
+        points = make_vector("POINT(-9.5 0.5)", "POINT(9.5 0.5)", srid=4326)
+        result = tools.extract_values_to_points(points, raster, context=context)
+        rows = read_rows(Workspace.of(context), result, "value_2")
+        assert rows == [(350.5,), (9.5,)]
+
+    def test_zones(
+        self, raster: Raster, make_vector: MakeVector, context: RunContext
+    ) -> None:
+        zones = make_vector(
+            "POLYGON((-10 0, -8 0, -8 1, -10 1, -10 0))",
+            "POLYGON((-1 0, 2 0, 2 1, -1 1, -1 0))",  # on both ends of the raster
+            srid=4326,
+        )
+        result = tools.zonal_statistics(
+            zones, raster, statistics="count, minimum, maximum, sum", context=context
+        )
+        columns = "count, minimum, maximum, sum"
+        assert read_rows(Workspace.of(context), result, columns) == [
+            (2, 350.5, 351.5, 702),
+            (3, 0.5, 359.5, 0.5 + 1.5 + 359.5),
+        ]
+
+    def test_clip_and_burn(
+        self, raster: Raster, make_vector: MakeVector, context: RunContext
+    ) -> None:
+        box_ = make_vector("POLYGON((-10 0, -8 0, -8 1, -10 1, -10 0))", srid=4326)
+        result = tools.clip_raster_by_mask_layer(raster, box_, context=context)
+        same(result, [[350.5, 351.5]])
+        result = tools.burn_features_into_raster(
+            raster, box_, value=-7, context=context
+        )
+        assert np.argwhere(cells(result) == -7).tolist() == [[1, 350], [1, 351]]
+        metres = 20037508.342789244 / 180
+        extent = (-10 * metres, 0, -8 * metres, 1 * metres)
+        result = tools.clip_raster_by_extent(raster, extent=extent, context=context)
+        assert cells(result)[-1].tolist() == [350.5, 351.5]
+        far = (-10 * metres, 9e6, -8 * metres, 9.1e6)
+        with pytest.raises(ToolError, match="outside"):
+            tools.clip_raster_by_extent(raster, extent=far, context=context)
+
+    def test_on_the_map(
+        self, raster: Raster, make_vector: MakeVector, context: RunContext
+    ) -> None:
+        zone = make_vector(
+            "POLYGON((-1200000 0, -900000 0, -900000 90000, -1200000 90000,"
+            " -1200000 0))",
+            srid=3857,
+        )
+        result = tools.zonal_statistics(
+            zone, raster, statistics="minimum, maximum", context=context
+        )
+        # 1,200 km are 10.78 degrees, 900 km are 8.08 degrees.
+        columns = "minimum, maximum"
+        assert read_rows(Workspace.of(context), result, columns) == [(349.5, 351.5)]

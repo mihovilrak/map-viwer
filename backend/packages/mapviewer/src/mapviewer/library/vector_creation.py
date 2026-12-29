@@ -584,7 +584,13 @@ _UNIT_SHAPES: dict[str, LiteralString] = {
     inputs=[POINTS],
     outputs=[RESULT],
     params=[
-        Param("shape", "choice", "rectangle", choices=("rectangle", "oval", "diamond")),
+        Param(
+            "shape",
+            "choice",
+            "rectangle",
+            choices=("rectangle", "oval", "diamond"),
+            help="Shape to draw around each feature",
+        ),
         Param("width", "number", 100.0, minimum=0, help="Metres"),
         Param("height", "number", 50.0, minimum=0, help="Metres"),
         Param("rotation", "number", 0.0, help="Degrees, clockwise"),

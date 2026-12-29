@@ -18,6 +18,7 @@ from rasterio.errors import RasterioError
 from mapviewer.context import RunContext
 from mapviewer.data import File, Raster, Report, ReportTable, Table, Vector
 from mapviewer.errors import ToolError
+from mapviewer.library._fields import check_name
 from mapviewer.library._raster import (
     BAND,
     IN_MEMORY,
@@ -80,10 +81,10 @@ def _file_name(raster: Raster, suffix: str) -> str:
     return (safe.strip(" .") or "raster") + suffix
 
 
-def _stretch(reader: Reader, context: RunContext) -> list[str]:
-    """Return options that turn the values of the first bands to 8 bit."""
+def _stretch(reader: Reader, bands: list[int], context: RunContext) -> list[str]:
+    """Return options that turn the values of the chosen bands to 8 bit."""
     options = ["-ot", "Byte"]
-    for number, band in enumerate(_picture_bands(reader), 1):
+    for number, band in enumerate(bands, 1):
         totals = reader.totals(band, context)
         if not totals.count:
             raise ToolError(f"Band {band} has no cells with data")
@@ -106,7 +107,13 @@ def _picture_bands(reader: Reader) -> list[int]:
     inputs=[RASTER],
     outputs=[Port("result", "file")],
     params=[
-        Param("format", "choice", "GeoTIFF", choices=tuple(FORMATS)),
+        Param(
+            "format",
+            "choice",
+            "GeoTIFF",
+            choices=tuple(FORMATS),
+            help="Format of the new file",
+        ),
         Param(
             "quality",
             "integer",
@@ -140,12 +147,14 @@ def convert_raster_format(
         palette = reader.colormap is not None
         if picture:
             chosen = _picture_bands(reader)
+            if driver == "WEBP" and len(chosen) == 1 and not palette:
+                chosen *= 3  # the format has no grey pictures
             for band in chosen:
                 command += ["-b", str(band)]
             if palette and driver != "PNG":
                 command += ["-expand", "rgb"]
             elif reader.dtype not in types or reader.scaled:
-                command += _stretch(reader, context)
+                command += _stretch(reader, chosen, context)
             if reader.alpha and driver != "JPEG":
                 command += ["-b", str(reader.alpha)]
             elif reader.has_gaps and (driver != "PNG" or "-scale_1" in command):
@@ -487,6 +496,7 @@ def raster_to_polygons(
     every cell: classify them first. At most one million polygons are created.
     """
     ws = Workspace.of(context)
+    check_name(field)
     with open_raster(raster) as reader:
         reader.check_band(band)
         reader.grid.limit(IN_MEMORY)
@@ -537,7 +547,7 @@ def raster_to_polygons(
     inputs=[Port("layer", "vector", help="Features to draw")],
     outputs=[Port("result", "raster")],
     params=[
-        Param("cell_size", "number", 10, minimum=1e-6, help="Metres"),
+        Param("cell_size", "number", 10, minimum=1e-6, maximum=1e7, help="Metres"),
         Param(
             "field",
             "field",
@@ -594,8 +604,10 @@ def rasterize_vector(
             dtype, nodata = kind, spare
             break
     else:
-        if all(float(np.float32(v)) == v for v in every):
-            dtype = "float32"
+        # Numbers that are too large become infinite, which is not the same number.
+        with np.errstate(over="ignore"):
+            if all(float(np.float32(v)) == v for v in every):
+                dtype = "float32"
 
     def part(window: Window) -> Cells:
         drawn = burn(marks, grid.part(window), dtype="int32", all_touched=all_touched)

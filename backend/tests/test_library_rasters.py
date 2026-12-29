@@ -10,6 +10,7 @@ from typing import Any, cast
 import numpy as np
 import pytest
 import rasterio
+import rasterio.warp
 from mapviewer import Raster, RunContext, ToolError, library, tools
 from mapviewer.library import _raster
 from mapviewer.postgis import Workspace
@@ -792,3 +793,116 @@ def test_pansharpening(make: Maker, run: RunContext) -> None:
     result = tools.pansharpening(colours, grey, context=run)
     same(result, [[60, 30], [60, 120]])
     same(result, [[180, 90], [180, 255]], band=3)  # limited to 8 bit
+
+
+# --- mistakes that were made
+
+
+def test_patches_larger_than_the_raster(make: Maker, run: RunContext) -> None:
+    """The program refused a size above the number of cells."""
+    raster = make([[1, 1, 2]], "uint8")
+    same(tools.remove_small_patches(raster, size=100, context=run), [[1, 1, 2]])
+    cell = make([[5]], "uint8")
+    same(tools.remove_small_patches(cell, context=run), [[5]])
+
+
+@requires_gdal
+def test_grey_webp(make: Maker, run: RunContext) -> None:
+    """The format has no grey pictures, and the program refused one band."""
+    raster = make(np.arange(64).reshape(8, 8) * 4, "uint8")
+    file = tools.convert_raster_format(raster, format="WebP", context=run)
+    with zipfile.ZipFile(file.path) as archive:
+        name = next(n for n in archive.namelist() if n.endswith(".webp"))
+    with rasterio.open(f"/vsizip/{file.path}/{name}") as picture:
+        cells_ = picture.read()
+    assert cells_.shape == (3, 8, 8)
+    np.testing.assert_allclose(cells_[0], cells_[2], atol=12)
+
+
+def test_values_beyond_the_type(make: Maker, run: RunContext) -> None:
+    raster = make([[1, 5, NAN]])
+    same(tools.compare_with_value(raster, value=1e300, context=run), [[0, 0, NAN]])
+    result = tools.compare_with_value(
+        raster, comparison="less than", value=1e300, context=run
+    )
+    same(result, [[1, 1, NAN]])
+    result = tools.values_to_nodata(raster, minimum=3, maximum=1e300, context=run)
+    same(result, [[NAN, 5, NAN]])
+    result = tools.change_data_type(raster, type="decimal numbers, 64 bit", context=run)
+    same(result, [[1, 5, NAN]])
+
+
+# --- rasters that go beyond 180 degrees
+
+
+def around(make: Maker, west: float, count: int, size: float, **options: Any) -> Raster:
+    """Return a raster in degrees whose values are the longitudes, from 0 to 360."""
+    longitudes = (west + (np.arange(count) + 0.5) * size) % 360
+    cells = np.tile(longitudes, (8, 1))
+    return make(cells, srid=4326, corner=(west, 4 * size), size=size, **options)
+
+
+def longitudes_of(grid: _raster.Grid) -> np.ndarray:
+    """Return the longitude of each column, from 0 to 360, along the equator."""
+    xs, ys = grid.centres(np.array([grid.height / 2 - 0.5]), np.arange(grid.width))
+    lon, _ = rasterio.warp.transform(
+        grid.crs, "EPSG:4326", xs, np.broadcast_to(ys, xs.shape)
+    )
+    return np.asarray(lon) % 360
+
+
+@pytest.mark.parametrize("nodata", [None, -9])
+@pytest.mark.parametrize(
+    ("west", "count", "srid", "corner", "size", "shape"),
+    [
+        # From 178 to 182, on the zone that starts at 180.
+        (178, 40, 32601, (-20_000, 40_000), 20_000, (4, 18)),
+        (-182, 40, 32660, (650_000, 40_000), 20_000, (4, 18)),
+        # The whole earth from 0 to 360, on one from -180 to 180, and back.
+        (0, 360, 4326, (-180, 5), 10, (1, 36)),
+        (-180, 360, 4326, (0, 5), 10, (1, 36)),
+        (0, 360, 3857, (-2e7, 4e5), 1e6, (1, 40)),
+        # Longitudes that nobody should use, but some do.
+        (358, 40, 4326, (-2, 0.4), 0.1, (8, 40)),
+    ],
+)
+def test_nothing_is_lost_at_180_degrees(
+    make: Maker,
+    west: float,
+    count: int,
+    srid: int,
+    corner: tuple[float, float],
+    size: float,
+    shape: tuple[int, int],
+    nodata: float | None,
+) -> None:
+    step = 0.1 if count == 40 else 1
+    raster = around(make, west, count, step, nodata=nodata)
+    crs = CRS.from_epsg(srid)
+    transform = Affine(size, 0, corner[0], 0, -size, corner[1])
+    grid = _raster.Grid(crs, transform, shape[1], shape[0])
+    with _raster.open_raster(raster, grid) as reader:
+        values = reader.read_all(1)[(shape[0] - 1) // 2]
+    expected = longitudes_of(grid)
+    off = np.abs((values - expected + 180) % 360 - 180)
+    assert off.max() <= step / 2 + 0.01  # NaN would fail as well
+
+
+def test_merge_across_180_degrees(make: Maker, run: RunContext) -> None:
+    whole = around(make, 0, 360, 1)
+    ordinary = around(make, -180, 180, 1)
+    result = tools.align_rasters([ordinary, whole], context=run)
+    same(result[1], cells(ordinary))
+    result = tools.raster_difference(ordinary, whole, context=run)
+    same(result, np.zeros((8, 180)))
+
+
+def test_positions_beyond_180_degrees(make: Maker) -> None:
+    with _raster.open_raster(around(make, 0, 360, 1)) as reader:
+        found = reader.at(1, np.array([-0.5, -179.5, 179.5, 0.5]), np.zeros(4), False)
+        assert found.tolist() == [359.5, 180.5, 179.5, 0.5]
+        assert reader.grid.window_of((-20, 0, -10, 1)) == (3, 4, 340, 350)
+        assert reader.grid.window_of((10, 0, 20, 1)) == (3, 4, 10, 20)
+    with _raster.open_raster(around(make, 10, 5, 1)) as reader:
+        assert np.isnan(reader.at(1, np.array([9.9, 15.1]), np.zeros(2), False)).all()
+        assert reader.grid.window_of((-20, 0, -10, 1)) is None
