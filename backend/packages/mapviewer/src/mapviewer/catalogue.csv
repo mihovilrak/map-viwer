@@ -134,12 +134,12 @@ main_orientation,Main orientation,Vector geometry,Measurements to fields,postgis
 line_azimuth,Line azimuth,Vector geometry,Measurements to fields,postgis,ST_Azimuth,vector,vector,new|in_place|export,1,Bearing from start to end
 line_sinuosity,Line sinuosity,Vector geometry,Measurements to fields,postgis,ST_Length|ST_Distance,vector,vector,new|in_place|export,2,Length compared to a straight line
 vertex_count,Vertex count,Vector geometry,Measurements to fields,postgis,ST_NPoints,vector,vector,new|in_place|export,2,Number of vertices per feature
-part_count,Part count,Vector geometry,Measurements to fields,postgis,ST_NumGeometries,vector,vector,new|in_place|export,3,Number of parts per feature
-hole_count,Hole count,Vector geometry,Measurements to fields,postgis,ST_NRings|ST_NumGeometries,vector,vector,new|in_place|export,3,Number of holes per feature
+part_count,Part count,Vector geometry,Measurements to fields,postgis,ST_Dump,vector,vector,new|in_place|export,3,Number of parts per feature
+hole_count,Hole count,Vector geometry,Measurements to fields,postgis,ST_NumInteriorRings,vector,vector,new|in_place|export,3,Number of holes per feature
 minimum_clearance,Minimum clearance,Vector geometry,Measurements to fields,postgis,ST_MinimumClearance,vector,vector,new|in_place|export,3,Smallest movement that breaks validity
 climb_along_line,Climb along line,Vector geometry,Measurements to fields,postgis,ST_DumpPoints|ST_Z,vector,vector,new|in_place|export,2,Total ascent and descent of 3D lines
-3d_slope_of_lines,3D slope of lines,Vector geometry,Measurements to fields,postgis,ST_3DSlope,vector,vector,new|in_place|export,3,Slope between line end points
-angle_at_vertices,Angle at vertices,Vector geometry,Measurements to fields,postgis,ST_Angle|ST_DumpPoints,vector,vector,new|export,3,Interior angle at every vertex
+3d_slope_of_lines,3D slope of lines,Vector geometry,Measurements to fields,postgis,ST_Z|ST_Distance,vector,vector,new|in_place|export,3,Slope between line end points
+angle_at_vertices,Angle at vertices,Vector geometry,Measurements to fields,postgis,ST_Azimuth|ST_DumpPoints,vector,vector,new|export,3,Interior angle at every vertex
 feature_extent_fields,Feature extent fields,Vector geometry,Measurements to fields,postgis,ST_XMin|ST_YMin|ST_XMax|ST_YMax,vector,vector,new|in_place|export,2,Bounding box coordinates as fields
 geohash_field,Geohash field,Vector geometry,Measurements to fields,postgis,ST_GeoHash,vector,vector,new|in_place|export,2,Geohash code of each feature
 wkt_field,WKT field,Vector geometry,Measurements to fields,postgis,ST_AsText,vector,vector,new|in_place|export,2,Geometry as text in a field
