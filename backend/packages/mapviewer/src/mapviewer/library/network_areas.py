@@ -2,22 +2,27 @@
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Iterator
 from typing import Any
 
 import numpy as np
 from psycopg import sql
+from rasterio import Affine
+from scipy.interpolate import LinearNDInterpolator
 from scipy.sparse import csgraph
+from scipy.spatial import KDTree, QhullError
 
 from mapviewer.context import RunContext
-from mapviewer.data import Vector
+from mapviewer.data import Raster, Vector
 from mapviewer.errors import ToolError
 from mapviewer.expressions import identifier
 from mapviewer.library import _network as net
 from mapviewer.library import _relations as r
-from mapviewer.library._raster import Field
-from mapviewer.library._raster_math import Cells
-from mapviewer.library._shapes import number_list, transformed
+from mapviewer.library._raster import Field, Grid, Layout, layer_crs, write
+from mapviewer.library._raster_math import Cells, Window
+from mapviewer.library._shapes import in_system, number_list, transformed
+from mapviewer.library.terrain import contours
 from mapviewer.postgis import Workspace
 from mapviewer.tools import Param, Port, tools
 
@@ -250,24 +255,174 @@ def service_area_polygons(
     )
     ws = Workspace.of(context)
     attributes, names = ws.attributes(lines, "a", exclude=["length"])
-    # Growing by more than the width and shrinking again closes the gaps.
+    # Growing by more than the width and shrinking again closes the gaps. The buffers of
+    # short pieces are joined, because one of a dense network needs a lot of memory.
     more = max(0, gap / 2 - width)
     [area] = r.new_names(["area"], names)
     return ws.create_vector(
         sql.SQL(
             "SELECT a.fid, {} AS geom {}, ST_Area(b.geom) AS {} FROM {} AS a"
-            " CROSS JOIN LATERAL (SELECT"
-            " ST_Buffer(ST_Buffer({}, {}, 16), {}, 16) AS geom OFFSET 0) AS b"
+            " CROSS JOIN LATERAL (SELECT ST_Buffer(ST_Union("
+            "ST_Buffer(p.geom, {}, 16)), {}, 16) AS geom"
+            " FROM ST_Subdivide({}, 64) AS p(geom)) AS b"
         ).format(
             transformed(sql.SQL("b.geom"), graph.srid, lines.srid),
             attributes,
             identifier(area),
             ws.relation(lines),
-            transformed(sql.SQL("a.geom"), lines.srid, graph.srid),
             sql.Literal(width + more),
             sql.Literal(-more),
+            transformed(sql.SQL("a.geom"), lines.srid, graph.srid),
         ),
         srid=lines.srid,
         name=lines.name,
         context=context,
+    )
+
+
+@tools.tool(
+    "isochrone_contours",
+    "Isochrone contours",
+    inputs=[net.NETWORK, Port("points", "vector", help="Points to start from")],
+    outputs=[RESULT],
+    params=[
+        Param(
+            "interval",
+            "number",
+            500,
+            minimum=1e-9,
+            help="Cost between two contours: metres, minutes or the unit of the cost"
+            " field",
+        ),
+        Param(
+            "cell_size",
+            "number",
+            50,
+            minimum=0.01,
+            help="Metres; smaller cells give smoother lines but take longer",
+        ),
+        Param(
+            "reach",
+            "number",
+            500,
+            minimum=0.01,
+            help="Draw lines only up to this distance from the network, in metres",
+        ),
+        net.MAXIMUM_COST,
+        WAY,
+        *net.SETTINGS,
+        net.SNAP,
+    ],
+)
+def isochrone_contours(
+    context: RunContext,
+    network: Vector,
+    points: Vector,
+    interval: float,
+    cell_size: float,
+    reach: float,
+    maximum_cost: float | None,
+    travel: str,
+    snap_distance: float,
+    **settings: Any,
+) -> Vector:
+    """Draw lines of equal cost, such as travel time, around points.
+
+    The cost of the way from the nearest point is calculated along the network. Between
+    the lines of the network it is interpolated in flat triangles, on a raster, from
+    which the contours are drawn: they are exact on the network, to about a cell, and
+    a guess between. The field "cost" has the cost of each line. Contours end at the
+    outermost lines of the network and at the maximum cost.
+    """
+    graph, segments = net.read(context, network, **settings)
+    graph, [stops] = net.snap(context, graph, segments, [points], snap_distance)
+    against = travel == TOWARDS
+    costs = csgraph.dijkstra(
+        graph.arcs(against=against).matrix,
+        indices=stops.nodes,
+        min_only=True,
+        limit=np.inf if maximum_cost is None else maximum_cost,
+    )
+    places, values = _cost_points(graph, costs, cell_size, against)
+    if maximum_cost is not None:
+        places, values = places[values <= maximum_cost], values[values <= maximum_cost]
+    context.progress(0.3)
+    low = np.floor(places.min(axis=0) / cell_size) * cell_size
+    size = np.ceil((places.max(axis=0) - low) / cell_size).astype(int) + 1
+    grid = Grid(
+        layer_crs(dataclasses.replace(network, srid=graph.srid)),
+        Affine(
+            cell_size, 0, low[0], 0, -cell_size, low[1] + float(size[1]) * cell_size
+        ),
+        int(size[0]),
+        int(size[1]),
+    )
+    grid.limit(MAX_CELLS, "Choose larger cells or a maximum cost")
+    raster = _cost_raster(context, grid, places, values, reach)
+    lines = contours(context, raster, 1, interval, 0, "cost")
+    return in_system(Workspace.of(context), lines, network.srid)
+
+
+MAX_CELLS = 9_000_000
+
+
+def _cost_points(
+    graph: net.Network, costs: Cells, step: float, against: bool
+) -> tuple[Cells, Cells]:
+    """Return points along all edges within reach, and the cost to get there."""
+    ahead, back = graph.forward, graph.backward
+    if against:
+        ahead, back = back, ahead
+    count = np.ceil(graph.lengths / step).astype(np.int64) + 1
+    if count.sum() > net.MAX_VERTICES:
+        raise ToolError("The network is too long for such small cells")
+    edge = np.repeat(np.arange(len(count)), count)
+    first = np.concatenate([[0], np.cumsum(count)[:-1]])
+    share = (np.arange(len(edge)) - first[edge]) / (count[edge] - 1)
+
+    def way(node: Cells, cost: Cells, part: Cells) -> Cells:
+        usable = np.isfinite(cost[edge]) | (part == 0)
+        price = np.where(np.isfinite(cost), cost, 0)[edge]
+        return np.where(usable, costs[node[edge]] + price * part, np.inf)
+
+    value = np.minimum(
+        way(graph.tails, ahead, share), way(graph.heads, back, 1 - share)
+    )
+    found = np.isfinite(value)
+    places, number = np.unique(
+        graph.points_on(edge[found], share[found]).round(6), axis=0, return_inverse=True
+    )
+    lowest = np.full(len(places), np.inf)
+    np.minimum.at(lowest, number.reshape(-1), value[found])
+    return places, lowest
+
+
+def _cost_raster(
+    context: RunContext, grid: Grid, places: Cells, values: Cells, reach: float
+) -> Raster:
+    """Interpolate costs between points; cells far from all points stay empty."""
+    try:
+        surface = LinearNDInterpolator(places - places[0], values)
+    except (QhullError, ValueError):
+        raise ToolError(
+            "The lines within reach have no area; contours need more than one direction"
+        ) from None
+    tree = KDTree(places)
+
+    def cells(window: Window) -> Cells:
+        rows, columns = np.mgrid[window[0] : window[1], window[2] : window[3]]
+        xs, ys = grid.centres(rows, columns)
+        spots = np.stack([xs, ys], axis=-1)
+        away, _ = tree.query(spots, distance_upper_bound=reach)
+        return np.where(np.isfinite(away), surface(spots - places[0]), np.nan)
+
+    return write(
+        Workspace.of(context),
+        context,
+        grid,
+        Layout("float64"),
+        cells,
+        name="Isochrones",
+        size=512,
+        start=0.3,
     )

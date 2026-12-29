@@ -524,18 +524,30 @@ def contour_lines(
     The height is in the field "height". Heights at a multiple of the interval, counted
     from the base, get a line. Noisy height models give ragged lines: smooth them first.
     """
-    _limits(context, heights, band, interval)
+    return contours(context, heights, band, interval, base, "height")
+
+
+def contours(
+    context: RunContext,
+    raster: Raster,
+    band: int,
+    interval: float,
+    base: float,
+    field: str,
+) -> Vector:
+    """Return lines of equal value, with the value in a field."""
+    _limits(context, raster, band, interval)
     options = ["-i", repr(interval), "-off", repr(base), "-a", "height"]
-    rows = _contours(context, heights, band, options)
-    with open_raster(heights) as reader:
+    rows = _contours(context, raster, band, options)
+    with open_raster(raster) as reader:
         crs = reader.grid.crs
     return store_shapes(
         Workspace.of(context),
         context,
         crs,
-        [("height", "double precision")],
+        [(field, "double precision")],
         ((row["WKT"], float(row["height"])) for row in rows if row["WKT"]),
-        name=named(heights, "contours"),
+        name=named(raster, "contours"),
     )
 
 

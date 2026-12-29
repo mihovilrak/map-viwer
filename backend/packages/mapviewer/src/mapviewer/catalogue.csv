@@ -893,7 +893,7 @@ change_detection_difference,Change detection (difference),Remote sensing,Transfo
 change_vector_analysis,Change vector analysis,Remote sensing,Transform and classify,numpy,numpy.arctan2,raster|raster,raster,new|export,3,Size and direction of change
 change_detection_pca,Change detection (PCA),Remote sensing,Transform and classify,numpy,numpy.linalg.eigh,raster|raster,raster,new|export,3,Change from principal components
 regression_from_samples,Regression from samples,Remote sensing,Transform and classify,sklearn,sklearn.ensemble.RandomForestRegressor,raster|vector,raster,new|export,3,Predicts a continuous value
-build_network,Build network,Network analysis,Routing,scipy,scipy.sparse.csr_matrix,vector,vector,new|export,1,Nodes and edges with costs
+build_network,Build network,Network analysis,Routing,scipy,scipy.spatial.KDTree|ST_DWithin,vector,vector+,new|export,1,Nodes and edges with costs
 shortest_path_between_points,Shortest path between points,Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector,vector,new|export,1,Fastest or shortest route through points in order
 shortest_path_from_layer_to_point,Shortest path from layer to point,Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector|vector,vector,new|export,1,Routes to one destination
 shortest_path_from_point_to_layer,Shortest path from point to layer,Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector|vector,vector,new|export,1,Routes to many destinations
@@ -907,16 +907,16 @@ snap_points_to_network,Snap points to network,Network analysis,Routing,postgis,S
 location_allocation,Location-allocation,Network analysis,Routing,scipy,scipy.optimize.milp,vector|vector|vector,vector,new|export,3,Best places for facilities
 assign_points_to_facilities,Assign points to facilities,Network analysis,Routing,scipy,scipy.optimize.linear_sum_assignment,vector|vector,table,new|export,3,Assignment with the least cost
 network_components,Network components,Network analysis,Network structure,scipy,scipy.sparse.csgraph.connected_components,vector,vector,new|in_place|export,1,Finds separate network parts
-one_way_dead_ends,One-way dead ends,Network analysis,Network structure,scipy,scipy.sparse.csgraph.connected_components,vector,vector,new|export,2,Parts that cannot be left or reached
+one_way_dead_ends,One-way dead ends,Network analysis,Network structure,scipy,scipy.sparse.csgraph.connected_components|scipy.sparse.csgraph.breadth_first_order,vector,vector,new|export,2,Parts that cannot be left or reached
 minimum_spanning_network,Minimum spanning network,Network analysis,Network structure,scipy,scipy.sparse.csgraph.minimum_spanning_tree,vector,vector,new|export,2,Cheapest network joining all nodes
-maximum_flow,Maximum flow,Network analysis,Network structure,scipy,scipy.sparse.csgraph.maximum_flow,vector,table,new|export,3,Capacity between two nodes
-upstream_trace,Upstream trace,Network analysis,Network structure,scipy,scipy.sparse.csgraph.breadth_first_order,vector|vector,vector,new|export,2,Everything that flows to a point
-downstream_trace,Downstream trace,Network analysis,Network structure,scipy,scipy.sparse.csgraph.breadth_first_order,vector|vector,vector,new|export,2,Everything reached from a point
-node_degree,Node degree,Network analysis,Network structure,postgresql,GROUP BY,vector,vector,new|export,2,Number of lines at each node
-betweenness_centrality,Betweenness centrality,Network analysis,Network structure,scipy,scipy.sparse.csgraph.dijkstra,vector,vector,new|in_place|export,3,Edges used by most routes
+maximum_flow,Maximum flow,Network analysis,Network structure,scipy,scipy.sparse.csgraph.maximum_flow,vector|vector,vector,new|export,3,Largest flow between two points and its bottleneck
+upstream_trace,Upstream trace,Network analysis,Network structure,scipy,scipy.sparse.csgraph.dijkstra,vector|vector,vector,new|export,2,Everything that flows to a point
+downstream_trace,Downstream trace,Network analysis,Network structure,scipy,scipy.sparse.csgraph.dijkstra,vector|vector,vector,new|export,2,Everything reached from a point
+node_degree,Node degree,Network analysis,Network structure,scipy,scipy.spatial.KDTree,vector,vector,new|export,2,Number of lines at each node
+betweenness_centrality,Betweenness centrality,Network analysis,Network structure,scipy,scipy.sparse.csgraph.dijkstra|scipy.sparse.linalg.spsolve_triangular,vector,vector,new|export,3,Edges used by most routes
 closeness_centrality,Closeness centrality,Network analysis,Network structure,scipy,scipy.sparse.csgraph.dijkstra,vector,vector,new|export,3,Nodes nearest to all others
-critical_links,Critical links,Network analysis,Network structure,scipy,scipy.sparse.csgraph.connected_components,vector,vector,new|export,3,Edges whose loss splits the network
-isochrone_contours,Isochrone contours,Network analysis,Network structure,scipy,scipy.interpolate.LinearNDInterpolator,vector|vector,vector,new|export,2,Lines of equal travel time
+critical_links,Critical links,Network analysis,Network structure,scipy,scipy.sparse.csgraph.breadth_first_order,vector,vector,new|export,3,Edges whose loss splits the network
+isochrone_contours,Isochrone contours,Network analysis,Network structure,scipy,scipy.interpolate.LinearNDInterpolator|gdal_contour,vector|vector,vector,new|export,2,Lines of equal travel time
 point_cloud_information,Point cloud information,Point clouds,Manage,pdal,info,point_cloud,report,report|export,1,"Count, extent, system and fields"
 convert_point_cloud,Convert point cloud,Point clouds,Manage,pdal,translate,point_cloud,point_cloud,new|export,1,"LAS, LAZ, COPC and text"
 create_cloud_optimized_point_cloud,Create cloud optimized point cloud,Point clouds,Manage,pdal,writers.copc,point_cloud,point_cloud,new|export,1,File for fast web access

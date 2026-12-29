@@ -37,7 +37,7 @@ MAX_STOPS = 200
 MAX_ROWS = 5_000_000
 
 
-def _ordered(
+def ordered(
     context: RunContext, stops: net.Stops, field: str | None, fewest: int
 ) -> net.Stops:
     """Return the points in the order of a field."""
@@ -138,7 +138,7 @@ def shortest_path_between_points(
     """
     graph, segments = net.read(context, network, **settings)
     graph, [stops] = net.snap(context, graph, segments, [points], snap_distance)
-    stops = _ordered(context, stops, order_field, 2)
+    stops = ordered(context, stops, order_field, 2)
     routes = net.find_routes(context, graph, stops.nodes[:-1], stops.nodes[1:])
     return _store_routes(
         context,
@@ -272,7 +272,7 @@ def alternative_paths(
     """
     graph, segments = net.read(context, network, **settings)
     graph, [stops] = net.snap(context, graph, segments, [points], snap_distance)
-    stops = _ordered(context, stops, order_field, 2)
+    stops = ordered(context, stops, order_field, 2)
     if len(stops.fids) > 2:
         raise ToolError(
             f"There are {len(stops.fids)} points; select only the start and the"
