@@ -28,6 +28,8 @@ import rasterio
 import rasterio.warp
 from mapviewer import File, Param, Port, Raster, RunContext, Table, Tool, Vector, tools
 from mapviewer.expressions import identifier
+from mapviewer.library._fields import STATISTICS
+from mapviewer.library.attribute_numbers import UNITS
 from mapviewer.postgis import Workspace
 from mapviewer.tools import REQUIRED
 from psycopg import sql
@@ -534,6 +536,10 @@ INPUTS: dict[str, dict[str, str]] = {
     "check_sliver_polygons": {"layer": "strips"},
     "line_intersections": {"other": "lines"},
     "shared_paths": {"overlay": "lines:in place"},
+    "export_to_csv": {"rows": "points"},
+    "export_to_excel": {"rows": "points"},
+    "convert_raster_format": {"raster": "picture"},
+    "compress_raster": {"raster": "picture"},
     "rearrange_bands": {"raster": "four bands"},
     "remove_small_patches": {"raster": "classes"},
     "group_regions": {"raster": "classes"},
@@ -578,9 +584,7 @@ TOGETHER: dict[tuple[str, str, Any], dict[str, Any]] = {
     ("change_field_type", "type", "date"): {"fields": "{day:q}"},
     ("change_field_type", "type", "datetime"): {"fields": "{until:q}"},
     ("number_to_text", "thousands_separator", "point"): {"decimal_separator": "comma"},
-    ("time_series_chart", "period", "minute"): {"date_field": "{until}"},
     ("export_to_csv", "decimal_comma", True): {"delimiter": "semicolon"},
-    ("compress_raster", "method", "JPEG"): {},
     ("import_from_url", "format", "Shapefile (zip)"): {"url": "/towns.zip"},
     ("import_from_url", "format", "CSV"): {"url": "/points.csv"},
     ("import_from_url", "format", "GPX"): {"url": "/trip.gpx"},
@@ -595,6 +599,28 @@ TOGETHER: dict[tuple[str, str, Any], dict[str, Any]] = {
     ("cloud_mask_from_quality_band", "kind", "other: list of bits"): {"numbers": "1"},
 }
 """Settings that a choice of another setting needs."""
+
+for _tool, _field in (
+    ("cross_table", "value_field"),
+    ("bar_chart", "value_field"),
+    ("time_series_chart", "value_field"),
+):
+    for _statistic in STATISTICS:
+        TOGETHER[_tool, "statistic", _statistic] = {_field: "{whole}"}
+
+for _unit, (_kind, *_) in UNITS.items():
+    _same = next(u for u, (k, *_) in UNITS.items() if k == _kind and u != _unit)
+    TOGETHER["unit_conversion", "from_unit", _unit] = {"to_unit": _same}
+    TOGETHER["unit_conversion", "to_unit", _unit] = {"from_unit": _same}
+
+NEEDS_OTHER_DATA: dict[tuple[str, str], str] = {
+    ("import_from_url", "format"): "the test server has GeoJSON, CSV and GPX only",
+    ("time_series_chart", "period"): "the dates are too far apart for minutes",
+    ("import_vector_file", "encoding"): "only for Shapefiles",
+    ("import_csv_with_coordinates", "delimiter"): "the file has commas",
+}
+"""Settings with choices that are refused with the test data, and why. The tests of the
+tool have to try these choices."""
 
 SLOW: dict[tuple[str, str], tuple[float, float]] = {
     ("find_projection", "within"): (0, 100),
@@ -900,8 +926,8 @@ class Data:
         """Return a raster.
 
         Args:
-            kind: ``heights``, ``four bands``, ``classes``, or ``@`` and the name of
-                an input of the hydrology tools.
+            kind: ``heights``, ``four bands``, ``classes``, ``picture``, or ``@`` and the
+                name of an input of the hydrology tools.
             variant: One of :data:`RASTER_VARIANTS`; an ordinary raster if empty.
         """
         if kind.startswith("@"):
@@ -947,6 +973,8 @@ class Data:
                 options["nodata"] = -9999
             case "four bands":
                 pass
+            case "picture":
+                cells = np.stack([base, base[::-1], base[:, ::-1]]).astype("uint8")
             case "classes" | "palette":
                 cells = (base[None] // 20 % 5).astype("uint8")
                 if variant == "palette":
@@ -1045,6 +1073,10 @@ class Data:
         from web_server import Answer
 
         towns = Answer(TOWNS.encode(), "application/geo+json")
+        self.site.routes |= {
+            f"/{name}": Answer(text.encode(), "text/plain")
+            for name, text in FILES.items()
+        }
         self.site.routes |= {
             "/towns.geojson": towns,
             "/ogc": Answer(

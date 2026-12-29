@@ -11,7 +11,7 @@ from typing import Any
 
 from mapviewer.context import RunContext
 from mapviewer.data import File, Table, Vector
-from mapviewer.errors import CancelledError, ToolError
+from mapviewer.errors import CancelledError, ProgramError, ToolError
 from mapviewer.files import (
     ZIP_DATASETS,
     check_zip,
@@ -91,6 +91,11 @@ class Source:
             text = str(exc)
             for path, name in ((self.path, self.label), *self.shown):
                 text = text.replace(path, name)
+            if isinstance(exc, ProgramError):
+                text = (
+                    f"{self.label} cannot be read; it may be damaged, or another kind"
+                    " of file than its name says"
+                )
             raise ToolError(text) from exc
 
 

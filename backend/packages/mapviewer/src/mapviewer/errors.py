@@ -9,6 +9,10 @@ class ToolError(Exception):
     """A tool cannot run, or failed."""
 
 
+class ProgramError(ToolError):
+    """A program stopped with an error; its message is part of the text."""
+
+
 class CancelledError(ToolError):
     """The run was cancelled."""
 

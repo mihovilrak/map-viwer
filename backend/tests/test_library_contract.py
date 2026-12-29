@@ -77,7 +77,7 @@ MOVING = {
 """Tools whose result may be far from their input, and why."""
 RAW = re.compile(
     r"Traceback|psycopg|rasterio|numpy|\bST_\w+|lwgeom|"
-    r"^(gdal\w*|ogr2ogr)\b|\bEPSG:0\b|object at 0x|TopologyException",
+    r"^GDAL|\bEPSG:0\b|object at 0x|TopologyException",
     re.IGNORECASE,
 )
 """Text that tells a user nothing."""
@@ -317,6 +317,8 @@ class Lab:
             if file.crs is None:
                 return ["the raster has no coordinate system"]
             cells = file.read(masked=True)
+        if self.keeps_nan:
+            return []
         if cells.dtype.kind == "f" and np.isinf(cells.compressed()).any():
             return ["infinite values in the raster"]
         return []
@@ -571,6 +573,8 @@ def test_ordinary_use(tool: Tool, lab: Lab) -> None:
 
 RANDOM = ("add_unique_id_field",)
 """Tools without a seed that give another result every time."""
+KEEPS_CELLS = ("assign_raster_projection", "compress_raster", "build_overviews")
+"""Tools that copy a raster as it is, so that infinite values stay in it."""
 KEEPS_SYSTEM = {
     tool.id
     for tool in tools.values()
@@ -676,6 +680,17 @@ def test_odd_names(tool: Tool, lab: Lab) -> None:
     lab.finish(tool)
 
 
+OWN_NAMES = {
+    "copy_field": "overwrites the field, as its help says",
+    "extract_date_parts": "has a setting for the start of the names",
+    "split_text_to_fields": "has a setting for the start of the names",
+    "rename_fields": "the user chooses the names",
+    "transpose": "the fields of the input become rows",
+    "compare_tables": "lists the changed values of each field",
+}
+"""Tools for which fields that exist already mean something else, and why."""
+
+
 @pytest.mark.parametrize("tool", WITH_LAYERS)
 def test_names_that_are_taken(tool: Tool, lab: Lab) -> None:
     """A field with the name of a new one is kept, and the new one gets another."""
@@ -684,7 +699,7 @@ def test_names_that_are_taken(tool: Tool, lab: Lab) -> None:
     given = given_to(lab.data, tool, kind)
     plain = lab.run(tool, given, settings)
     value = next(iter(plain.outputs.values()), None)
-    if not isinstance(value, Table):
+    if not isinstance(value, Table) or tool.id in OWN_NAMES:
         return
     before = lab.rows(value)
     port = tool.inputs[0]
@@ -739,7 +754,8 @@ def test_selected_features_only(tool: Tool, lab: Lab) -> None:
         return
     one, other = lab.run(tool, part, settings), lab.run(tool, copy, settings)
     lab.note("selected features", one)
-    if tool.id not in SEES_ALL and not _same(lab, one, other):
+    unselected = other.error == "Select features first"
+    if tool.id not in SEES_ALL and not unselected and not _same(lab, one, other):
         lab.problems.append(
             "features that are not selected change the result:"
             f" {one.error or 'a result'}, {other.error or 'a result'}"
@@ -780,6 +796,7 @@ def test_difficult_rasters(tool: Tool, lab: Lab) -> None:
                 given = given_to(lab.data, tool, kind, {port.name: variant})
             except ToolError:
                 continue  # one of the tools that prepare the data refuses it
+            lab.keeps_nan = variant == "infinite" and tool.id in KEEPS_CELLS
             lab.note(f"{port.name}, {variant}", lab.run(tool, given, settings))
         if INPUT_FROM_TOOL.get(port.name):
             given = given_to(lab.data, tool, kind)
@@ -859,12 +876,15 @@ def test_choices(tool: Tool, lab: Lab) -> None:
         elif param.kind == "boolean":
             values = (True, False)
         elif param.kind == "field":
+            if param.default is REQUIRED:
+                continue
             values = (inputs.filled(inputs.field_for(param), inputs.field_names()),)
         for value in values:
             if settings.get(param.name, param.default) == value:
                 continue
             outcome = lab.run(tool, given, _with(tool, param.name, value, settings))
-            if outcome.error and not outcome.missing and not outcome.problems:
+            refused = (tool.id, param.name) in inputs.NEEDS_OTHER_DATA
+            if outcome.error and not (outcome.missing or outcome.problems or refused):
                 outcome.problems.append(f"fails: {outcome.error}")
             lab.note(f"{param.name} = {value}", outcome)
     lab.finish(tool)

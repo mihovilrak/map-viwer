@@ -38,7 +38,7 @@ from mapviewer.library._fields import (
 )
 from mapviewer.library.attribute_dates import INTERVALS
 from mapviewer.library.attribute_fields import definitions
-from mapviewer.postgis import Column, Workspace
+from mapviewer.postgis import GEOMETRY, ID, Column, Workspace, unique_name
 from mapviewer.tools import Param, Port, tools
 
 
@@ -788,8 +788,8 @@ def parent_and_child_tree(
     - Rows whose parents form a circle have no top, so these fields stay empty.
     """
     t = Rows(context, rows)
-    for name in ("level", "path", "root"):
-        t.new(name)
+    used = {ID, GEOMETRY, *t.names}
+    level, path, root = (unique_name(n, used) for n in ("level", "path", "root"))
     key = t.text(id_field)
     [(repeated,)] = t.query(
         sql.SQL(
@@ -821,14 +821,14 @@ def parent_and_child_tree(
     )
     result = t.store(
         {
-            "level": sql.SQL("s.level"),
-            "path": sql.SQL("s.path"),
-            "root": sql.SQL("s.root"),
+            level: sql.SQL("s.level"),
+            path: sql.SQL("s.path"),
+            root: sql.SQL("s.root"),
         },
         joins=joins,
     )
     check = Rows(context, result)
-    (circles,) = check.counts(sql.SQL("t.level IS NULL"))
+    (circles,) = check.counts(sql.SQL("{} IS NULL").format(check.ref(level)))
     if circles:
         context.log(f"The parents of {circles} rows form a circle", "warning")
     return result

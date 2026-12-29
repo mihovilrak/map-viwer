@@ -17,6 +17,7 @@ from __future__ import annotations
 import contextlib
 import dataclasses
 import os
+import re
 import subprocess
 import uuid
 from collections.abc import Generator, Mapping, Sequence
@@ -28,7 +29,7 @@ from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
 from mapviewer.data import GEOMETRY, ID, Table, Vector, unique_name
-from mapviewer.errors import ToolError
+from mapviewer.errors import ProgramError, ToolError
 from mapviewer.expressions import (
     Compiled,
     ExpressionError,
@@ -655,9 +656,10 @@ class Workspace:
             raise ToolError(f"{program} took too long") from None
         lines = [line.strip() for line in done.stderr.splitlines() if line.strip()]
         if done.returncode != 0:
-            raise ToolError(
-                f"{program}: {lines[-1] if lines else f'exit code {done.returncode}'}"
-            )
+            errors = [line for line in lines if line.startswith(("ERROR", "FAILURE"))]
+            reason = (errors or lines or [f"exit code {done.returncode}"])[-1]
+            reason = re.sub(r"^(ERROR \d+|FAILURE|\w+): ", "", reason)
+            raise ProgramError(f"GDAL stopped with an error ({program}): {reason}")
         for line in lines[:20]:
             context.log(line, "warning")
         return done.stdout
