@@ -28,6 +28,7 @@ from mapviewer.library._raster import (
     open_all,
     open_raster,
     read_shapes,
+    store_shapes,
     store_table,
     write,
 )
@@ -919,4 +920,104 @@ def cut_and_fill(
     context.log(f"Cut (removed): {cut:,.1f} m³")
     context.log(f"Fill (added): {fill:,.1f} m³")
     context.log(f"Fill minus cut: {fill - cut:,.1f} m³")
+    return result
+
+
+# --- places of the extremes
+
+
+@tools.tool(
+    "zonal_minimum_and_maximum_points",
+    "Zonal minimum and maximum points",
+    inputs=[ZONES, RASTER],
+    outputs=[Port("result", "vector")],
+    params=[
+        BAND,
+        Param(
+            "points",
+            "choice",
+            "both",
+            choices=("both", "minimum", "maximum"),
+            help="Which points to create",
+        ),
+        Param(
+            "all_equal",
+            "boolean",
+            False,
+            help="Create a point for every cell with the lowest or highest value;"
+            " otherwise only for the first one from the north-west",
+        ),
+        TOUCHED,
+    ],
+)
+def zonal_minimum_and_maximum_points(
+    context: RunContext,
+    zones: Vector,
+    raster: Raster,
+    band: int,
+    points: str,
+    all_equal: bool,
+    all_touched: bool,
+) -> Vector:
+    """Create points where a raster is lowest and highest in each polygon.
+
+    For example, the summit and the lowest point of each municipality. The points are in
+    the middle of the cells. Their fields are the id of the polygon ("zone"), "kind"
+    (minimum or maximum) and "value". If no centre of a cell is in a polygon, the cells
+    it touches are used. Polygons without data get no points.
+    """
+    ws = Workspace.of(context)
+    small = _Small()
+    kinds = ("minimum", "maximum") if points == "both" else (points,)
+    with open_raster(raster) as reader:
+        reader.check_band(band)
+
+        def rows() -> Iterator[tuple[Any, ...]]:
+            created = 0
+            shapes = _polygons(ws, zones, reader)
+            for shape in _progress(ws, context, zones, shapes):
+                best: dict[str, float] = {}
+                found: dict[str, list[tuple[int, int]]] = {}
+                for window, values, inside in small.parts(
+                    reader, band, shape, all_touched
+                ):
+                    used = np.where(inside, values, np.nan)
+                    if np.isnan(used).all():
+                        continue
+                    for kind in kinds:
+                        lowest = kind == "minimum"
+                        value = float(np.nanmin(used) if lowest else np.nanmax(used))
+                        old = best.get(kind)
+                        if old is None or (value < old if lowest else value > old):
+                            best[kind], found[kind] = value, []
+                        if value == best[kind]:
+                            places = np.argwhere(used == value)
+                            places = places if all_equal else places[:1]
+                            found[kind] += [
+                                (window[0] + row, window[2] + column)
+                                for row, column in places.tolist()
+                            ]
+                for kind in kinds:
+                    # Blocks do not come row by row.
+                    cells = sorted(found.get(kind, []))
+                    cells = cells if all_equal else cells[:1]
+                    created += len(cells)
+                    if created > _MANY_VALUES:
+                        raise ToolError(
+                            f"There are more than {_MANY_VALUES:,} points; turn off"
+                            ' "all_equal"'
+                        )
+                    for row, column in cells:
+                        xs, ys = reader.grid.centres(np.array(row), np.array(column))
+                        yield (float(xs), float(ys)), shape.fid, kind, best[kind]
+
+        result = store_shapes(
+            ws,
+            context,
+            reader.grid.crs,
+            [("zone", "integer"), ("kind", "text"), ("value", "double precision")],
+            rows(),
+            name=f"{zones.name or 'Zones'} extremes",
+        )
+    small.report(context)
     return result

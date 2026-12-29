@@ -84,6 +84,15 @@ CASES = [
     Case("pixel_trend_over_time", {"method": "Theil-Sen"}, inputs=(3,)),
     Case("pixel_correlation", inputs=(3, 3), empties=True),
     Case("fill_gaps_in_time_series", {"extend": True}, inputs=(2,)),
+    Case("focal_sum", {"radius": 2}, draws=True),
+    Case("focal_standard_deviation", {"shape": "circle"}),
+    Case("focal_majority", {"radius": 2}),
+    Case("focal_variety"),
+    Case("focal_percentile", {"percentile": 20}),
+    Case("rank_filter", {"radius": 2, "rank": 4}),
+    Case("custom_kernel", {"weights": "1 0 -1 2 0; 3 1 0 0 1; 1 1 1 1 1"}),
+    Case("custom_kernel", {"weights": "2"}),
+    Case("zonal_fill", inputs=(0, 0)),
 ]
 
 

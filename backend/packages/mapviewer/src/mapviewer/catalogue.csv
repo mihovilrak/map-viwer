@@ -622,30 +622,30 @@ focal_median,Focal median,Raster analysis,Focal filters,scipy,scipy.ndimage.medi
 focal_minimum,Focal minimum,Raster analysis,Focal filters,scipy,scipy.ndimage.minimum_filter,raster,raster,new|export,1,Lowest value in a window
 focal_maximum,Focal maximum,Raster analysis,Focal filters,scipy,scipy.ndimage.maximum_filter,raster,raster,new|export,1,Highest value in a window
 focal_range,Focal range,Raster analysis,Focal filters,scipy,scipy.ndimage.maximum_filter,raster,raster,new|export,2,Difference in a window
-focal_standard_deviation,Focal standard deviation,Raster analysis,Focal filters,scipy,scipy.ndimage.generic_filter,raster,raster,new|export,2,Variation in a window
-focal_sum,Focal sum,Raster analysis,Focal filters,scipy,scipy.ndimage.convolve,raster,raster,new|export,2,Sum in a window
-focal_majority,Focal majority,Raster analysis,Focal filters,scipy,scipy.ndimage.generic_filter,raster,raster,new|export,2,Most common value in a window
-focal_variety,Focal variety,Raster analysis,Focal filters,scipy,scipy.ndimage.generic_filter,raster,raster,new|export,3,Number of values in a window
-focal_percentile,Focal percentile,Raster analysis,Focal filters,scipy,scipy.ndimage.percentile_filter,raster,raster,new|export,3,Percentile in a window
-custom_kernel,Custom kernel,Raster analysis,Focal filters,scipy,scipy.ndimage.convolve,raster,raster,new|export,2,Any convolution matrix
+focal_standard_deviation,Focal standard deviation,Raster analysis,Focal filters,numpy,numpy.cumsum,raster,raster,new|export,2,Variation in a window
+focal_sum,Focal sum,Raster analysis,Focal filters,numpy,numpy.cumsum,raster,raster,new|export,2,Sum in a window
+focal_majority,Focal majority,Raster analysis,Focal filters,numpy,numpy.cumsum|numpy.sort,raster,raster,new|export,2,Most common value in a window
+focal_variety,Focal variety,Raster analysis,Focal filters,numpy,numpy.cumsum|numpy.sort,raster,raster,new|export,3,Number of values in a window
+focal_percentile,Focal percentile,Raster analysis,Focal filters,numpy,numpy.sort,raster,raster,new|export,3,Percentile in a window
+custom_kernel,Custom kernel,Raster analysis,Focal filters,opencv,cv2.filter2D,raster,raster,new|export,2,Any convolution matrix
 gaussian_smoothing,Gaussian smoothing,Raster analysis,Focal filters,scipy,scipy.ndimage.gaussian_filter,raster,raster,new|export,1,Soft smoothing by distance
-rank_filter,Rank filter,Raster analysis,Focal filters,scipy,scipy.ndimage.rank_filter,raster,raster,new|export,3,The Nth value in a window
+rank_filter,Rank filter,Raster analysis,Focal filters,numpy,numpy.sort,raster,raster,new|export,3,The Nth value in a window
 zonal_statistics,Zonal statistics,Raster analysis,Zonal,numpy,numpy.bincount,vector|raster,vector,new|in_place|export,1,Raster statistics per polygon
 zonal_statistics_as_table,Zonal statistics as table,Raster analysis,Zonal,numpy,numpy.bincount,vector|raster,table,new|export,1,The same as a table
 zonal_histogram,Zonal histogram,Raster analysis,Zonal,numpy,numpy.bincount,vector|raster,vector,new|in_place|export,1,Pixel count of each class per polygon
-zonal_statistics_by_raster_zones,Zonal statistics by raster zones,Raster analysis,Zonal,scipy,scipy.ndimage.labeled_comprehension,raster|raster,table,new|export,2,Statistics per raster class
-zonal_minimum_and_maximum_points,Zonal minimum and maximum points,Raster analysis,Zonal,scipy,scipy.ndimage.extrema,vector|raster,vector,new|export,2,Where the extremes are
+zonal_statistics_by_raster_zones,Zonal statistics by raster zones,Raster analysis,Zonal,numpy,numpy.bincount|numpy.lexsort,raster|raster,table,new|export,2,Statistics per raster class
+zonal_minimum_and_maximum_points,Zonal minimum and maximum points,Raster analysis,Zonal,numpy,numpy.nanmin|numpy.nanmax,vector|raster,vector,new|export,2,Where the extremes are
 zonal_majority,Zonal majority,Raster analysis,Zonal,numpy,numpy.bincount,vector|raster,vector,new|in_place|export,1,Dominant class per polygon
-zonal_fill,Zonal fill,Raster analysis,Zonal,scipy,scipy.ndimage.minimum,raster|raster,raster,new|export,3,Lowest edge value of each zone
+zonal_fill,Zonal fill,Raster analysis,Zonal,numpy,numpy.minimum.at,raster|raster,raster,new|export,3,Lowest edge value of each zone
 cross_tabulate_rasters,Cross-tabulate rasters,Raster analysis,Zonal,numpy,numpy.histogram2d,raster|raster,table,new|export,1,Area for each class pair
 change_matrix,Change matrix,Raster analysis,Zonal,numpy,numpy.histogram2d,raster|raster,table,new|export,1,From and to classes between dates
 raster_statistics,Raster statistics,Raster analysis,Statistics and reports,numpy,numpy.nanstd,raster,report,report|export,1,"Minimum, maximum, mean and deviation"
 raster_histogram,Raster histogram,Raster analysis,Statistics and reports,numpy,numpy.histogram,raster,report,report|export,1,Distribution of values
 unique_values_report,Unique values report,Raster analysis,Statistics and reports,numpy,numpy.unique,raster,table,new|export,1,Pixel count and area per value
-band_correlation,Band correlation,Raster analysis,Statistics and reports,numpy,numpy.corrcoef,raster,table,new|export,2,Relation between bands
+band_correlation,Band correlation,Raster analysis,Statistics and reports,numpy,numpy.matmul,raster,table,new|export,2,Relation between bands
 raster_surface_volume,Raster surface volume,Raster analysis,Statistics and reports,numpy,numpy.nansum,raster,report,report|export,1,Volume above or below a level
 cut_and_fill,Cut and fill,Raster analysis,Statistics and reports,numpy,numpy.subtract,raster|raster,raster,new|export,1,Volume change between two surfaces
-accuracy_assessment,Accuracy assessment,Raster analysis,Statistics and reports,numpy,numpy.histogram2d,raster|vector,report,report|export,2,Confusion matrix and kappa
+accuracy_assessment,Accuracy assessment,Raster analysis,Statistics and reports,numpy,numpy.unique,raster|vector,report,report|export,2,Confusion matrix and kappa
 raster_sampling,Raster sampling,Raster analysis,Statistics and reports,numpy,numpy.random.Generator.choice,raster,vector,new|export,2,Random pixels as points
 proximity,Proximity,Raster analysis,Distance and cost,gdal,gdal_proximity,raster,raster,new|export,1,Distance to the nearest target pixel
 euclidean_distance,Euclidean distance,Raster analysis,Distance and cost,scipy,scipy.ndimage.distance_transform_edt,vector,raster,new|export,1,Distance from features
