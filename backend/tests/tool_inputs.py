@@ -18,6 +18,7 @@ import dataclasses
 import functools
 import json
 import math
+import warnings
 import zipfile
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
@@ -86,6 +87,7 @@ COLUMNS: dict[str, tuple[str, list[Any]]] = {
     "geohash": ("text", ["u24", "u2", "u24q", "u25", "u26", "u27", "u28", "u29"]),
     "bearing": ("double precision", [0, 90, 45, 180, 270, 10, 359, 123]),
     "length": ("double precision", [10, 20, 5, 12, 40, 1, 7, 33]),
+    "oneway": ("text", ["yes", "no", "yes", "-1", None, "yes", "no", "yes"]),
     "low": ("double precision", [0, 5, 10, 1, 2, 3, 4, 5]),
     "high": ("double precision", [5, 10, 40, 9, 12, 13, 44, 15]),
 }
@@ -177,6 +179,21 @@ SHAPES: dict[str, list[str]] = {
 "ring" are eight squares around a gap, "strips" are long and thin, and "routes" are
 lines with one part that do not touch each other."""
 
+SHAPES["streets"] = [
+    f"LINESTRING{_path(start, end)}"
+    for start, end in (
+        *(((0, 0), (100, 0)), ((100, 0), (200, 0)), ((200, 0), (200, 100))),
+        *(((100, 0), (100, 100)), ((100, 100), (200, 100)), ((0, 0), (0, 100))),
+        *(((0, 100), (100, 100)), ((200, 100), (300, 100))),
+    )
+]
+SHAPES["one point"] = SHAPES["points"][:1]
+SHAPES["two points"] = SHAPES["points"][:2]
+SHAPES["many points"] = [
+    f"POINT{_path((i * 37 % 300, i * i * 7 % 211))}" for i in range(30)
+]
+"""Layers for networks and surfaces. "streets" form two blocks and a dead end."""
+
 INVALID: dict[str, list[str]] = {
     "points": [
         f"MULTIPOINT{_path((5, 5), (5, 5), (9, 9))}",
@@ -215,6 +232,10 @@ _LIKE = {
     "ring": "polygons",
     "strips": "polygons",
     "routes": "lines",
+    "streets": "lines",
+    "one point": "points",
+    "two points": "points",
+    "many points": "points",
 }
 
 KINDS = ("polygons", "lines", "points", "coverage", "routes")
@@ -274,6 +295,19 @@ def _surface() -> np.ndarray:
     row, column = np.mgrid[0:ROWS, 0:COLS]
     waves = 6 * np.sin(row / 4) * np.cos(column / 5)
     return 200 - 1.5 * row - 1.1 * column + waves
+
+
+def _drawing() -> np.ndarray:
+    """Return a picture with squares of many shades, a disc, and marks like letters."""
+    shades = np.random.default_rng(3).integers(40, 180, (25, 25))
+    image = np.kron(shades, np.ones((8, 8), int)).astype("uint8")
+    row, column = np.mgrid[0:200, 0:200]
+    image[(row - 50) ** 2 + (column - 50) ** 2 < 25**2] = 20
+    image[(row - 50) ** 2 + (column - 50) ** 2 < 15**2] = 250
+    image[140:180, 20:180] = 240
+    for start in range(40, 160, 12):
+        image[152:164, start : start + 6] = 10
+    return image
 
 
 def _bands(base: np.ndarray, dtype: str = "float32") -> np.ndarray:
@@ -339,6 +373,9 @@ FIELDS: dict[str, str] = {
     "parent_field": "parent",
     "priority_field": "num",
     "point_id": "id",
+    "cost_field": "whole",
+    "capacity_field": "whole",
+    "direction_field": "oneway",
 }
 """Field of the test data by the name of a setting of the kind ``field``."""
 
@@ -518,11 +555,26 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "regular_points_in_polygons": {"spacing": 20},
     "dot_density": {"amount_per_dot": 1},
     "geometry_by_expression": {"wkt": _POINT},
+    "indicator_kriging": {"limit": 5},
+    "isochrone_contours": {"interval": 50},
+    "one_way_dead_ends": {"direction_field": "{oneway}"},
+    "correct_lens_distortion": {"k1": 0.1},
+    "georeference_image": {
+        "points": f"0, 0, {X}, {Y + 2000}; 200, 0, {X + 2000}, {Y + 2000};"
+        f" 0, 200, {X}, {Y}; 200, 200, {X + 2000}, {Y}",
+        "crs": SRID,
+    },
+    "perspective_correction": {
+        "corners": f"{X}, {Y}; {X + 300}, {Y + 20}; {X + 290}, {Y - 300}; {X},"
+        f" {Y - 290}"
+    },
     "import_dxf": {"crs": SRID},
     "import_from_url": {"url": "/towns.geojson"},
     "import_from_ogc_api": {"url": "/ogc", "collection": "towns"},
     "import_from_wfs": {"url": "/wfs", "layer_name": "towns"},
 }
+
+PICTURE, DRAWING = {"raster": "picture"}, {"raster": "drawing"}
 
 INPUTS: dict[str, dict[str, str]] = {
     "flow_accumulation": {"direction": "@direction"},
@@ -570,6 +622,23 @@ INPUTS: dict[str, dict[str, str]] = {
     "weighted_overlay": {"rasters": "classes"},
     "import_csv_with_coordinates": {"file": "points.csv"},
     "import_table": {"file": "points.csv"},
+    "georeference_image": {"file": "photo.png"},
+    "stitch_photos": {"photos": "photo.png"},
+    "white_balance": PICTURE,
+    "decorrelation_stretch": PICTURE,
+    "colour_space_conversion": PICTURE,
+    "haze_removal": PICTURE,
+    "keypoints_orb": DRAWING,
+    "line_detection": DRAWING,
+    "circle_detection": DRAWING,
+    "find_text_areas": DRAWING,
+    "template_matching": {"raster": "drawing", "template": "piece"},
+    "register_by_keypoints": {"raster": "drawing", "reference": "drawing"},
+    "perspective_correction": {"raster": "drawing"},
+    "bivariate_spline": {"points": "many points"},
+    "regression_kriging": {"points": "many points"},
+    "alternative_paths": {"points": "two points"},
+    "maximum_flow": {"points": "two points"},
     "import_dxf": {"file": "lines.dxf"},
     "import_gpx": {"file": "trip.gpx"},
     "import_openstreetmap_file": {"file": "town.osm"},
@@ -580,6 +649,13 @@ PORTS: dict[tuple[str, str], str] = {
     ("vector", "points"): "points",
     ("vector", "lines"): "lines",
     ("vector", "sources"): "points",
+    ("vector", "network"): "streets",
+    ("vector", "facilities"): "points",
+    ("vector", "candidates"): "points",
+    ("vector", "origins"): "points",
+    ("vector", "destinations"): "points",
+    ("vector", "destination"): "one point",
+    ("vector", "start"): "one point",
     ("raster", "image"): "four bands",
     ("raster", "images"): "four bands",
     ("raster", "before"): "four bands",
@@ -848,9 +924,10 @@ class Data:
             one = self.table(variant, extra=extra, moved=number > 0, odd=odd)
             return [one, self.table(moved=True)] if port.many else one
         if port.type == "raster":
-            one = self.raster(kind, variant, moved=number > 0)
+            one = self.raster(kind, variant, moved=number > 0 and not port.many)
             return [one, self.raster(kind, moved=True)] if port.many else one
-        return self.file(kind)
+        one = self.file(kind)
+        return [one, self.file(f"second {kind}")] if port.many else one
 
     # --- layers and tables
 
@@ -871,7 +948,7 @@ class Data:
                 values = [value.lower() for value in values]
             texts = [_text(value) for value in values]
             columns.append(
-                sql.SQL("({}::text[])[i] AS {}").format(
+                sql.SQL("({}::text[])[(i - 1) %% 8 + 1] AS {}").format(
                     _literal(texts), identifier(names[key])
                 )
             )
@@ -988,8 +1065,8 @@ class Data:
         """Return a raster.
 
         Args:
-            kind: ``heights``, ``four bands``, ``classes``, ``picture``, or ``@`` and
-                the name of an input of the hydrology tools.
+            kind: ``heights``, ``four bands``, ``drawing``, ``classes``, ``picture``,
+                or ``@`` and the name of an input of the hydrology tools.
             variant: One of :data:`RASTER_VARIANTS`; an ordinary raster if empty.
             moved: Move the cells of an ordinary raster 4 m to the east.
         """
@@ -1034,10 +1111,16 @@ class Data:
         match kind or variant:
             case "heights":
                 cells = base[None].astype("float32")
+                if east:
+                    cells[0] += 40 * np.sin(np.arange(COLS) / 3)
                 cells[0, 12:15, 20:23] = -9999
                 options["nodata"] = -9999
             case "four bands":
                 pass
+            case "drawing" | "piece":
+                cells = _drawing()[None]
+                if kind == "piece":
+                    cells = cells[:, 60:90, 60:90]
             case "picture":
                 cells = np.stack([base, base[::-1], base[:, ::-1]]).astype("uint8")
             case "classes" | "palette":
@@ -1128,6 +1211,23 @@ class Data:
         if name == "lines.dxf":
             made = tools.export_to_dxf(self.vector("lines"), context=self.context())
             path.write_bytes(made.path.read_bytes())
+        elif name.endswith("photo.png"):
+            start = 40 if name.startswith("second") else 0
+            with rasterio.open(self.raster("drawing").path) as source:
+                cells = source.read(1)[None, :, start : start + 160]
+            with (
+                warnings.catch_warnings(action="ignore"),  # it has no position
+                rasterio.open(
+                    path,
+                    "w",
+                    driver="PNG",
+                    count=1,
+                    height=200,
+                    width=160,
+                    dtype="uint8",
+                ) as target,
+            ):
+                target.write(cells)
         elif name == "heights.tif":
             path.write_bytes(self.raster("heights").path.read_bytes())
         elif name == "towns.zip":

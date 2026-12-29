@@ -653,7 +653,7 @@ def test_errors_of_opencv_are_explained() -> None:
 
 
 def test_blobs_among_faint_spots(make: Maker, context: RunContext) -> None:
-    """Spots at one level only gave outlines, but no points, so the sizes were mixed up."""
+    """Spots at one level only have outlines, but no points; that mixed up the sizes."""
     image = disc(60, 90, (30.5, 40.5, 8), low=20)
     image[4:12, 4:12] = image[4:12, 40:48] = 31  # only the level 25 is in between
     result = tools.blob_detection(make(image, "uint8"), context=context)

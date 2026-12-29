@@ -52,6 +52,7 @@ NUGGET = Param(
     "number",
     None,
     minimum=0,
+    maximum=1e100,
     help="Half of the mean square difference between values at nearly the same place,"
     " such as measuring errors. Fitted if empty",
 )
@@ -60,6 +61,7 @@ SILL = Param(
     "number",
     None,
     minimum=0,
+    maximum=1e100,
     help="Half of the mean square difference far apart, with the nugget. Fitted if"
     " empty",
 )
@@ -68,6 +70,7 @@ RANGE = Param(
     "number",
     None,
     minimum=1e-6,
+    maximum=1e8,
     help="Metres from which values have nothing to do with each other. Fitted if empty",
 )
 VARIOGRAM = (MODEL, NUGGET, SILL, RANGE)
