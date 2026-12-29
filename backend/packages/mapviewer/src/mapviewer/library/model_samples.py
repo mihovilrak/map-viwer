@@ -372,7 +372,8 @@ def training_cells(
             f"{kept.count:,} cells are too many; lower most_per_class so that there"
             f" are at most {MAX_CELLS:,}"
         )
-    for name, code in zip(classes, range(len(classes)), strict=True):
+    # A field with measured numbers can have thousands of values.
+    for code, name in enumerate(classes[:50]):
         context.log(f"{name}: {int((kept.codes == code).sum()):,} cells")
     return TrainingCells(
         names,

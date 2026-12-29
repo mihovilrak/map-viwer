@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from typing import Any
 
 import numpy as np
@@ -58,6 +58,14 @@ SAME_SPREAD = Param(
     True,
     help="Bring all bands to the same spread first, so that bands with large numbers"
     " do not count more",
+)
+MOST = Param(
+    "most_per_class",
+    "integer",
+    1000,
+    minimum=1,
+    maximum=50_000,
+    help="Learn from at most this many cells of each class, chosen at random",
 )
 _SAMPLE = 200_000
 """Cells from which groups of cells are found."""
@@ -497,7 +505,7 @@ def maximum_likelihood_classification(
         touching=False,
         seed=0,
     )
-    classes, codes, values, type_ = _known_cells(context, t, class_field, found)
+    classes, codes, values, type_ = known_cells(context, t, class_field, found)
     means, shapes, constants = [], [], []
     bands = values.shape[1]
     for place, name in enumerate(classes):
@@ -539,13 +547,13 @@ def maximum_likelihood_classification(
         distance = away[np.arange(len(cells)), best]
         return stored.cells(np.where(distance <= limit, best, np.nan))
 
-    model = _plain_model(found.names, class_field)
-    result = _classified(context, images, model, stored, classify, class_field)
+    model = plain_model(found.names, class_field)
+    result = classified(context, images, model, stored, classify, class_field)
     log_classes(context, classes, stored)
     return result
 
 
-def _known_cells(
+def known_cells(
     context: RunContext, t: Rows, field: str, found: Any
 ) -> tuple[list[str], Numbers, Numbers, str]:
     """Return classes in their proper order, and their cells with data in all bands."""
@@ -569,7 +577,7 @@ def _known_cells(
     return list(labels.names), new[codes], values, labels.type
 
 
-def _plain_model(names: Sequence[str], target: str) -> Model:
+def plain_model(names: Sequence[str], target: str) -> Model:
     """Describe bands in the way that the tools for models need."""
     return Model(
         m.Recipe("naive_bayes_classifier", {}),
@@ -580,7 +588,7 @@ def _plain_model(names: Sequence[str], target: str) -> Model:
     )
 
 
-def _classified(
+def classified(
     context: RunContext,
     images: Sequence[Raster],
     model: Model,
@@ -599,14 +607,7 @@ def _classified(
     params=[
         Param("class_field", "field", help="Field of the areas with the class"),
         *KINDS["random_forest_classifier"].params,
-        Param(
-            "most_per_class",
-            "integer",
-            1000,
-            minimum=1,
-            maximum=50_000,
-            help="Learn from at most this many cells of each class, chosen at random",
-        ),
+        MOST,
         SEED,
     ],
 )
@@ -635,7 +636,46 @@ def random_forest_classification(
     their names; the log says which is which. Cells without data in one of the bands
     stay empty.
     """
+    return learn_and_classify(
+        context,
+        images,
+        areas,
+        class_field,
+        "random_forest_classifier",
+        settings,
+        most_per_class=most_per_class,
+        seed=seed,
+    )
+
+
+def learn_and_classify(
+    context: RunContext,
+    images: Sequence[Raster],
+    areas: Vector,
+    class_field: str,
+    kind: str,
+    settings: Mapping[str, Any],
+    *,
+    most_per_class: int,
+    seed: int | None,
+) -> dict[str, Any]:
+    """Train a model with the cells under areas, and classify the images with it.
+
+    Args:
+        context: The run.
+        images: The images.
+        areas: Areas with a class.
+        class_field: Field with the class.
+        kind: Kind of model.
+        settings: Its settings.
+        most_per_class: Cells of each class to learn from.
+        seed: For the choice of cells and the model.
+
+    Returns:
+        ``result``, the raster, and ``model``, the file.
+    """
     seed = random_seed(context, seed)
+    recipe = m.recipe(kind, settings, seed)
     t = Rows(context, areas)
     found = training_cells(
         context,
@@ -646,14 +686,14 @@ def random_forest_classification(
         touching=False,
         seed=seed,
     )
-    classes, codes, values, type_ = _known_cells(context, t, class_field, found)
-    if len(values) > m.MAX_ROWS:
+    classes, codes, values, type_ = known_cells(context, t, class_field, found)
+    if len(values) > KINDS[kind].max_rows:
         raise ToolError(
             f"{len(values):,} cells are too many to learn from; lower most_per_class so"
-            f" that there are at most {m.MAX_ROWS:,}"
+            f" that there are at most {KINDS[kind].max_rows:,}"
         )
     model = Model(
-        m.recipe("random_forest_classifier", settings, seed),
+        recipe,
         tuple(Input(name) for name in found.names),
         class_field,
         values,
@@ -665,7 +705,7 @@ def random_forest_classification(
     model, estimator = s.finish(context, model, 0.25)
     numbers = [int(c) for c in classes] if type_ == "bigint" else None
     stored = class_layout(classes, numbers, name=class_field)
-    result = _classified(
+    result = classified(
         context,
         images,
         model,
