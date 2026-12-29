@@ -81,6 +81,29 @@ def test_short_names() -> None:
     assert short_names(["日本"]) == {"日本": "_"}
 
 
+def test_password_is_not_on_the_command_line(
+    workspace: Workspace,
+    context: RunContext,
+    make_vector: MakeVector,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[tuple[list[str], dict[str, str]]] = []
+    run = workspace.run_program
+
+    def spy(command: Any, context: RunContext, *, env: Any = None) -> str:
+        calls.append((list(command), dict(env or {})))
+        return run(command, context, env=env)
+
+    monkeypatch.setattr(workspace, "run_program", spy)
+    file = tools.export_to_geopackage(make_vector(ZAGREB), context=context)
+    tools.import_vector_file(file, context=context)
+    used = [(command, env) for command, env in calls if "PG:" in " ".join(command)]
+    assert len(used) == 2
+    for command, env in used:
+        assert "PGPASSWORD" in env
+        assert "password=" not in " ".join(command)
+
+
 # --- maps
 
 
