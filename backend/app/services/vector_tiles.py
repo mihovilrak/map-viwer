@@ -13,8 +13,8 @@ MVT_LAYER_NAME = "layer"
 
 EXTENT = 4096
 BUFFER = 256
-"""Margin around a tile, 32 of its 512 pixels. Point symbols that are wider than this are
-cut off at the edges of tiles."""
+"""Margin around a tile, 32 of its 512 pixels. Symbols that reach further from their
+point are cut off at the edges of tiles."""
 
 _TILE_SQL = """
 WITH bounds AS (SELECT ST_TileEnvelope(%(z)s, %(x)s, %(y)s) AS env)
