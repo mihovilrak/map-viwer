@@ -512,3 +512,15 @@ class TestInPolygons:
         ]
         result = tools.polygon_neighbours(layer, corners=False, context=context)
         assert read_rows(workspace, result, "feature_id") == [(1,), (2,)]
+
+
+def test_snap_polygons_with_heights(
+    workspace: Workspace, make_vector: MakeVector, context: RunContext
+) -> None:
+    layer = make_vector("POLYGON Z ((0 0 1, 0 10 2, 10 10 3, 10 0 4, 0 0 1))")
+    target = make_vector("POINT Z (11 11 9)")
+    result = tools.snap_to_layer(layer, target, distance=2, context=context)
+    assert read_rows(workspace, result, "ST_XMax(geom), ST_NDims(geom)") == [(11, 2)]
+    away = make_vector("POINT(500 500)")
+    result = tools.snap_to_layer(layer, away, distance=2, context=context)
+    assert read_rows(workspace, result, "ST_ZMax(geom)") == [(4,)]

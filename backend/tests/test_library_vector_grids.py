@@ -184,3 +184,14 @@ def test_wrong_settings(make_vector: MakeVector, context: RunContext) -> None:
         tools.square_grid(
             extent=(0, 0, 9, 9), size=5, only_at_features=True, context=context
         )
+
+
+def test_too_much_detail_is_refused_at_once(
+    make_vector: MakeVector, context: RunContext
+) -> None:
+    world = make_vector("LINESTRING(-179 -80, 179 80)", srid=4326)
+    with pytest.raises(ToolError, match="too detailed"):
+        tools.graticule(world, interval=0.01, context=context)
+    square = make_vector("POLYGON((0 0, 90 0, 90 90, 0 90, 0 0))")
+    with pytest.raises(ToolError, match="too small"):
+        tools.regular_points(square, spacing=10, inset=1e308, context=context)

@@ -45,9 +45,10 @@ FAR = Param(
     "number",
     None,
     minimum=0,
+    maximum=1e8,
     help="Metres; cells further away become empty. Leave empty for no limit",
 )
-CELL_SIZE = Param("cell_size", "number", 10, minimum=1e-6, help="Metres")
+CELL_SIZE = Param("cell_size", "number", 10, minimum=1e-6, maximum=1e7, help="Metres")
 MARGIN = Param(
     "margin",
     "number",

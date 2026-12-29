@@ -352,6 +352,8 @@ def lattice(
     only_at_features: bool,
 ) -> Vector:
     """Create points at a spacing, up to the edge of the area minus the inset."""
+    if start[0] > area.east - inset or start[1] > area.north - inset:
+        raise ToolError("The area is too small for this spacing")
     columns = math.floor((area.east - inset - start[0]) / spacing[0] + 1e-9)
     rows = math.floor((area.north - inset - start[1]) / spacing[1] + 1e-9)
     if columns < 0 or rows < 0:
@@ -491,6 +493,10 @@ def line_grid(
     )
 
 
+_MOST_VERTICES = 5_000_000
+"""Most vertices of all lines of a graticule together."""
+
+
 @tools.tool(
     "graticule",
     "Graticule",
@@ -544,6 +550,13 @@ def graticule(
     if last_x <= first_x or last_y <= first_y:
         raise ToolError("The interval is too large for this area")
     check_amount(last_x - first_x + last_y - first_y + 2, "lines")
+    step = min(interval / 10, 0.5)
+    vertices = 2 * (last_x - first_x + 1) * (last_y - first_y + 1) * interval / step
+    if vertices > _MOST_VERTICES:
+        raise ToolError(
+            "The lines would be too detailed for such a large area; choose a larger"
+            " interval"
+        )
     label: LiteralString = (
         "trim(trailing '.' FROM to_char(abs(l.degrees)::numeric, 'FM990.9999')) || '°'"
         " || CASE WHEN l.degrees = 0 THEN '' WHEN l.direction = 'meridian'"
@@ -565,7 +578,7 @@ def graticule(
         ).format(
             line=transformed(
                 sql.SQL("ST_Segmentize(ST_SetSRID(l.geom, 4326), {})").format(
-                    number(min(interval / 10, 0.5))
+                    number(step)
                 ),
                 4326,
                 srid,

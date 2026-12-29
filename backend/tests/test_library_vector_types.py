@@ -191,6 +191,18 @@ def test_drape_on_raster_in_another_system(
     assert read_rows(workspace, result, "ST_ZMax(geom)") == [(45.0,)]
 
 
+@pytest.mark.integration
+def test_drape_on_raster_from_0_to_360_degrees(
+    workspace: Workspace, make_vector: MakeVector, context: RunContext, tmp_path: Path
+) -> None:
+    raster = write_raster(
+        tmp_path / "heights.tif", "EPSG:4326", Affine(36, 0, 0, 0, -18, 90)
+    )
+    layer = make_vector("POINT(-10 80)", "POINT(10 80)", srid=4326)
+    result = tools.drape_on_raster(layer, raster, context=context)
+    assert read_rows(workspace, result, "ST_ZMax(geom)") == [(9,), (0,)]
+
+
 def test_heights_in_wkb() -> None:
     def point(x: float, y: float) -> bytes:
         return struct.pack("<BIdd", 1, 1, x, y)

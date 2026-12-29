@@ -397,7 +397,8 @@ def reshape_parts(
             "SELECT a.fid, {back} AS geom {attributes} FROM {layer} AS a"
             " CROSS JOIN LATERAL (SELECT ST_CollectionExtract({shape}, {number})"
             " AS geom FROM ST_Dump({g}) AS d"
-            " WHERE ST_GeometryType(d.geom) = {single}) AS s"
+            " WHERE ST_GeometryType(d.geom) = {single}"
+            " AND NOT ST_IsEmpty(d.geom)) AS s"
         ).format(
             back=transformed(sql.Identifier("s", "geom"), work, layer.srid),
             attributes=attributes,
@@ -459,7 +460,8 @@ def explode(
         sql.SQL(
             "SELECT a.fid, {shape} AS geom {attributes} {fields} FROM {layer} AS a"
             " CROSS JOIN LATERAL ST_Dump({g}) AS d {joins}"
-            " WHERE {only} AND {where} ORDER BY a.fid, d.path, {order}"
+            " WHERE NOT ST_IsEmpty(d.geom) AND {only} AND {where}"
+            " ORDER BY a.fid, d.path, {order}"
         ).format(
             shape=transformed(_filled(shape, filled), work, layer.srid),
             attributes=attributes,

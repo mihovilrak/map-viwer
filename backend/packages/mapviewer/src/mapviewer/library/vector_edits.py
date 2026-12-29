@@ -684,7 +684,13 @@ def array_of_translated_features(
     )
 
 
-JOIN = Param("join", "choice", "round", choices=("round", "mitre", "bevel"))
+JOIN = Param(
+    "join",
+    "choice",
+    "round",
+    choices=("round", "mitre", "bevel"),
+    help="Shape of the corners",
+)
 OFFSET: LiteralString = "ST_OffsetCurve({p}, {distance}, {style})"
 
 

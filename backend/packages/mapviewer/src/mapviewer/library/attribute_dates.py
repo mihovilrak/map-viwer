@@ -392,7 +392,7 @@ def add_time_to_dates(
     value = sql.SQL("(({})::timestamp + {} * " + INTERVALS[unit] + ")::" + kind).format(
         t.date(field), number
     )
-    return t.store({target: value})
+    return t.store({target: t.possible(field, value)})
 
 
 @tools.tool(
@@ -445,7 +445,7 @@ def convert_time_zone(
     if "without time zone" in t.column(field).type:
         value = sql.SQL("({} AT TIME ZONE {})").format(value, zones[0])
     value = sql.SQL("({} AT TIME ZONE {})").format(value, zones[1])
-    return t.store({target: value})
+    return t.store({target: t.possible(field, value)})
 
 
 @tools.tool(
@@ -556,13 +556,17 @@ def fill_missing_dates(
         if t.column(group_field).kind == "other":
             first = sql.SQL("{}::text").format(first)
         order.insert(0, first)
+    one: sql.Composable = sql.SQL("(array_agg(g))[1]")
+    if group_field and t.column(group_field).kind == "other":
+        # Lists of lists would become a table, if they are collected.
+        one = sql.SQL("min(g::text)::{}").format(type_sql(t.column(group_field).type))
     interval = sql.SQL(STEP_INTERVALS[step])
     unit = sql.Literal(step)
     query = sql.SQL(
         "WITH p AS (SELECT {group} AS g, {key} AS k,"
         " date_trunc({unit}, ({date})::timestamp) AS d"
         " FROM {source} AS t WHERE {date} IS NOT NULL),"
-        " e AS (SELECT (array_agg(g))[1] AS g, k, min(d) AS low, max(d) AS high"
+        " e AS (SELECT {one} AS g, k, min(d) AS low, max(d) AS high"
         " FROM p GROUP BY k),"
         " s AS (SELECT e.g, e.k, x.d FROM e"
         " CROSS JOIN LATERAL generate_series(e.low, e.high, {interval}) AS x(d)),"
@@ -576,6 +580,7 @@ def fill_missing_dates(
     ).format(
         group=group,
         key=key,
+        one=one,
         unit=unit,
         date=date,
         source=t.source,

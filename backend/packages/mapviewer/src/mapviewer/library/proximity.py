@@ -487,7 +487,8 @@ def snap_to_layer(
     points use "Snap points to lines". Large distances can make polygons
     invalid: check them with "Check validity" afterwards. If both inputs are
     the same layer, features snap to each other at the same time, so gaps can
-    swap sides; "Snap line ends together" is better for that.
+    swap sides; "Snap line ends together" is better for that. Heights are lost if
+    anything is moved.
     """
     ws = Workspace.of(context)
     space = r.Space.of(ws, layer.srid)
@@ -495,13 +496,15 @@ def snap_to_layer(
     near = space.near(ws, context, target, what="target")
     attributes, _ = ws.attributes(layer, "a")
     shape = space.shape(sql.SQL(_A))
-    step = sql.SQL("ST_Snap(a.geom, u.geom, {})").format(sql.Literal(distance))
+    step = sql.SQL("ST_Snap(ST_Force2D(a.geom), u.geom, {})").format(
+        sql.Literal(distance)
+    )
     if not space.plane:
         # Snap in metres. The way back changes coordinates by a tiny amount, so
         # snap once more, by about a millimetre, to hit the target exactly.
         best = sql.SQL("_ST_BestSRID({s}, {s})").format(s=shape)
         step = sql.SQL(
-            "ST_Snap(ST_Transform(ST_Snap(ST_Transform(a.geom, {best}),"
+            "ST_Snap(ST_Transform(ST_Snap(ST_Transform(ST_Force2D(a.geom), {best}),"
             " ST_Transform(u.geom, {best}), {distance}), {srid}), u.geom, {tiny})"
         ).format(
             best=best,
@@ -512,7 +515,7 @@ def snap_to_layer(
     query = sql.SQL(
         "SELECT a.fid, CASE WHEN u.geom IS NULL THEN a.geom ELSE {step} END AS geom"
         " {attributes} FROM {layer} AS a CROSS JOIN LATERAL"
-        " (SELECT ST_Collect({back}) AS geom FROM {near} AS o"
+        " (SELECT ST_Force2D(ST_Collect({back})) AS geom FROM {near} AS o"
         " WHERE ST_DWithin({other}, {shape}, {distance}) AND {keep}) AS u"
     ).format(
         step=step,

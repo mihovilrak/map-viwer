@@ -160,8 +160,8 @@ def locate_points_along_lines(
         sql.SQL(
             "SELECT a.fid, a.geom {attributes} {fields} {copied}"
             " FROM {points} AS a"
-            " CROSS JOIN LATERAL (SELECT ST_Force2D(ST_GeometryN({geom}, 1)) AS geom)"
-            " AS q LEFT JOIN LATERAL ("
+            " CROSS JOIN LATERAL (SELECT ST_Force2D(ST_GeometryN("
+            "ST_CollectionExtract({geom}, 1), 1)) AS geom) AS q LEFT JOIN LATERAL ("
             "SELECT l.line, ST_Distance(l.geom, q.geom) AS distance,"
             " l.start + l.length * ST_LineLocatePoint({line}, q.geom) AS along"
             " FROM {parts} AS l WHERE {limit}"
@@ -479,11 +479,20 @@ def _check_measures(context: RunContext, layer: Vector) -> None:
     inputs=[LINES],
     outputs=[RESULT],
     params=[
-        Param("start", "number", 0.0, help="Measure at the start of each line"),
+        Param(
+            "start",
+            "number",
+            0.0,
+            minimum=-1e15,
+            maximum=1e15,
+            help="Measure at the start of each line",
+        ),
         Param(
             "end",
             "number",
             None,
+            minimum=-1e15,
+            maximum=1e15,
             help="Measure at the end; the start plus the length in metres if empty",
         ),
     ],
@@ -507,7 +516,11 @@ def add_measures(
         context,
         layer,
         "measured",
-        "ST_AddMeasure({g}, {start}, {last})",
+        # Lines without a length would get "not a number".
+        "CASE WHEN ST_Length(l.g) > 0 THEN ST_AddMeasure(l.g, {start}, {last})"
+        " WHEN ST_Zmflag(l.g) >= 2 THEN ST_Force4D(ST_Force3DZ(l.g), 0, {start})"
+        " ELSE ST_Force3DM(ST_Force2D(l.g), {start}) END",
+        joins="CROSS JOIN LATERAL (SELECT ST_CollectionExtract({g}, 2) AS g) AS l",
         kinds=["line"],
         start=start,
         last=last,
