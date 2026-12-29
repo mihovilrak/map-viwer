@@ -862,16 +862,16 @@ dnbr_burn_severity,dNBR burn severity,Remote sensing,"Water, soil, snow and buil
 bai,BAI,Remote sensing,"Water, soil, snow and built-up indices",numpy,numpy.divide,raster,raster,new|export,3,Charcoal signal after fire
 custom_normalized_difference,Custom normalized difference,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,1,Index from any two bands
 digital_numbers_to_reflectance,Digital numbers to reflectance,Remote sensing,Correction and composites,numpy,numpy.multiply,raster,raster,new|export,1,"Applies gain, offset and sun angle"
-dark_object_subtraction,Dark object subtraction,Remote sensing,Correction and composites,numpy,numpy.nanpercentile,raster,raster,new|export,2,Simple haze correction
-brightness_temperature,Brightness temperature,Remote sensing,Correction and composites,numpy,numpy.log,raster,raster,new|export,2,Temperature from a thermal band
-land_surface_temperature,Land surface temperature,Remote sensing,Correction and composites,numpy,numpy.log,raster+,raster,new|export,2,Temperature corrected for emissivity
+dark_object_subtraction,Dark object subtraction,Remote sensing,Correction and composites,numpy,numpy.partition,raster,raster,new|export,2,Simple haze correction
+brightness_temperature,Brightness temperature,Remote sensing,Correction and composites,numpy,numpy.log1p,raster,raster,new|export,2,Temperature from a thermal band
+land_surface_temperature,Land surface temperature,Remote sensing,Correction and composites,numpy,numpy.log,raster|raster,raster,new|export,2,Temperature corrected for emissivity
 topographic_correction,Topographic correction,Remote sensing,Correction and composites,numpy,numpy.cos,raster|raster,raster,new|export,3,Reduces shading on slopes
 cloud_mask_from_quality_band,Cloud mask from quality band,Remote sensing,Correction and composites,numpy,numpy.bitwise_and,raster|raster,raster,new|export,1,Hides clouds and shadows
 median_composite,Median composite,Remote sensing,Correction and composites,numpy,numpy.nanmedian,raster+,raster,new|export,1,Cloud-free image from several dates
-best_pixel_composite,Best pixel composite,Remote sensing,Correction and composites,numpy,numpy.nanargmax,raster+,raster,new|export,2,Highest NDVI from each date
+best_pixel_composite,Best pixel composite,Remote sensing,Correction and composites,numpy,numpy.where,raster+,raster,new|export,2,Highest NDVI from each date
 band_composite,Band composite,Remote sensing,Correction and composites,gdal,gdalbuildvrt,raster+,raster,new|export,1,True or false colour image
 pansharpening,Pansharpening,Remote sensing,Correction and composites,gdal,gdal_pansharpen,raster|raster,raster,new|export,1,Sharper colour with a panchromatic band
-pansharpening_ihs,Pansharpening (IHS),Remote sensing,Correction and composites,opencv,cv2.cvtColor,raster|raster,raster,new|export,3,Sharpening by intensity
+pansharpening_ihs,Pansharpening (IHS),Remote sensing,Correction and composites,numpy,numpy.add,raster|raster,raster,new|export,3,Sharpening by intensity
 radar_to_decibels,Radar to decibels,Remote sensing,Correction and composites,numpy,numpy.log10,raster,raster,new|export,2,Logarithmic backscatter
 principal_components,Principal components,Remote sensing,Transform and classify,numpy,numpy.linalg.eigh,raster,raster,new|export,1,Few bands with most information
 minimum_noise_fraction,Minimum noise fraction,Remote sensing,Transform and classify,scipy,scipy.linalg.eigh,raster,raster,new|export,3,Orders bands by noise

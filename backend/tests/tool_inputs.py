@@ -568,6 +568,9 @@ SETTINGS: dict[str, dict[str, Any]] = {
         **{"shortwave_infrared": 1, "second_shortwave_infrared": 2},
     },
     "bai": {"red": 1, "near_infrared": 2, "scale": 1000},
+    "best_pixel_composite": {"red": 1, "near_infrared": 2},
+    "brightness_temperature": {"gain": 0.05},
+    "land_surface_temperature": {"unit": "kelvin"},
     "dnbr_burn_severity": {"near_infrared": 1, "shortwave_infrared": 2},
     "join_by_field": NAMES,
     "join_by_several_fields": {"fields": "{name:q}"},
@@ -758,6 +761,8 @@ INPUTS: dict[str, dict[str, str]] = {
     "augment_training_chips": {"file": "chips.zip"},
     "cluster_large_rasters": {"raster": "four bands"},
     "awei": {"image": "five bands"},
+    "best_pixel_composite": {"images": "four bands"},
+    "land_surface_temperature": {"temperature": "heights", "ndvi": "index"},
     "export_training_chips": {"image": "picture"},
     "combine_classifiers": {"models": "classifiers"},
     "compare_models": {"models": "classifiers"},
@@ -878,6 +883,7 @@ BANDS_OF_AN_IMAGE: dict[str | tuple[str, str], str] = {
     "template_matching": "the piece has to have the same bands",
     "raster_histogram": "the number of the band is in the result",
     "pansharpening": "the band is that of the second raster",
+    "pansharpening_ihs": "the band is that of the second raster",
     "fill_mask_holes": "there are no holes",
     **dict.fromkeys(
         ("unique_values_report", "raster_surface_volume"),
@@ -886,6 +892,7 @@ BANDS_OF_AN_IMAGE: dict[str | tuple[str, str], str] = {
     **dict.fromkeys(
         (
             ("canopy_height_model", "ground_band"),
+            ("topographic_correction", "heights_band"),
             ("raster_difference", "subtract_band"),
             ("phase_correlation_shift", "second_band"),
             ("displacement_field", "second_band"),
@@ -1406,6 +1413,8 @@ class Data:
                 options["nodata"] = -9999
             case "four bands":
                 pass
+            case "index":
+                cells = (_surface() / 200 - 0.5)[None].astype("float32")
             case "five bands":
                 cells = np.concatenate([cells, cells[:1, ::-1, ::-1]])
             case "drawing" | "piece":
