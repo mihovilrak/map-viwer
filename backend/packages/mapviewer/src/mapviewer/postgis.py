@@ -455,6 +455,21 @@ class Workspace:
             self._create(conn, table, query, params)
         return Table(table, name)
 
+    def create_text_table(
+        self, layout: TextTable, context: RunContext, *, name: str = ""
+    ) -> Table:
+        """Store the rows of a CSV file as a table without geometry.
+
+        Args:
+            layout: The file, see :func:`mapviewer.text_tables.inspect_csv`.
+            context: Stops the work if the run is cancelled.
+            name: Name for the user.
+        """
+        table = self.new_table()
+        with self.connection() as conn:
+            copy_text_table(conn, self.schema, table, layout, context.check_cancelled)
+        return Table(table, name)
+
     def create_vector(
         self,
         query: sql.Composable,
