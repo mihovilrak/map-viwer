@@ -812,13 +812,13 @@ flood_fill,Flood fill,Image processing,Segmentation,opencv,cv2.floodFill,raster|
 superpixels,Superpixels,Image processing,Segmentation,opencv,cv2.ximgproc.createSuperpixelSLIC,raster,vector,new|export,2,Small uniform segments
 connected_components,Connected components,Image processing,Segmentation,opencv,cv2.connectedComponentsWithStats,raster,raster,new|export,1,Numbers separate objects
 count_objects,Count objects,Image processing,Segmentation,opencv,cv2.connectedComponentsWithStats,raster,vector,new|export,1,Objects with area and centre
-georeference_image,Georeference image,Image processing,Registration and geometry,gdal,gdalwarp,file,raster,new|export,1,Places an image with control points
-align_image_to_reference,Align image to reference,Image processing,Registration and geometry,opencv,cv2.findTransformECC,raster|raster,raster,new|export,2,Fine alignment of two images
-register_by_keypoints,Register by keypoints,Image processing,Registration and geometry,opencv,cv2.findHomography,raster|raster,raster,new|export,2,Alignment from matching points
-phase_correlation_shift,Phase correlation shift,Image processing,Registration and geometry,opencv,cv2.phaseCorrelate,raster|raster,report,report|export,3,Offset between two images
+georeference_image,Georeference image,Image processing,Registration and geometry,gdal,gdal_translate|gdalwarp,file,raster,new|export,1,Places an image with control points
+align_image_to_reference,Align image to reference,Image processing,Registration and geometry,opencv,cv2.findTransformECCWithMask,raster|raster,raster,new|export,2,Fine alignment of two images
+register_by_keypoints,Register by keypoints,Image processing,Registration and geometry,opencv,cv2.SIFT_create|cv2.findHomography,raster|raster,raster,new|export,2,Alignment from matching points
+phase_correlation_shift,Phase correlation shift,Image processing,Registration and geometry,opencv,cv2.phaseCorrelate|cv2.findTransformECCWithMask,raster|raster,report,report|export,3,Offset between two images
 displacement_field,Displacement field,Image processing,Registration and geometry,opencv,cv2.calcOpticalFlowFarneback,raster|raster,raster,new|export,3,Movement between two images
-correct_lens_distortion,Correct lens distortion,Image processing,Registration and geometry,opencv,cv2.undistort,raster,raster,new|export,3,Straightens camera images
-perspective_correction,Perspective correction,Image processing,Registration and geometry,opencv,cv2.warpPerspective,raster,raster,new|export,2,Straightens an oblique image
+correct_lens_distortion,Correct lens distortion,Image processing,Registration and geometry,numpy,numpy.meshgrid,raster,raster,new|export,3,Straightens camera images
+perspective_correction,Perspective correction,Image processing,Registration and geometry,numpy,numpy.linalg.solve,raster,raster,new|export,2,Straightens an oblique image
 stitch_photos,Stitch photos,Image processing,Registration and geometry,opencv,cv2.Stitcher_create,file+,file,export,3,Panorama from overlapping photos
 texture_co_occurrence,Texture (co-occurrence),Image processing,Texture and frequency,opencv,cv2.boxFilter,raster,raster,new|export,2,"Contrast, homogeneity and entropy"
 local_binary_pattern,Local binary pattern,Image processing,Texture and frequency,numpy,numpy.greater_equal,raster,raster,new|export,3,Compact texture code

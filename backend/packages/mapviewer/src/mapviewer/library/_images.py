@@ -57,6 +57,7 @@ from mapviewer.library._raster_math import (
     footprint,
     median_of,
     parse_numbers,
+    sample,
     windows,
 )
 from mapviewer.postgis import Workspace
@@ -411,13 +412,28 @@ def filled_bytes(
 
 
 def like_input(
-    reader: Reader, context: RunContext, bands: Sequence[int] | None = None
+    reader: Reader,
+    context: RunContext,
+    bands: Sequence[int] | None = None,
+    *,
+    gaps: bool = False,
 ) -> Layout:
-    """Choose how to store results on the same scale as the values of the input."""
+    """Choose how to store results on the same scale as the values of the input.
+
+    Args:
+        reader: The input.
+        context: For the log.
+        bands: Bands of the result; all if not given.
+        gaps: Whether cells become empty that were not.
+    """
     names = names_of(reader, reader.bands if bands is None else bands)
     if reader.scaled:
         return Layout(str(reader.float_type), NAN, descriptions=names)
-    return keep_layout([reader], context, gaps=False, descriptions=names)
+    whole = np.dtype(reader.dtype).kind != "f"
+    if gaps and whole and reader.nodata is None and not reader.colormap:
+        # A larger type would spoil photos, so 0 (or the lowest number) becomes free.
+        return typed_layout(reader.dtype, names, True, image=reader.is_image)
+    return keep_layout([reader], context, gaps=gaps, descriptions=names)
 
 
 def like_amounts(reader: Reader, names: Sequence[str]) -> Layout:
@@ -588,6 +604,79 @@ def write_whole(
         name=named(raster, what),
         size=BLOCK,
         start=0.9,
+    )
+
+
+def move_image(
+    context: RunContext,
+    raster: Raster,
+    reader: Reader,
+    grid: Grid,
+    what: str,
+    source: Callable[[Cells, Cells], tuple[Cells, Cells]],
+    *,
+    smooth: bool = True,
+    start: float = 0.5,
+) -> Raster:
+    """Create a raster whose cells come from other places of an image.
+
+    Args:
+        context: The run.
+        raster: The image.
+        reader: The image.
+        grid: Cells of the result.
+        what: What was done, for the name.
+        source: Gets rows and columns in the result, where 0.5 is the middle of the
+            first cell, and returns those in the image.
+        smooth: Interpolate between cells; never done for classes.
+        start: Progress before the first block.
+    """
+    height, width = reader.grid.height, reader.grid.width
+
+    def places(window: Window) -> tuple[Cells, Cells, Cells]:
+        rows, columns = np.meshgrid(
+            np.arange(window[0], window[1]) + 0.5,
+            np.arange(window[2], window[3]) + 0.5,
+            indexing="ij",
+        )
+        rows, columns = source(rows, columns)
+        with np.errstate(invalid="ignore"):
+            inside = (rows >= 0) & (rows <= height) & (columns >= 0)
+            inside &= columns <= width
+        return rows, columns, inside
+
+    # Black must not become a little brighter if there are no empty cells at all.
+    gaps = any(not places(window)[2].all() for window in blocks(grid, context))
+    layout = like_input(reader, context, gaps=gaps)
+    smooth = smooth and reader.colormap is None
+
+    def part(window: Window) -> tuple[Cells, Cells]:
+        rows, columns, inside = places(window)
+        result = np.full((len(reader.bands), *rows.shape), np.nan)
+        if inside.any():
+            top = max(0, int(rows[inside].min()) - 2)
+            left = max(0, int(columns[inside].min()) - 2)
+            bottom = min(height, int(rows[inside].max()) + 3)
+            right = min(width, int(columns[inside].max()) + 3)
+            for number, band in enumerate(reader.bands):
+                context.check_cancelled()
+                result[number][inside] = sample(
+                    reader.read(band, (top, bottom, left, right)),
+                    rows[inside] - top,
+                    columns[inside] - left,
+                    smooth,
+                )
+        return settle(result, layout)
+
+    return write(
+        Workspace.of(context),
+        context,
+        grid,
+        layout,
+        part,
+        name=named(raster, what),
+        size=BLOCK,
+        start=start,
     )
 
 
