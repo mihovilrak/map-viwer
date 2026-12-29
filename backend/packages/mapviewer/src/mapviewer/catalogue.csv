@@ -512,22 +512,22 @@ clip_raster_by_extent,Clip raster by extent,Raster management,"Clip, merge and t
 clip_raster_by_mask_layer,Clip raster by mask layer,Raster management,"Clip, merge and tile",gdal,gdalwarp,raster|vector,raster,new|export,1,Cuts a raster to polygons
 merge_rasters,Merge rasters,Raster management,"Clip, merge and tile",gdal,gdalwarp,raster+,raster,new|export,1,One raster from several
 build_virtual_raster,Build virtual raster,Raster management,"Clip, merge and tile",gdal,gdalbuildvrt,raster+,raster,new|export,2,Mosaic without copying data
-seamless_mosaic,Seamless mosaic,Raster management,"Clip, merge and tile",opencv,cv2.detail.MultiBandBlender,raster+,raster,new|export,2,Blends overlapping images
-split_raster_into_tiles,Split raster into tiles,Raster management,"Clip, merge and tile",gdal,gdal_retile,raster,raster+,new|export,2,Equal tiles with overlap
-split_raster_by_polygons,Split raster by polygons,Raster management,"Clip, merge and tile",gdal,gdalwarp,raster|vector,raster+,new|export,2,One raster per polygon
-raster_tile_index,Raster tile index,Raster management,"Clip, merge and tile",gdal,gdaltindex,raster+,vector,new|export,2,Footprints of raster files
+seamless_mosaic,Seamless mosaic,Raster management,"Clip, merge and tile",scipy,scipy.ndimage.distance_transform_edt,raster+,raster,new|export,2,Blends overlapping images
+split_raster_into_tiles,Split raster into tiles,Raster management,"Clip, merge and tile",rasterio,rasterio.windows.Window,raster,raster+,new|export,2,Equal tiles with overlap
+split_raster_by_polygons,Split raster by polygons,Raster management,"Clip, merge and tile",rasterio,rasterio.features.rasterize,raster|vector,raster+,new|export,2,One raster per polygon
+raster_tile_index,Raster tile index,Raster management,"Clip, merge and tile",pyproj,pyproj.Transformer,raster+,vector,new|export,2,Footprints of raster files
 raster_footprint,Raster footprint,Raster management,"Clip, merge and tile",gdal,gdal_footprint,raster,vector,new|export,1,Outline of valid pixels
 raster_extent_to_polygon,Raster extent to polygon,Raster management,"Clip, merge and tile",gdal,gdalinfo,raster,vector,new|export,1,Rectangle around the raster
 trim_empty_borders,Trim empty borders,Raster management,"Clip, merge and tile",numpy,numpy.nonzero,raster,raster,new|export,1,Removes rows and columns without data
-clean_near_black_collar,Clean near-black collar,Raster management,"Clip, merge and tile",gdal,nearblack,raster,raster,new|export,2,Removes dark borders of scans
-expand_raster_canvas,Expand raster canvas,Raster management,"Clip, merge and tile",gdal,gdalwarp,raster,raster,new|export,2,Adds empty pixels around
+clean_near_black_collar,Clean near-black collar,Raster management,"Clip, merge and tile",opencv,cv2.connectedComponentsWithStats,raster,raster,new|export,2,Removes dark borders of scans
+expand_raster_canvas,Expand raster canvas,Raster management,"Clip, merge and tile",numpy,numpy.full,raster,raster,new|export,2,Adds empty pixels around
 align_rasters,Align rasters,Raster management,"Clip, merge and tile",gdal,gdalwarp,raster+,raster+,new|export,1,"Same grid, extent and pixel size"
 resample_raster,Resample raster,Raster management,Resolution and grid,gdal,gdalwarp,raster,raster,new|export,1,Changes the pixel size
 aggregate_cells,Aggregate cells,Raster management,Resolution and grid,gdal,gdalwarp,raster,raster,new|export,1,Larger cells by a statistic
 flip_raster,Flip raster,Raster management,Resolution and grid,numpy,numpy.flip,raster,raster,new|export,3,Mirrors a raster
-rotate_raster,Rotate raster,Raster management,Resolution and grid,scipy,scipy.ndimage.rotate,raster,raster,new|export,3,Rotates by an angle
-shift_raster,Shift raster,Raster management,Resolution and grid,gdal,gdal_translate,raster,raster,new|export,2,Moves the raster origin
-set_raster_extent,Set raster extent,Raster management,Resolution and grid,gdal,gdal_translate,raster,raster,new|export,2,Assigns new corner coordinates
+rotate_raster,Rotate raster,Raster management,Resolution and grid,numpy,numpy.floor,raster,raster,new|export,3,Rotates by an angle
+shift_raster,Shift raster,Raster management,Resolution and grid,rasterio,rasterio.Affine,raster,raster,new|export,2,Moves the raster origin
+set_raster_extent,Set raster extent,Raster management,Resolution and grid,rasterio,rasterio.Affine,raster,raster,new|export,2,Assigns new corner coordinates
 extract_bands,Extract bands,Raster management,Bands,gdal,gdal_translate,raster,raster,new|export,1,Keeps chosen bands
 stack_bands,Stack bands,Raster management,Bands,gdal,gdalbuildvrt,raster+,raster,new|export,1,Several rasters as bands
 rearrange_bands,Rearrange bands,Raster management,Bands,gdal,gdal_translate,raster,raster,new|export,1,Changes the band order
