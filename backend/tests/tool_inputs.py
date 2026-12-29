@@ -643,6 +643,7 @@ INPUTS: dict[str, dict[str, str]] = {
     "3d_perimeter": {"layer": "polygons:z"},
     "shift_longitude": {"layer": "polygons:degrees"},
     "orthogonalize": {"layer": "lines"},
+    "polygon_centerlines": {"layer": "strips"},
     "3d_slope_of_lines": {"layer": "lines:z"},
     "extract_m_values": {"layer": "routes:m"},
     "check_trajectories": {"layer": "routes:zm"},

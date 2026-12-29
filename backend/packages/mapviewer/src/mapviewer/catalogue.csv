@@ -72,7 +72,7 @@ split_lines_at_points,Split lines at points,Vector geometry,Lines,postgis,ST_Spl
 node_lines,Node lines,Vector geometry,Lines,postgis,ST_Node,vector,vector,new|export,1,Splits lines where they cross
 points_to_path,Points to path,Vector geometry,Lines,postgis,ST_MakeLine,vector,vector,new|export,1,"Connects points in order, by group"
 transects,Transects,Vector geometry,Lines,postgis,ST_LineInterpolatePoint|ST_Azimuth|ST_Project,vector,vector,new|export,1,Perpendicular lines along a line
-polygon_centerlines,Polygon centerlines,Vector geometry,Lines,sfcgal,CG_ApproximateMedialAxis,vector,vector,new|export,2,Approximate middle line of long polygons
+polygon_centerlines,Polygon centerlines,Vector geometry,Lines,scipy,scipy.spatial.Voronoi|scipy.sparse.csgraph.dijkstra,vector,vector,new|export,2,Line in the middle of long polygons
 straight_skeleton,Straight skeleton,Vector geometry,Lines,sfcgal,CG_StraightSkeleton,vector,vector,new|export,3,Skeleton lines of a polygon
 shared_paths,Shared paths,Vector geometry,Lines,postgis,ST_SharedPaths,vector|vector,vector,new|export,2,Parts two line layers have in common
 geodesic_line,Geodesic line,Vector geometry,Lines,postgis,ST_Segmentize,vector,vector,new|in_place|export,2,Densifies lines along the great circle
