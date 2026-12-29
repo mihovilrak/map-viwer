@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import os
 import shutil
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, cast
@@ -166,7 +166,7 @@ def _migrate(url: str) -> None:
 
 
 @contextmanager
-def _own_database(url: str) -> Iterator[str]:
+def _own_database(url: str) -> Generator[str]:
     """Give each process of ``pytest -n`` a database of its own.
 
     Tests check that nothing is left behind, so they cannot share one. Containers are

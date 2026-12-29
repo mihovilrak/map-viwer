@@ -5,7 +5,7 @@ package, and scripts and the model builder will, so that a tool behaves the same
 everywhere. The framework has no dependencies; the tools need `psycopg`, `numpy`,
 `rasterio`, `numexpr`, `pyproj` and the GDAL programs.
 
-`mapviewer.library.load()` adds the 778 finished tools to `mapviewer.tools`;
+`mapviewer.library.load()` adds the 825 finished tools to `mapviewer.tools`;
 `mapviewer.catalogue()` lists all planned ones. The tools read and write PostGIS
 tables and raster files through a `Workspace` (see `postgis.py`), so outside the
 backend a script has to create one:

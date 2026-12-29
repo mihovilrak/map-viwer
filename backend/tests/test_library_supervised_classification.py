@@ -60,7 +60,7 @@ def layer(workspace: Workspace) -> Callable[..., Vector]:
             sql.SQL("({}, {}::{})").format(
                 sql.Literal(wkt),
                 sql.Literal(value),
-                sql.SQL(kind),  # ty: ignore[invalid-argument-type]
+                sql.SQL(kind),
             )
             for wkt, value in rows
         )
