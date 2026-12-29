@@ -878,14 +878,18 @@ def detect_raster_anomalies(
         spread = cells.std(axis=0)
         if (spread <= 1e-9 * np.maximum(np.abs(centre), 1e-300)).any():
             raise ToolError("A band is the same everywhere; leave it out")
-        with m.learning("The background cannot be described"):
-            found = MinCovDet(random_state=seed).fit((cells - centre) / spread)
+        same = ToolError(
+            "The background cannot be described: most cells are the same, or two bands"
+            " say exactly the same"
+        )
+        try:
+            with m.learning():
+                found = MinCovDet(random_state=seed).fit((cells - centre) / spread)
+        except ToolError:
+            raise same from None
         signs = np.linalg.eigvalsh(found.covariance_)
         if not signs[0] > 1e-12 * signs[-1]:
-            raise ToolError(
-                "The background cannot be described: most cells are the same, or two"
-                " bands say exactly the same"
-            )
+            raise same
         shape = np.linalg.inv(np.linalg.cholesky(found.covariance_))
         limit = float(chi2.isf(chance, bands))
         context.log(f"Cells beyond a distance of {math.sqrt(limit):.4g} are unusual")
