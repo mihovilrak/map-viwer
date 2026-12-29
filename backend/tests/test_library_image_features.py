@@ -109,6 +109,29 @@ class TestAllTools:
 
 
 @pytest.mark.parametrize(
+    "tool",
+    [
+        "corner_detection",
+        "keypoints_orb",
+        "blob_detection",
+        "line_detection",
+        "circle_detection",
+        "contours_to_polygons",
+    ],
+)
+def test_the_chosen_band_is_used(make: Maker, context: RunContext, tool: str) -> None:
+    image = disc(90, 130, (40.5, 45.5, 12), (90, 40, 20), low=0)
+    image[70:75, 20:110] = 180
+    other = np.zeros(image.shape)
+    alone = tools[tool](make(image, "uint8"), context=context)
+    chosen = tools[tool](make([other, image], "uint8"), band=2, context=context)
+    shapes = "ST_AsText(geom)"
+    assert rows_of(context, chosen, shapes) == rows_of(context, alone, shapes)
+    with pytest.raises(ToolError, match=NOTHING):
+        tools[tool](make([other, image], "uint8"), context=context)
+
+
+@pytest.mark.parametrize(
     "tool", ["corner_detection", "keypoints_orb", "blob_detection", "line_detection"]
 )
 def test_classes_are_refused(make: Maker, context: RunContext, tool: str) -> None:
@@ -285,6 +308,23 @@ class TestLines:
         assert turn == pytest.approx(0, abs=0.1)
         with pytest.raises(ToolError, match="No straight lines"):
             tools.line_detection(make(image, "uint8"), strong=150, context=context)
+
+    def test_settings_for_edges(self, make: Maker, context: RunContext) -> None:
+        image = np.full((60, 80), 60.0)
+        image[:30, 40:], image[30:, 40:] = 120, 80  # a strong and a weak half
+        raster = make(image, "uint8")
+
+        def longest(**options: Any) -> float:
+            options = {"smoothing": 0, "shortest": 20, "votes": 15} | options
+            layer = tools.line_detection(raster, **options, context=context)
+            rows = rows_of(context, layer, "length, direction")
+            return max(r[0] for r in rows if r[1] < 5 or r[1] > 175) / SIZE
+
+        assert longest(strong=50, weak=15) > 50
+        assert longest(strong=50, weak=30) < 32
+        # A blur makes the weak half too weak.
+        assert longest(strong=30, weak=18) > 50
+        assert longest(strong=30, weak=18, smoothing=1) < 32
 
     def test_length_gap_and_votes(self, make: Maker, context: RunContext) -> None:
         image = np.zeros((40, 60))
@@ -475,6 +515,21 @@ class TestTemplates:
         assert len(boxes(context, strict)) == 2
         loose = tools.template_matching(*pair, score=0.2, context=context)
         assert len(boxes(context, loose)) > 10
+
+    def test_band(self, make: Maker, context: RunContext) -> None:
+        image = self.scene()
+        corner = (X + 5 * SIZE, Y - 7 * SIZE)
+        piece = make([noise(9, 9), image[7:16, 5:14]], corner=corner)
+        layer = tools.template_matching(
+            make([noise(60, 90, seed=6), image]),
+            piece,
+            band=2,
+            score=0.999,
+            context=context,
+        )
+        assert len(boxes(context, layer)) == 2
+        with pytest.raises(ToolError, match="no band 2"):
+            tools.template_matching(make(image), piece, band=2, context=context)
 
     def test_empty_cells(self, make: Maker, context: RunContext) -> None:
         image = self.scene()

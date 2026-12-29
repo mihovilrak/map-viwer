@@ -109,6 +109,13 @@ class TestComponents:
         assert cells(large)[3, 5] == 2
         assert np.count_nonzero(~np.isnan(cells(large))) == 7
 
+    def test_the_chosen_band_is_counted(self, make: Maker, context: RunContext) -> None:
+        raster = make([np.zeros((4, 6)), MASK], "uint8")
+        layer = tools.count_objects(raster, band=2, diagonal=False, context=context)
+        assert len(rows_of(context, layer, "1")) == 5
+        large = tools.count_objects(raster, band=2, smallest=3, context=context)
+        assert [r[0] for r in rows_of(context, large, "cells")] == [3, 4]
+
     def test_no_objects(self, make: Maker, context: RunContext) -> None:
         for tool in ("connected_components", "count_objects"):
             with pytest.raises(ToolError, match="no objects"):

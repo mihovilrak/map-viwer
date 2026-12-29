@@ -137,13 +137,18 @@ class TestEdgeKeepingFilters:
         # A box blur would give about 125 beside the edge.
         np.testing.assert_allclose(result[:, 14:16], clean[:, 14:16], atol=15)
 
-    def test_non_local_means_by_hand(self, make: Maker, run: RunContext) -> None:
+    @pytest.mark.parametrize(
+        ("strength", "patch", "search"), [(80, 1, 2), (40, 2, 1), (150, 1, 3)]
+    )
+    def test_non_local_means_by_hand(
+        self, make: Maker, run: RunContext, strength: float, patch: int, search: int
+    ) -> None:
         values = with_gaps(9, 10)
-        strength, patch, search = 80.0, 1, 2
+        side = 2 * patch + 1
         wide = np.pad(values, patch, constant_values=NAN)
 
         def around(row: int, column: int) -> np.ndarray:
-            return wide[row : row + 3, column : column + 3]
+            return wide[row : row + side, column : column + side]
 
         expected = np.full(values.shape, NAN)
         for row, column in np.argwhere(~np.isnan(values)):
@@ -243,6 +248,15 @@ class TestMeanShift:
         same(result, [[50, 50, 60, 60]] * 4)
         result = cells(tools.mean_shift_filter(raster, difference=30, context=run))
         assert np.ptp(result) < 10
+
+    def test_the_radius_decides_who_is_seen(self, make: Maker, run: RunContext) -> None:
+        # Similar values that are three cells apart, with others between them.
+        values = np.full((1, 30), 200)
+        values[0, 14], values[0, 17] = 50, 60
+        raster = make(values, "uint8")
+        same(tools.mean_shift_filter(raster, radius=1, context=run), values)
+        far = cells(tools.mean_shift_filter(raster, radius=4, context=run))
+        assert far[0, 14] == far[0, 17] == 55
 
     def test_choice_of_bands(self, make: Maker, run: RunContext) -> None:
         raster = make(noise(4, 6, 6), "uint8", names=("a", "b", "c", "d"))
@@ -392,6 +406,19 @@ class TestHaze:
             for s in (1, 0.8, 0.3)
         ]
         assert errors[0] < errors[1] < errors[2] < np.abs(hazy - clear)[far].mean()
+
+    def test_radius(self, make: Maker, run: RunContext) -> None:
+        """A bright roof is taken for haze if the window is smaller than the roof."""
+        image = noise(3, 60, 60, high=60)
+        image[:, 25:35, 25:35] = 220
+        image[:, :, :6] = 255  # the real haze
+        raster = make(image, "uint8")
+        small, large = (
+            bands(tools.haze_removal(raster, radius=radius, context=run))
+            for radius in (2, 10)
+        )
+        roof = (slice(None), slice(27, 33), slice(27, 33))
+        assert np.abs(large[roof] - 220).mean() < np.abs(small[roof] - 220).mean()
 
     def test_bands(self, make: Maker, run: RunContext) -> None:
         raster = make(noise(4, 9, 9), "uint8", names=("b", "g", "r", "n"))

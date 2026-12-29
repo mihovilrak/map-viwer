@@ -264,6 +264,26 @@ def test_classes_are_refused(
         tools[id_](raster, **params, context=run)
 
 
+ONE_BAND = [
+    case for case in ALL if any(p.name == "band" for p in tools[case[0]].params)
+]
+
+
+@pytest.mark.parametrize(("id_", "params"), ONE_BAND, ids=_ids(ONE_BAND))
+def test_the_chosen_band_is_used(
+    make: Maker, run: RunContext, id_: str, params: dict[str, Any]
+) -> None:
+    image = picture()
+    alone = tools[id_](make(image[1], "uint8"), **params, context=run)
+    chosen = tools[id_](make(image, "uint8"), band=2, **params, context=run)
+    np.testing.assert_array_equal(bands(chosen), bands(alone))
+    first = tools[id_](make(image, "uint8"), **params, context=run)
+    if id_ not in ("fill_mask_holes", "remove_small_objects", *OBJECTS, *SHAPES):
+        assert not np.array_equal(bands(first), bands(alone), equal_nan=True)
+    with pytest.raises(ToolError, match="no band 4"):
+        tools[id_](make(image, "uint8"), band=4, **params, context=run)
+
+
 def test_scale_factors_are_applied(make: Maker, run: RunContext) -> None:
     """The stored numbers mean other values; the result has the real ones."""
     raster = make([[100, 200, 300]], "int16", scale=0.01)

@@ -537,6 +537,27 @@ class TestDisplacement:
         )
 
 
+def test_bands_of_both_images(make: Maker, run: RunContext) -> None:
+    """The first bands are noise; the second ones show the same, moved by 2 cells."""
+    other = [noise(120, 120, seed=s) for s in (3, 4)]
+    first = make([other[0], picture(120, 120)])
+    second = make([other[1], picture(120, 120, lambda r, c: (r, c - 2))])
+    options = {"band": 2, "second_band": 2, "context": run}
+    values = tools.phase_correlation_shift(first, second, **options).values
+    assert values["Shift to the right (cells)"] == pytest.approx(2, abs=0.02)
+    east = cells(tools.displacement_field(first, second, **options))
+    assert np.median(east) == pytest.approx(20, abs=0.5)
+    options = {"band": 2, "reference_band": 2, "context": run}
+    aligned = tools.align_image_to_reference(second, first, **options)
+    np.testing.assert_allclose(
+        cells(aligned, 2)[5:-5, 5:-5], picture(120, 120)[5:-5, 5:-5], atol=1
+    )
+    for settings in ({"band": 3}, {"reference_band": 3}):
+        for tool in (tools.align_image_to_reference, tools.register_by_keypoints):
+            with pytest.raises(ToolError, match="no band 3"):
+                tool(second, first, **settings, context=run)
+
+
 # --- one image
 
 
