@@ -1007,16 +1007,16 @@ rotate_in_3d,Rotate in 3D,3D,3D geometry,postgis,ST_RotateX|ST_RotateY|ST_Rotate
 drape_on_triangles,Drape on triangles,3D,3D geometry,postgis,ST_Drape,vector|vector,vector,new|export,3,Heights from a triangulated surface
 building_heights_from_rasters,Building heights from rasters,3D,3D geometry,numpy,numpy.bincount,vector|raster,vector,new|in_place|export,1,Roof minus ground height
 export_3d_model,Export 3D model,3D,3D geometry,postgis,ST_AsX3D,vector,file,export,3,X3D file for viewers
-reproject_vector,Reproject vector,Projections,Coordinate systems,postgis,ST_Transform,vector,file,export,1,Export in another system
-assign_vector_projection,Assign vector projection,Projections,Coordinate systems,postgis,ST_SetSRID|ST_Transform,vector,vector,new|in_place|export,1,Corrects a wrong system
+reproject_vector,Reproject vector,Projections,Coordinate systems,postgis,ST_Transform,vector,vector,new|in_place|export,1,Converts a layer to another system
+assign_vector_projection,Assign vector projection,Projections,Coordinate systems,postgis,ST_SetSRID,vector,vector,new|in_place|export,1,Corrects a wrong system
 transform_with_pipeline,Transform with pipeline,Projections,Coordinate systems,postgis,ST_TransformPipeline,vector,vector,new|export,2,A chosen PROJ operation
-find_projection,Find projection,Projections,Coordinate systems,postgis,postgis_srs_search,vector,report,report|export,1,Systems that fit the location
+find_projection,Find projection,Projections,Coordinate systems,pyproj,pyproj.database.query_crs_info|pyproj.Transformer,vector|vector,report,report|export,1,Systems that fit the location
 projection_details,Projection details,Projections,Coordinate systems,postgis,postgis_srs,none,report,report|export,2,Definition of a system
-reproject_raster,Reproject raster,Projections,Coordinate systems,gdal,gdalwarp,raster,file,export,1,Export in another system
-assign_raster_projection,Assign raster projection,Projections,Coordinate systems,gdal,gdal_edit,raster,raster,in_place,1,Corrects a wrong system
+reproject_raster,Reproject raster,Projections,Coordinate systems,gdal,gdalwarp,raster,raster,new|export,1,Converts a raster to another system
+assign_raster_projection,Assign raster projection,Projections,Coordinate systems,gdal,gdal_translate,raster,raster,new|in_place|export,1,Corrects a wrong system
 extract_raster_projection,Extract raster projection,Projections,Coordinate systems,gdal,gdalsrsinfo,raster,file,export,2,System as WKT or PROJ text
-transform_coordinate_table,Transform coordinate table,Projections,Coordinate systems,gdal,gdaltransform,table,table,new|in_place|export,1,Converts coordinate columns
-best_local_projection,Best local projection,Projections,Coordinate systems,postgis,postgis_srs_search,vector,report,report|export,1,Suggests UTM or a national system
+transform_coordinate_table,Transform coordinate table,Projections,Coordinate systems,pyproj,pyproj.Transformer,table,table,new|in_place|export,1,Converts coordinate columns
+best_local_projection,Best local projection,Projections,Coordinate systems,pyproj,pyproj.database.query_crs_info|pyproj.Proj.get_factors,vector,report,report|export,1,Suggests UTM or a national system
 scale_distortion_raster,Scale distortion raster,Projections,Coordinate systems,pyproj,pyproj.Proj.get_factors,vector,raster,new|export,3,Distortion of a projection
 fit_coordinates_to_control_points,Fit coordinates to control points,Projections,Coordinate systems,numpy,numpy.linalg.lstsq,vector|table,vector,new|export,2,Helmert or affine fit with errors
 grid_shift_transformation,Grid shift transformation,Projections,Coordinate systems,ogr,ogr2ogr,vector,vector,new|export,2,Uses a national grid file
