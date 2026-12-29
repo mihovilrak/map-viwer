@@ -168,6 +168,53 @@ class TestGeoreference:
             assert float(shown[1]) < tolerance
 
     @pytest.mark.filterwarnings("ignore:Dataset has no geotransform")
+    @pytest.mark.parametrize(
+        ("dtype", "count", "alpha"),
+        [
+            ("uint8", 4, True),
+            ("uint8", 1, False),
+            ("int16", 1, False),
+            ("uint32", 1, False),
+            ("float32", 2, False),
+        ],
+    )
+    def test_cells_around_a_turned_image_are_empty(
+        self, tmp_path: Path, run: RunContext, dtype: str, count: int, alpha: bool
+    ) -> None:
+        path = tmp_path / "scan.tif"
+        options = {"photometric": "RGB", "alpha": "YES"} if alpha else {}
+        with rasterio.open(
+            path,
+            "w",
+            driver="GTiff",
+            width=20,
+            height=20,
+            count=count,
+            dtype=dtype,
+            **options,
+        ) as file:
+            data = np.full((count, 20, 20), 100, dtype)
+            if alpha:
+                data[3], data[3, 8:12, 8:12] = 255, 0
+            file.write(data)
+        # Turned by 45 degrees around the corner.
+        text = points((0, 0, 0, 0), (20, 0, 20, -20), (0, 20, -20, -20))
+        result = bands(
+            tools.georeference_image(
+                File(path, "scan.tif"),
+                points=text,
+                crs=3765,
+                resampling="nearest",
+                context=run,
+            )
+        )
+        assert len(result) == (3 if alpha else count)
+        assert np.isnan(result[:, [0, 0, -1, -1], [0, -1, 0, -1]]).all()
+        middle = result[:, result.shape[1] // 2, result.shape[2] // 2]
+        assert np.isnan(middle).all() if alpha else (middle == 100).all()
+        assert set(np.unique(result[~np.isnan(result)])) == {100}
+
+    @pytest.mark.filterwarnings("ignore:Dataset has no geotransform")
     def test_resampling_and_colour_tables(
         self, tmp_path: Path, run: RunContext
     ) -> None:

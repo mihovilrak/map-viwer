@@ -204,7 +204,9 @@ def georeference_image(
         if dtype in ("uint8", "uint16"):
             second.append("-dstalpha")
         else:
-            second += ["-dstnodata", "nan" if dtype.startswith("float") else "-32768"]
+            kind = np.dtype(dtype)
+            empty = "nan" if kind.kind == "f" else str(np.iinfo(kind).min)
+            second += ["-dstnodata", empty]
     second += ["-co", "COMPRESS=DEFLATE", "-co", "TILED=YES", "-co", "BIGTIFF=IF_SAFER"]
     ws.run_program([*second, str(placed), str(path)], context)
     placed.unlink(missing_ok=True)
