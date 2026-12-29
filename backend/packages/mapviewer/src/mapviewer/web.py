@@ -380,6 +380,8 @@ class WebClient:
         thread.start()
         try:
             yield
+            # An answer without a length can look complete when it was cut off here.
+            self._check()
         except ssl.SSLCertVerificationError as exc:
             self._check()
             raise WebError(
