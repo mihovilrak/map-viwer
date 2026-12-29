@@ -299,6 +299,7 @@ def service_area_polygons(
             "number",
             50,
             minimum=0.01,
+            maximum=1e7,
             help="Metres; smaller cells give smoother lines but take longer",
         ),
         Param(
