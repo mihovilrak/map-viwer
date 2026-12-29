@@ -935,12 +935,15 @@ def test_models_that_cannot_vote_together(
 def test_votes_with_many_samples(
     samples: Table, context: RunContext, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """The kind of model that can handle the fewest samples decides."""
     first = train("train_decision_tree", samples, context, class_field="kind")
     monkeypatch.setitem(
         m.KINDS,
-        "decision_tree_classifier",
-        dataclasses.replace(m.KINDS["decision_tree_classifier"], max_rows=30),
+        "logistic_regression",
+        dataclasses.replace(m.KINDS["logistic_regression"], max_rows=30),
     )
-    known = m.read(tools.combine_classifiers([first, first], context=context))
+    second = train("train_logistic_regression", samples, context, class_field="kind")
+    known = m.read(tools.combine_classifiers([first, second], context=context))
     assert 24 <= len(known.y) <= 30
     assert np.bincount(known.y).min() >= 8
+    assert "of the samples are used, chosen at random" in messages(context)

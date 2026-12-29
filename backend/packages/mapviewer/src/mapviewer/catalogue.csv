@@ -1161,6 +1161,6 @@ increase_image_resolution,Increase image resolution,Machine learning,Deep learni
 image_embeddings,Image embeddings,Machine learning,Deep learning on images,onnxruntime,onnxruntime.InferenceSession,raster|model,raster,new|export,3,Features for other models
 find_similar_places,Find similar places,Machine learning,Deep learning on images,scipy,scipy.spatial.cKDTree,raster|vector,vector,new|export,3,Areas that look like an example
 classify_point_cloud,Classify point cloud,Machine learning,Deep learning on images,onnxruntime,onnxruntime.InferenceSession,point_cloud|model,point_cloud,new|export,3,A class for each point
-import_onnx_model,Import ONNX model,Machine learning,Models,onnxruntime,onnxruntime.InferenceSession,file,model,new|export,1,Model trained in another program
+import_onnx_model,Import ONNX model,Machine learning,Models,onnxruntime,onnxruntime.InferenceSession,file,model,export,1,Model trained in another program
 model_information,Model information,Machine learning,Models,python,json.loads,model,report,report|export,1,"Inputs, classes and training details"
 export_model,Export model,Machine learning,Models,python,json.dumps,model,file,export,2,File to use elsewhere
