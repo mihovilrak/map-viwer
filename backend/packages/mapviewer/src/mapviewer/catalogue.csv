@@ -512,34 +512,34 @@ clip_raster_by_extent,Clip raster by extent,Raster management,"Clip, merge and t
 clip_raster_by_mask_layer,Clip raster by mask layer,Raster management,"Clip, merge and tile",gdal,gdalwarp,raster|vector,raster,new|export,1,Cuts a raster to polygons
 merge_rasters,Merge rasters,Raster management,"Clip, merge and tile",gdal,gdalwarp,raster+,raster,new|export,1,One raster from several
 build_virtual_raster,Build virtual raster,Raster management,"Clip, merge and tile",gdal,gdalbuildvrt,raster+,raster,new|export,2,Mosaic without copying data
-seamless_mosaic,Seamless mosaic,Raster management,"Clip, merge and tile",opencv,cv2.detail.MultiBandBlender,raster+,raster,new|export,2,Blends overlapping images
-split_raster_into_tiles,Split raster into tiles,Raster management,"Clip, merge and tile",gdal,gdal_retile,raster,raster+,new|export,2,Equal tiles with overlap
-split_raster_by_polygons,Split raster by polygons,Raster management,"Clip, merge and tile",gdal,gdalwarp,raster|vector,raster+,new|export,2,One raster per polygon
-raster_tile_index,Raster tile index,Raster management,"Clip, merge and tile",gdal,gdaltindex,raster+,vector,new|export,2,Footprints of raster files
+seamless_mosaic,Seamless mosaic,Raster management,"Clip, merge and tile",scipy,scipy.ndimage.distance_transform_edt,raster+,raster,new|export,2,Blends overlapping images
+split_raster_into_tiles,Split raster into tiles,Raster management,"Clip, merge and tile",rasterio,rasterio.windows.Window,raster,raster+,new|export,2,Equal tiles with overlap
+split_raster_by_polygons,Split raster by polygons,Raster management,"Clip, merge and tile",rasterio,rasterio.features.rasterize,raster|vector,raster+,new|export,2,One raster per polygon
+raster_tile_index,Raster tile index,Raster management,"Clip, merge and tile",pyproj,pyproj.Transformer,raster+,vector,new|export,2,Footprints of raster files
 raster_footprint,Raster footprint,Raster management,"Clip, merge and tile",gdal,gdal_footprint,raster,vector,new|export,1,Outline of valid pixels
 raster_extent_to_polygon,Raster extent to polygon,Raster management,"Clip, merge and tile",gdal,gdalinfo,raster,vector,new|export,1,Rectangle around the raster
 trim_empty_borders,Trim empty borders,Raster management,"Clip, merge and tile",numpy,numpy.nonzero,raster,raster,new|export,1,Removes rows and columns without data
-clean_near_black_collar,Clean near-black collar,Raster management,"Clip, merge and tile",gdal,nearblack,raster,raster,new|export,2,Removes dark borders of scans
-expand_raster_canvas,Expand raster canvas,Raster management,"Clip, merge and tile",gdal,gdalwarp,raster,raster,new|export,2,Adds empty pixels around
+clean_near_black_collar,Clean near-black collar,Raster management,"Clip, merge and tile",opencv,cv2.connectedComponentsWithStats,raster,raster,new|export,2,Removes dark borders of scans
+expand_raster_canvas,Expand raster canvas,Raster management,"Clip, merge and tile",numpy,numpy.full,raster,raster,new|export,2,Adds empty pixels around
 align_rasters,Align rasters,Raster management,"Clip, merge and tile",gdal,gdalwarp,raster+,raster+,new|export,1,"Same grid, extent and pixel size"
 resample_raster,Resample raster,Raster management,Resolution and grid,gdal,gdalwarp,raster,raster,new|export,1,Changes the pixel size
 aggregate_cells,Aggregate cells,Raster management,Resolution and grid,gdal,gdalwarp,raster,raster,new|export,1,Larger cells by a statistic
 flip_raster,Flip raster,Raster management,Resolution and grid,numpy,numpy.flip,raster,raster,new|export,3,Mirrors a raster
-rotate_raster,Rotate raster,Raster management,Resolution and grid,scipy,scipy.ndimage.rotate,raster,raster,new|export,3,Rotates by an angle
-shift_raster,Shift raster,Raster management,Resolution and grid,gdal,gdal_translate,raster,raster,new|export,2,Moves the raster origin
-set_raster_extent,Set raster extent,Raster management,Resolution and grid,gdal,gdal_translate,raster,raster,new|export,2,Assigns new corner coordinates
+rotate_raster,Rotate raster,Raster management,Resolution and grid,numpy,numpy.floor,raster,raster,new|export,3,Rotates by an angle
+shift_raster,Shift raster,Raster management,Resolution and grid,rasterio,rasterio.Affine,raster,raster,new|export,2,Moves the raster origin
+set_raster_extent,Set raster extent,Raster management,Resolution and grid,rasterio,rasterio.Affine,raster,raster,new|export,2,Assigns new corner coordinates
 extract_bands,Extract bands,Raster management,Bands,gdal,gdal_translate,raster,raster,new|export,1,Keeps chosen bands
 stack_bands,Stack bands,Raster management,Bands,gdal,gdalbuildvrt,raster+,raster,new|export,1,Several rasters as bands
 rearrange_bands,Rearrange bands,Raster management,Bands,gdal,gdal_translate,raster,raster,new|export,1,Changes the band order
-add_alpha_band,Add alpha band,Raster management,Bands,gdal,gdalwarp,raster,raster,new|export,2,Transparency from nodata
-split_bands,Split bands,Raster management,Bands,gdal,gdal_translate,raster,raster+,new|export,2,One raster per band
-rgb_to_palette,RGB to palette,Raster management,Bands,gdal,rgb2pct,raster,raster,new|export,2,Reduces to a colour table
-palette_to_rgb,Palette to RGB,Raster management,Bands,gdal,pct2rgb,raster,raster,new|export,2,Expands a colour table
-attach_colour_table,Attach colour table,Raster management,Bands,gdal,gdalattachpct,raster,raster,new|export,3,Adds a colour table
-set_band_names,Set band names,Raster management,Bands,gdal,gdal_edit,raster,raster,in_place,2,Descriptions of the bands
-set_colour_interpretation,Set colour interpretation,Raster management,Bands,gdal,gdal_edit,raster,raster,in_place,3,"Marks red, green, blue and alpha"
+add_alpha_band,Add alpha band,Raster management,Bands,numpy,numpy.any,raster,raster,new|export,2,Transparency from nodata
+split_bands,Split bands,Raster management,Bands,rasterio,rasterio.DatasetReader.read,raster,raster+,new|export,2,One raster per band
+rgb_to_palette,RGB to palette,Raster management,Bands,scipy,numpy.unique|scipy.spatial.cKDTree,raster,raster,new|export,2,Reduces to a colour table
+palette_to_rgb,Palette to RGB,Raster management,Bands,numpy,numpy.take,raster,raster,new|export,2,Expands a colour table
+attach_colour_table,Attach colour table,Raster management,Bands,rasterio,rasterio.DatasetWriter.write_colormap,raster,raster,new|export,3,Adds a colour table
+set_band_names,Set band names,Raster management,Bands,rasterio,rasterio.DatasetWriter.set_band_description,raster,raster,in_place,2,Descriptions of the bands
+set_colour_interpretation,Set colour interpretation,Raster management,Bands,gdal,gdal_translate,raster,raster,in_place,3,"Marks red, green, blue and alpha"
 set_nodata_value,Set nodata value,Raster management,Values and nodata,gdal,gdal_translate,raster,raster,new|in_place|export,1,Marks a value as empty
-remove_nodata_value,Remove nodata value,Raster management,Values and nodata,gdal,gdal_edit,raster,raster,in_place,2,Treats all pixels as valid
+remove_nodata_value,Remove nodata value,Raster management,Values and nodata,rasterio,rasterio.DatasetReader.read,raster,raster,in_place,2,Treats all pixels as valid
 fill_nodata,Fill nodata,Raster management,Values and nodata,gdal,gdal_fillnodata,raster,raster,new|in_place|export,1,Interpolates empty pixels
 fill_nodata_with_constant,Fill nodata with constant,Raster management,Values and nodata,numpy,numpy.where,raster,raster,new|in_place|export,1,Replaces empty pixels
 values_to_nodata,Values to nodata,Raster management,Values and nodata,numpy,numpy.where,raster,raster,new|in_place|export,1,Empties pixels by value or range
@@ -549,44 +549,44 @@ remove_small_patches,Remove small patches,Raster management,Values and nodata,gd
 mask_raster,Mask raster,Raster management,Values and nodata,numpy,numpy.where,raster|raster,raster,new|export,1,Keeps pixels where a mask is set
 burn_features_into_raster,Burn features into raster,Raster management,Values and nodata,gdal,gdal_rasterize,raster|vector,raster,new|in_place|export,1,Writes values under features
 constant_raster,Constant raster,Raster management,Create rasters,gdal,gdal_create,vector,raster,new|export,1,Same value everywhere
-random_raster_uniform,Random raster (uniform),Raster management,Create rasters,numpy,numpy.random.Generator.uniform,vector,raster,new|export,2,Random values in a range
-random_raster_normal,Random raster (normal),Raster management,Create rasters,numpy,numpy.random.Generator.normal,vector,raster,new|export,2,Random values around a mean
-random_raster_other_distribution,Random raster (other distribution),Raster management,Create rasters,numpy,numpy.random.Generator.poisson,vector,raster,new|export,3,"Poisson, gamma, binomial or exponential"
-row_and_column_raster,Row and column raster,Raster management,Create rasters,numpy,numpy.indices,raster,raster,new|export,3,Pixel coordinates as values
-latitude_and_longitude_raster,Latitude and longitude raster,Raster management,Create rasters,numpy,numpy.meshgrid,raster,raster,new|export,3,Coordinates as values
-pixel_area_raster,Pixel area raster,Raster management,Create rasters,numpy,numpy.cos,raster,raster,new|export,2,True ground area of each pixel
+random_raster_uniform,Random raster (uniform),Raster management,Create rasters,numpy,numpy.random.PCG64,vector,raster,new|export,2,Random values in a range
+random_raster_normal,Random raster (normal),Raster management,Create rasters,scipy,numpy.random.PCG64|scipy.special.ndtri,vector,raster,new|export,2,Random values around a mean
+random_raster_other_distribution,Random raster (other distribution),Raster management,Create rasters,scipy,numpy.random.PCG64|scipy.special.pdtr|scipy.special.gammaincinv,vector,raster,new|export,3,"Poisson, gamma, binomial or exponential"
+row_and_column_raster,Row and column raster,Raster management,Create rasters,numpy,numpy.arange,raster,raster,new|export,3,Pixel coordinates as values
+latitude_and_longitude_raster,Latitude and longitude raster,Raster management,Create rasters,rasterio,rasterio.warp.transform,raster,raster,new|export,3,Coordinates as values
+pixel_area_raster,Pixel area raster,Raster management,Create rasters,numpy,numpy.sin|numpy.arctanh,raster,raster,new|export,2,True ground area of each pixel
 convert_raster_format,Convert raster format,Raster management,"Files, metadata and pyramids",gdal,gdal_translate,raster,file,export,1,"GeoTIFF, PNG, JPEG 2000 and more"
 create_cloud_optimized_geotiff,Create cloud optimized GeoTIFF,Raster management,"Files, metadata and pyramids",gdal,gdal_translate,raster,file,export,1,File for fast web access
 compress_raster,Compress raster,Raster management,"Files, metadata and pyramids",gdal,gdal_translate,raster,raster,new|export,1,"Smaller file, with or without loss"
 build_overviews,Build overviews,Raster management,"Files, metadata and pyramids",gdal,gdaladdo,raster,raster,in_place,1,Faster drawing when zoomed out
 remove_overviews,Remove overviews,Raster management,"Files, metadata and pyramids",gdal,gdaladdo,raster,raster,in_place,3,Deletes reduced copies
 raster_information,Raster information,Raster management,"Files, metadata and pyramids",gdal,gdalinfo,raster,report,report|export,1,"Size, bands, system and metadata"
-edit_raster_metadata,Edit raster metadata,Raster management,"Files, metadata and pyramids",gdal,gdal_edit,raster,raster,in_place,2,Changes tags
-compare_rasters,Compare rasters,Raster management,"Files, metadata and pyramids",gdal,gdalcompare,raster|raster,report,report|export,2,Differences between two files
-raster_to_xyz,Raster to XYZ,Raster management,"Files, metadata and pyramids",gdal,gdal2xyz,raster,file,export,2,Text file with coordinates and values
-xyz_to_raster,XYZ to raster,Raster management,"Files, metadata and pyramids",gdal,gdal_translate,file,raster,new|export,2,Raster from a regular text file
-world_file,World file,Raster management,"Files, metadata and pyramids",gdal,gdal_translate,raster,file,export,3,Separate file with the position
-validate_cloud_optimized_geotiff,Validate cloud optimized GeoTIFF,Raster management,"Files, metadata and pyramids",gdal,gdalinfo,raster,report,report|export,3,Checks the file layout
+edit_raster_metadata,Edit raster metadata,Raster management,"Files, metadata and pyramids",rasterio,rasterio.DatasetWriter.update_tags,raster,raster,in_place,2,Changes tags
+compare_rasters,Compare rasters,Raster management,"Files, metadata and pyramids",numpy,numpy.subtract,raster|raster,report,report|export,2,Differences between two files
+raster_to_xyz,Raster to XYZ,Raster management,"Files, metadata and pyramids",numpy,numpy.isnan,raster,file,export,2,Text file with coordinates and values
+xyz_to_raster,XYZ to raster,Raster management,"Files, metadata and pyramids",numpy,numpy.loadtxt,file,raster,new|export,2,Raster from a regular text file
+world_file,World file,Raster management,"Files, metadata and pyramids",rasterio,rasterio.DatasetReader.transform,raster,file,export,3,Separate file with the position
+validate_cloud_optimized_geotiff,Validate cloud optimized GeoTIFF,Raster management,"Files, metadata and pyramids",rasterio,rasterio.DatasetReader.get_tag_item,raster,report,report|export,3,Checks the file layout
 netcdf_variable_to_raster,NetCDF variable to raster,Raster management,"Files, metadata and pyramids",gdal,gdal_translate,file,raster,new|export,2,One variable or time step
 netcdf_information,NetCDF information,Raster management,"Files, metadata and pyramids",gdal,gdalmdiminfo,file,report,report|export,3,Dimensions and variables
 raster_to_polygons,Raster to polygons,Raster management,Raster and vector,gdal,gdal_polygonize,raster,vector,new|export,1,Polygons of equal value
 rasterize_vector,Rasterize vector,Raster management,Raster and vector,gdal,gdal_rasterize,vector,raster,new|export,1,Raster from a field or constant
 raster_to_points,Raster to points,Raster management,Raster and vector,rasterio,rasterio.transform.xy,raster,vector,new|export,1,A point for each pixel
-raster_to_pixel_polygons,Raster to pixel polygons,Raster management,Raster and vector,rasterio,rasterio.transform.xy,raster,vector,new|export,2,A square for each pixel
+raster_to_pixel_polygons,Raster to pixel polygons,Raster management,Raster and vector,rasterio,rasterio.Affine,raster,vector,new|export,2,A square for each pixel
 raster_to_lines,Raster to lines,Raster management,Raster and vector,opencv,cv2.ximgproc.thinning,raster,vector,new|export,2,Centre lines of thin shapes
-rasterize_coverage_share,Rasterize coverage share,Raster management,Raster and vector,gdal,gdal_rasterize,vector,raster,new|export,3,Part of each pixel covered
+rasterize_coverage_share,Rasterize coverage share,Raster management,Raster and vector,rasterio,rasterio.features.rasterize,vector,raster,new|export,3,Part of each pixel covered
 extract_values_to_points,Extract values to points,Raster management,Raster and vector,rasterio,rasterio.sample.sample_gen,vector|raster,vector,new|in_place|export,1,Pixel values at points
 extract_values_from_several_rasters,Extract values from several rasters,Raster management,Raster and vector,rasterio,rasterio.sample.sample_gen,vector|raster+,vector,new|in_place|export,1,One field per raster
 raster_value_profile,Raster value profile,Raster management,Raster and vector,scipy,scipy.ndimage.map_coordinates,vector|raster,table,new|export,1,Values along a line
-raster_boundary_lines,Raster boundary lines,Raster management,Raster and vector,gdal,gdal_contour,raster,vector,new|export,3,Lines between classes
+raster_boundary_lines,Raster boundary lines,Raster management,Raster and vector,postgis,ST_LineMerge,raster,vector,new|export,3,Lines between classes
 raster_calculator,Raster calculator,Raster analysis,Algebra,numexpr,numexpr.evaluate,raster+,raster,new|export,1,Formula on one or more rasters
 raster_difference,Raster difference,Raster analysis,Algebra,numpy,numpy.subtract,raster|raster,raster,new|export,1,Change between two rasters
 raster_ratio,Raster ratio,Raster analysis,Algebra,numpy,numpy.divide,raster|raster,raster,new|export,2,One raster divided by another
-logical_and,Logical AND,Raster analysis,Algebra,numpy,numpy.logical_and,raster+,raster,new|export,2,Pixels true in all rasters
-logical_or,Logical OR,Raster analysis,Algebra,numpy,numpy.logical_or,raster+,raster,new|export,2,Pixels true in any raster
+logical_and,Logical AND,Raster analysis,Algebra,numpy,numpy.logical_and,raster+,raster,new|export,2,1 where all rasters are true
+logical_or,Logical OR,Raster analysis,Algebra,numpy,numpy.logical_or,raster+,raster,new|export,2,1 where any raster is true
 compare_with_value,Compare with value,Raster analysis,Algebra,numpy,numpy.greater,raster,raster,new|export,1,Yes or no by a limit
 conditional_raster,Conditional raster,Raster analysis,Algebra,numpy,numpy.where,raster+,raster,new|export,1,Values chosen by a condition
-round_raster,Round raster,Raster analysis,Algebra,numpy,numpy.round,raster,raster,new|in_place|export,2,Fewer decimals
+round_raster,Round raster,Raster analysis,Algebra,numpy,numpy.floor,raster,raster,new|in_place|export,2,Fewer decimals
 absolute_value,Absolute value,Raster analysis,Algebra,numpy,numpy.absolute,raster,raster,new|in_place|export,3,Removes the sign
 logarithm_of_raster,Logarithm of raster,Raster analysis,Algebra,numpy,numpy.log,raster,raster,new|export,3,Natural or base 10
 square_root_of_raster,Square root of raster,Raster analysis,Algebra,numpy,numpy.sqrt,raster,raster,new|export,3,Root of each pixel
@@ -594,79 +594,79 @@ trigonometric_function,Trigonometric function,Raster analysis,Algebra,numpy,nump
 weighted_sum,Weighted sum,Raster analysis,Algebra,numpy,numpy.average,raster+,raster,new|export,1,Adds rasters with weights
 weighted_overlay,Weighted overlay,Raster analysis,Algebra,numpy,numpy.average,raster+,raster,new|export,1,Suitability from reclassified rasters
 fuzzy_membership,Fuzzy membership,Raster analysis,Algebra,numpy,numpy.exp,raster,raster,new|export,2,Values from 0 to 1 by a curve
-fuzzy_overlay,Fuzzy overlay,Raster analysis,Algebra,numpy,numpy.minimum,raster+,raster,new|export,2,"AND, OR, product, sum or gamma"
+fuzzy_overlay,Fuzzy overlay,Raster analysis,Algebra,numpy,numpy.minimum|numpy.multiply,raster+,raster,new|export,2,"AND, OR, product, sum or gamma"
 reclassify_by_table,Reclassify by table,Raster analysis,Classify,numpy,numpy.digitize,raster,raster,new|export,1,New values for ranges
 reclassify_by_layer,Reclassify by layer,Raster analysis,Classify,numpy,numpy.digitize,raster|table,raster,new|export,2,Rules read from a table
 replace_values,Replace values,Raster analysis,Classify,numpy,numpy.isin,raster,raster,new|in_place|export,1,Exchanges single values
 equal_interval_slice,Equal interval slice,Raster analysis,Classify,numpy,numpy.linspace,raster,raster,new|export,1,Classes of the same width
 quantile_slice,Quantile slice,Raster analysis,Classify,numpy,numpy.quantile,raster,raster,new|export,1,Classes of the same area
 threshold_otsu,Threshold (Otsu),Raster analysis,Classify,opencv,cv2.threshold,raster,raster,new|export,1,Automatic two-class split
-threshold_adaptive,Threshold (adaptive),Raster analysis,Classify,opencv,cv2.adaptiveThreshold,raster,raster,new|export,2,Local two-class split
-natural_breaks_slice,Natural breaks slice,Raster analysis,Classify,numpy,numpy.histogram,raster,raster,new|export,2,Jenks classes
-combine_rasters,Combine rasters,Raster analysis,Classify,numpy,numpy.unique,raster+,raster,new|export,2,A class for each combination
+threshold_adaptive,Threshold (adaptive),Raster analysis,Classify,opencv,cv2.boxFilter,raster,raster,new|export,2,Local two-class split
+natural_breaks_slice,Natural breaks slice,Raster analysis,Classify,numpy,numpy.bincount|numpy.argmin,raster,raster,new|export,2,Jenks classes
+combine_rasters,Combine rasters,Raster analysis,Classify,numpy,numpy.unique,raster+,raster,new|export,2,"A class for each combination, with a table"
 cell_statistics,Cell statistics,Raster analysis,Local statistics across rasters,numpy,numpy.nanmean,raster+,raster,new|export,1,"Mean, minimum, maximum, sum and more per pixel"
-cell_percentile,Cell percentile,Raster analysis,Local statistics across rasters,numpy,numpy.nanpercentile,raster+,raster,new|export,2,Percentile per pixel
-cell_majority,Cell majority,Raster analysis,Local statistics across rasters,scipy,scipy.stats.mode,raster+,raster,new|export,2,Most common value per pixel
+cell_percentile,Cell percentile,Raster analysis,Local statistics across rasters,numpy,numpy.sort,raster+,raster,new|export,2,Percentile per pixel
+cell_majority,Cell majority,Raster analysis,Local statistics across rasters,numpy,numpy.sort,raster+,raster,new|export,2,Most common value per pixel
 cell_variety,Cell variety,Raster analysis,Local statistics across rasters,numpy,numpy.sort,raster+,raster,new|export,3,Number of different values
-highest_position,Highest position,Raster analysis,Local statistics across rasters,numpy,numpy.nanargmax,raster+,raster,new|export,2,Which raster has the highest value
-lowest_position,Lowest position,Raster analysis,Local statistics across rasters,numpy,numpy.nanargmin,raster+,raster,new|export,2,Which raster has the lowest value
-count_of_values_equal,Count of values equal,Raster analysis,Local statistics across rasters,numpy,numpy.equal,raster+,raster,new|export,3,How often a value occurs
-count_of_values_above,Count of values above,Raster analysis,Local statistics across rasters,numpy,numpy.greater,raster+,raster,new|export,3,How often a limit is exceeded
-count_of_values_below,Count of values below,Raster analysis,Local statistics across rasters,numpy,numpy.less,raster+,raster,new|export,3,How often values stay under a limit
-cell_percent_rank,Cell percent rank,Raster analysis,Local statistics across rasters,numpy,numpy.less_equal,raster+,raster,new|export,3,Rank of a value in the stack
-pixel_trend_over_time,Pixel trend over time,Raster analysis,Local statistics across rasters,numpy,numpy.polyfit,raster+,raster,new|export,2,Slope through a time series
-pixel_correlation,Pixel correlation,Raster analysis,Local statistics across rasters,numpy,numpy.corrcoef,raster+,raster,new|export,3,Relation of two series per pixel
-fill_gaps_in_time_series,Fill gaps in time series,Raster analysis,Local statistics across rasters,numpy,numpy.interp,raster+,raster+,new|export,3,Interpolates missing dates
+highest_position,Highest position,Raster analysis,Local statistics across rasters,numpy,numpy.argmax,raster+,raster,new|export,2,Which raster has the highest value
+lowest_position,Lowest position,Raster analysis,Local statistics across rasters,numpy,numpy.argmax,raster+,raster,new|export,2,Which raster has the lowest value
+count_of_values_equal,Count of values equal,Raster analysis,Local statistics across rasters,numpy,numpy.equal,raster+|raster,raster,new|export,3,How often a value occurs
+count_of_values_above,Count of values above,Raster analysis,Local statistics across rasters,numpy,numpy.greater,raster+|raster,raster,new|export,3,How often a limit is exceeded
+count_of_values_below,Count of values below,Raster analysis,Local statistics across rasters,numpy,numpy.less,raster+|raster,raster,new|export,3,How often values stay under a limit
+cell_percent_rank,Cell percent rank,Raster analysis,Local statistics across rasters,numpy,numpy.count_nonzero,raster|raster+,raster,new|export,3,Rank of a value in the stack
+pixel_trend_over_time,Pixel trend over time,Raster analysis,Local statistics across rasters,scipy,scipy.special.stdtr|numpy.sort,raster+,raster,new|export,2,Slope through a time series
+pixel_correlation,Pixel correlation,Raster analysis,Local statistics across rasters,numpy,numpy.sum,raster+|raster+,raster,new|export,3,Relation of two series per pixel
+fill_gaps_in_time_series,Fill gaps in time series,Raster analysis,Local statistics across rasters,numpy,numpy.take_along_axis,raster+,raster+,new|export,3,Interpolates missing dates
 focal_mean,Focal mean,Raster analysis,Focal filters,scipy,scipy.ndimage.uniform_filter,raster,raster,new|export,1,Average in a moving window
 focal_median,Focal median,Raster analysis,Focal filters,scipy,scipy.ndimage.median_filter,raster,raster,new|export,1,Median in a moving window
 focal_minimum,Focal minimum,Raster analysis,Focal filters,scipy,scipy.ndimage.minimum_filter,raster,raster,new|export,1,Lowest value in a window
 focal_maximum,Focal maximum,Raster analysis,Focal filters,scipy,scipy.ndimage.maximum_filter,raster,raster,new|export,1,Highest value in a window
 focal_range,Focal range,Raster analysis,Focal filters,scipy,scipy.ndimage.maximum_filter,raster,raster,new|export,2,Difference in a window
-focal_standard_deviation,Focal standard deviation,Raster analysis,Focal filters,scipy,scipy.ndimage.generic_filter,raster,raster,new|export,2,Variation in a window
-focal_sum,Focal sum,Raster analysis,Focal filters,scipy,scipy.ndimage.convolve,raster,raster,new|export,2,Sum in a window
-focal_majority,Focal majority,Raster analysis,Focal filters,scipy,scipy.ndimage.generic_filter,raster,raster,new|export,2,Most common value in a window
-focal_variety,Focal variety,Raster analysis,Focal filters,scipy,scipy.ndimage.generic_filter,raster,raster,new|export,3,Number of values in a window
-focal_percentile,Focal percentile,Raster analysis,Focal filters,scipy,scipy.ndimage.percentile_filter,raster,raster,new|export,3,Percentile in a window
-custom_kernel,Custom kernel,Raster analysis,Focal filters,scipy,scipy.ndimage.convolve,raster,raster,new|export,2,Any convolution matrix
+focal_standard_deviation,Focal standard deviation,Raster analysis,Focal filters,numpy,numpy.cumsum,raster,raster,new|export,2,Variation in a window
+focal_sum,Focal sum,Raster analysis,Focal filters,numpy,numpy.cumsum,raster,raster,new|export,2,Sum in a window
+focal_majority,Focal majority,Raster analysis,Focal filters,numpy,numpy.cumsum|numpy.sort,raster,raster,new|export,2,Most common value in a window
+focal_variety,Focal variety,Raster analysis,Focal filters,numpy,numpy.cumsum|numpy.sort,raster,raster,new|export,3,Number of values in a window
+focal_percentile,Focal percentile,Raster analysis,Focal filters,numpy,numpy.sort,raster,raster,new|export,3,Percentile in a window
+custom_kernel,Custom kernel,Raster analysis,Focal filters,opencv,cv2.filter2D,raster,raster,new|export,2,Any convolution matrix
 gaussian_smoothing,Gaussian smoothing,Raster analysis,Focal filters,scipy,scipy.ndimage.gaussian_filter,raster,raster,new|export,1,Soft smoothing by distance
-rank_filter,Rank filter,Raster analysis,Focal filters,scipy,scipy.ndimage.rank_filter,raster,raster,new|export,3,The Nth value in a window
+rank_filter,Rank filter,Raster analysis,Focal filters,numpy,numpy.sort,raster,raster,new|export,3,The Nth value in a window
 zonal_statistics,Zonal statistics,Raster analysis,Zonal,numpy,numpy.bincount,vector|raster,vector,new|in_place|export,1,Raster statistics per polygon
 zonal_statistics_as_table,Zonal statistics as table,Raster analysis,Zonal,numpy,numpy.bincount,vector|raster,table,new|export,1,The same as a table
 zonal_histogram,Zonal histogram,Raster analysis,Zonal,numpy,numpy.bincount,vector|raster,vector,new|in_place|export,1,Pixel count of each class per polygon
-zonal_statistics_by_raster_zones,Zonal statistics by raster zones,Raster analysis,Zonal,scipy,scipy.ndimage.labeled_comprehension,raster|raster,table,new|export,2,Statistics per raster class
-zonal_minimum_and_maximum_points,Zonal minimum and maximum points,Raster analysis,Zonal,scipy,scipy.ndimage.extrema,vector|raster,vector,new|export,2,Where the extremes are
+zonal_statistics_by_raster_zones,Zonal statistics by raster zones,Raster analysis,Zonal,numpy,numpy.bincount|numpy.lexsort,raster|raster,table,new|export,2,Statistics per raster class
+zonal_minimum_and_maximum_points,Zonal minimum and maximum points,Raster analysis,Zonal,numpy,numpy.nanmin|numpy.nanmax,vector|raster,vector,new|export,2,Where the extremes are
 zonal_majority,Zonal majority,Raster analysis,Zonal,numpy,numpy.bincount,vector|raster,vector,new|in_place|export,1,Dominant class per polygon
-zonal_fill,Zonal fill,Raster analysis,Zonal,scipy,scipy.ndimage.minimum,raster|raster,raster,new|export,3,Lowest edge value of each zone
+zonal_fill,Zonal fill,Raster analysis,Zonal,numpy,numpy.minimum.at,raster|raster,raster,new|export,3,Lowest value on the border of each zone
 cross_tabulate_rasters,Cross-tabulate rasters,Raster analysis,Zonal,numpy,numpy.histogram2d,raster|raster,table,new|export,1,Area for each class pair
 change_matrix,Change matrix,Raster analysis,Zonal,numpy,numpy.histogram2d,raster|raster,table,new|export,1,From and to classes between dates
 raster_statistics,Raster statistics,Raster analysis,Statistics and reports,numpy,numpy.nanstd,raster,report,report|export,1,"Minimum, maximum, mean and deviation"
 raster_histogram,Raster histogram,Raster analysis,Statistics and reports,numpy,numpy.histogram,raster,report,report|export,1,Distribution of values
 unique_values_report,Unique values report,Raster analysis,Statistics and reports,numpy,numpy.unique,raster,table,new|export,1,Pixel count and area per value
-band_correlation,Band correlation,Raster analysis,Statistics and reports,numpy,numpy.corrcoef,raster,table,new|export,2,Relation between bands
+band_correlation,Band correlation,Raster analysis,Statistics and reports,numpy,numpy.matmul,raster,table,new|export,2,Relation between bands
 raster_surface_volume,Raster surface volume,Raster analysis,Statistics and reports,numpy,numpy.nansum,raster,report,report|export,1,Volume above or below a level
 cut_and_fill,Cut and fill,Raster analysis,Statistics and reports,numpy,numpy.subtract,raster|raster,raster,new|export,1,Volume change between two surfaces
-accuracy_assessment,Accuracy assessment,Raster analysis,Statistics and reports,numpy,numpy.histogram2d,raster|vector,report,report|export,2,Confusion matrix and kappa
+accuracy_assessment,Accuracy assessment,Raster analysis,Statistics and reports,numpy,numpy.unique,raster|vector,report,report|export,2,Confusion matrix and kappa
 raster_sampling,Raster sampling,Raster analysis,Statistics and reports,numpy,numpy.random.Generator.choice,raster,vector,new|export,2,Random pixels as points
 proximity,Proximity,Raster analysis,Distance and cost,gdal,gdal_proximity,raster,raster,new|export,1,Distance to the nearest target pixel
 euclidean_distance,Euclidean distance,Raster analysis,Distance and cost,scipy,scipy.ndimage.distance_transform_edt,vector,raster,new|export,1,Distance from features
 euclidean_allocation,Euclidean allocation,Raster analysis,Distance and cost,scipy,scipy.ndimage.distance_transform_edt,vector,raster,new|export,1,Nearest feature for each pixel
-euclidean_direction,Euclidean direction,Raster analysis,Distance and cost,scipy,scipy.ndimage.distance_transform_edt,vector,raster,new|export,3,Direction to the nearest feature
+euclidean_direction,Euclidean direction,Raster analysis,Distance and cost,numpy,numpy.arctan2,vector,raster,new|export,3,Direction to the nearest feature
 cost_distance,Cost distance,Raster analysis,Distance and cost,scipy,scipy.sparse.csgraph.dijkstra,vector|raster,raster,new|export,1,Least cost to reach a source
-cost_allocation,Cost allocation,Raster analysis,Distance and cost,scipy,scipy.sparse.csgraph.dijkstra,vector|raster,raster,new|export,2,Cheapest source for each pixel
+cost_allocation,Cost allocation,Raster analysis,Distance and cost,python,heapq.heappop,vector|raster,raster,new|export,2,Cheapest source for each pixel
 least_cost_path,Least cost path,Raster analysis,Distance and cost,scipy,scipy.sparse.csgraph.dijkstra,vector|raster,vector,new|export,1,Cheapest route over a surface
-least_cost_corridor,Least cost corridor,Raster analysis,Distance and cost,scipy,scipy.sparse.csgraph.dijkstra,vector|raster,raster,new|export,2,Zone of nearly cheapest routes
+least_cost_corridor,Least cost corridor,Raster analysis,Distance and cost,python,heapq.heappop,vector|vector|raster,raster,new|export,2,Zone of nearly cheapest routes
 group_regions,Group regions,Raster analysis,Regions and landscape,scipy,scipy.ndimage.label,raster,raster,new|export,1,Numbers connected pixel groups
 patch_area,Patch area,Raster analysis,Regions and landscape,scipy,scipy.ndimage.sum_labels,raster,table,new|export,1,Area of each group
-expand_regions,Expand regions,Raster analysis,Regions and landscape,scipy,scipy.ndimage.grey_dilation,raster,raster,new|export,2,Grows classes by pixels
-shrink_regions,Shrink regions,Raster analysis,Regions and landscape,scipy,scipy.ndimage.grey_erosion,raster,raster,new|export,2,Shrinks classes by pixels
+expand_regions,Expand regions,Raster analysis,Regions and landscape,scipy,scipy.ndimage.distance_transform_edt|scipy.ndimage.distance_transform_cdt,raster,raster,new|export,2,Grows classes by pixels
+shrink_regions,Shrink regions,Raster analysis,Regions and landscape,scipy,scipy.ndimage.distance_transform_edt|scipy.ndimage.distance_transform_cdt,raster,raster,new|export,2,Shrinks classes by pixels
 nibble,Nibble,Raster analysis,Regions and landscape,scipy,scipy.ndimage.distance_transform_edt,raster|raster,raster,new|export,2,Fills masked pixels with the nearest value
-boundary_clean,Boundary clean,Raster analysis,Regions and landscape,scipy,scipy.ndimage.binary_opening,raster,raster,new|export,2,Smooths class edges
+boundary_clean,Boundary clean,Raster analysis,Regions and landscape,scipy,scipy.ndimage.maximum_filter|scipy.ndimage.minimum_filter,raster,raster,new|export,2,Smooths class edges
 thin_raster_lines,Thin raster lines,Raster analysis,Regions and landscape,opencv,cv2.ximgproc.thinning,raster,raster,new|export,2,Lines one pixel wide
-patch_density,Patch density,Raster analysis,Regions and landscape,scipy,scipy.ndimage.label,raster,table,new|export,3,Patches per area
-edge_density,Edge density,Raster analysis,Regions and landscape,numpy,numpy.diff,raster,table,new|export,3,Edge length per area
-landscape_diversity,Landscape diversity,Raster analysis,Regions and landscape,scipy,scipy.stats.entropy,raster,table,new|export,3,Shannon and Simpson index
-core_area,Core area,Raster analysis,Regions and landscape,scipy,scipy.ndimage.binary_erosion,raster,raster,new|export,3,Interior away from edges
-connectivity_of_patches,Connectivity of patches,Raster analysis,Regions and landscape,scipy,scipy.spatial.cKDTree,raster,table,new|export,3,Distance between patches
+patch_density,Patch density,Raster analysis,Regions and landscape,numpy,numpy.bincount,raster,table,new|export,3,Patches per area
+edge_density,Edge density,Raster analysis,Regions and landscape,numpy,numpy.bincount,raster,table,new|export,3,Edge length per area
+landscape_diversity,Landscape diversity,Raster analysis,Regions and landscape,numpy,numpy.log,raster,table,new|export,3,Shannon and Simpson index
+core_area,Core area,Raster analysis,Regions and landscape,scipy,scipy.ndimage.distance_transform_edt,raster,raster,new|export,3,Interior away from edges
+connectivity_of_patches,Connectivity of patches,Raster analysis,Regions and landscape,scipy,scipy.spatial.Delaunay,raster,table,new|export,3,Distance between patches
 slope,Slope,Terrain and hydrology,Terrain,gdal,gdaldem,raster,raster,new|export,1,Steepness in degrees or percent
 aspect,Aspect,Terrain and hydrology,Terrain,gdal,gdaldem,raster,raster,new|export,1,Direction the slope faces
 hillshade,Hillshade,Terrain and hydrology,Terrain,gdal,gdaldem,raster,raster,new|export,1,Shaded relief from a light source
