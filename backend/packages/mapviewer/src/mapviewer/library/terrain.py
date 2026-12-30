@@ -805,6 +805,13 @@ TARGET = Param(
             maximum=1e8,
             help="How far to look, in metres",
         ),
+        Param(
+            "count",
+            "boolean",
+            False,
+            help="Count the points that see each cell (cumulative viewshed), instead of"
+            " telling only whether there is one",
+        ),
     ],
 )
 def viewshed(
@@ -815,12 +822,14 @@ def viewshed(
     observer_height: float,
     target_height: float,
     maximum_distance: float,
+    count: bool,
 ) -> Raster:
     """Find the area that can be seen from at least one of the points.
 
     The result is 1 where the terrain is visible, 0 where it is hidden or too far
-    away, and empty where there are no heights. The curvature of the earth and normal
-    refraction of light are included. Heights must be in metres. Height models in
+    away, and empty where there are no heights. It can also be the number of points
+    from which a cell is visible. The curvature of the earth and normal refraction of
+    light are included. Heights must be in metres. Height models in
     degrees or Web Mercator are converted to the UTM zone in their middle. Use a
     surface model if trees and buildings should block the view.
     """
@@ -830,7 +839,7 @@ def viewshed(
     found = read_points(ws, context, points, grid.crs)
     if len(found.fids) > 100:
         raise ToolError(f"{len(found.fids)} points are too many; select up to 100")
-    seen = np.zeros((grid.height, grid.width), bool)
+    seen = np.zeros((grid.height, grid.width), np.uint8)
     used = 0
     # The program reserves memory for the whole distance.
     diagonal = math.hypot(grid.width * grid.size[0], grid.height * grid.size[1])
@@ -886,21 +895,24 @@ def viewshed(
                     area[3] - area[2],
                 ):
                     raise ToolError("gdal_viewshed returned an unexpected extent")
-                seen[area[0] : area[1], area[2] : area[3]] |= data
+                top, left = max(0, row - 1), max(0, column - 1)
+                before = seen[top : row + 2, left : column + 2].copy()
+                seen[area[0] : area[1], area[2] : area[3]] += data
             # Nothing is between the point and the cells next to it, but some versions
             # of the program say that those above and below are hidden.
-            top, left = max(0, row - 1), max(0, column - 1)
             next_to = seen[top : row + 2, left : column + 2]
             across = (np.arange(next_to.shape[1]) + left - column) * grid.size[0]
             down = (np.arange(next_to.shape[0]) + top - row) * grid.size[1]
-            next_to |= np.hypot(across, down[:, None]) <= reach
+            near = np.hypot(across, down[:, None]) <= reach
+            next_to[:] = np.where(near, before + 1, next_to)
             path.unlink()
         if not used:
             raise ToolError("No point is on a cell with a height")
 
         def part_of_result(window: Window) -> tuple[Cells, Cells]:
             valid = ~np.isnan(reader.read(1, window))
-            return seen[window[0] : window[1], window[2] : window[3]], valid
+            part = seen[window[0] : window[1], window[2] : window[3]]
+            return part if count else part > 0, valid
 
         result = write(
             ws,

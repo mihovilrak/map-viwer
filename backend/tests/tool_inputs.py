@@ -831,6 +831,8 @@ INPUTS: dict[str, dict[str, str]] = {
     "band_correlation": {"raster": "four bands"},
     "fuzzy_overlay": {"rasters": "@membership"},
     "cross_sections": {"lines": "lines"},
+    "intervisibility": {"targets": "points"},
+    "visible_area_in_2d": {"points": "points", "obstacles": "polygons"},
 }
 
 PORTS: dict[tuple[str, str], str] = {

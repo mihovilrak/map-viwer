@@ -696,8 +696,8 @@ slope_length_factor,Slope length factor,Terrain and hydrology,Terrain,numpy,nump
 viewshed,Viewshed,Terrain and hydrology,Visibility and light,gdal,gdal_viewshed,vector|raster,raster,new|export,1,Area visible from a point
 cumulative_viewshed,Cumulative viewshed,Terrain and hydrology,Visibility and light,gdal,gdal_viewshed,vector|raster,raster,new|export,2,Number of points that see each pixel
 line_of_sight,Line of sight,Terrain and hydrology,Visibility and light,scipy,scipy.ndimage.map_coordinates,vector|raster,vector,new|export,1,Visible and hidden parts of a line
-intervisibility,Intervisibility,Terrain and hydrology,Visibility and light,scipy,scipy.ndimage.map_coordinates,vector|vector|raster,vector,new|export,2,Which points see each other
-visible_area_in_2d,Visible area in 2D,Terrain and hydrology,Visibility and light,sfcgal,CG_Visibility,vector|vector,vector,new|export,2,View limited by walls or buildings
+intervisibility,Intervisibility,Terrain and hydrology,Visibility and light,numpy,numpy.maximum.accumulate,vector|vector|raster,vector,new|export,2,Which points see each other
+visible_area_in_2d,Visible area in 2D,Terrain and hydrology,Visibility and light,postgis,ST_UnaryUnion|ST_DumpSegments|numpy.argmin,vector|vector,vector,new|export,2,View limited by walls or buildings
 horizon_angle,Horizon angle,Terrain and hydrology,Visibility and light,numpy,numpy.fmax|numpy.arctan,raster,raster,new|export,3,Skyline height in a direction
 sky_view_factor,Sky view factor,Terrain and hydrology,Visibility and light,numpy,numpy.fmax|numpy.sqrt,raster,raster,new|export,3,Share of visible sky
 terrain_openness,Terrain openness,Terrain and hydrology,Visibility and light,numpy,numpy.fmax|numpy.arctan,raster,raster,new|export,3,Exposure above or below the surface
