@@ -218,8 +218,8 @@ def raster_to_lines(
 
     The shapes are thinned to one cell first, as in "Skeletonize". The lines run through
     the middle of cells from each end or crossing to the next one; the field "length" is
-    their true length in metres. Single cells give no line. Use "Simplify" or "Smooth"
-    for lines without steps.
+    their true length in metres. Single cells give no line. Use a "Simplify" or "Smooth"
+    tool for lines without steps.
 
     At most 25 million cells, and one million cells on lines.
     """

@@ -346,7 +346,7 @@ def unsupervised_classification(
     K-means looks for the class centres that are closest to all cells, and each cell
     gets the class with the nearest centre. The best of ten starts is taken. What the
     classes mean is up to you: compare them with the image, and join and name them with
-    "Reclassify".
+    "Reclassify by table".
 
     Classes are numbered by the average of the first band, from low to high; the log
     shows the average of all bands for each class. The centres are found from 200,000
