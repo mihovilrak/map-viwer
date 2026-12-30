@@ -1063,11 +1063,11 @@ layer_report,Layer report,"Import, export and web",Reports and charts,postgis,ST
 bar_chart,Bar chart,"Import, export and web",Reports and charts,numpy,numpy.bincount,table,report,report|export,1,Totals per category
 histogram,Histogram,"Import, export and web",Reports and charts,numpy,numpy.histogram,table,report,report|export,1,Distribution of a field
 scatter_plot,Scatter plot,"Import, export and web",Reports and charts,numpy,numpy.polyfit,table,report,report|export,1,Two fields with a trend line
-box_plot,Box plot,"Import, export and web",Reports and charts,numpy,numpy.percentile,table,report,report|export,2,Spread per category
+box_plot,Box plot,"Import, export and web",Reports and charts,postgresql,percentile_cont,table,report,report|export,2,Spread per category
 time_series_chart,Time series chart,"Import, export and web",Reports and charts,postgresql,date_trunc,table,report,report|export,1,Values over time
 pie_chart,Pie chart,"Import, export and web",Reports and charts,numpy,numpy.bincount,table,report,report|export,3,Shares per category
-polar_plot,Polar plot,"Import, export and web",Reports and charts,numpy,numpy.histogram,table,report,report|export,3,Values by direction
-raster_band_scatter_plot,Raster band scatter plot,"Import, export and web",Reports and charts,numpy,numpy.histogram2d,raster,report,report|export,3,Two bands against each other
+polar_plot,Polar plot,"Import, export and web",Reports and charts,postgresql,floor|avg,table,report,report|export,3,Values by direction
+raster_band_scatter_plot,Raster band scatter plot,"Import, export and web",Reports and charts,numpy,numpy.outer,raster,report,report|export,3,Two bands against each other
 map_to_image,Map to image,"Import, export and web",Reports and charts,opencv,cv2.fillPoly|cv2.polylines,vector+,file,export,2,Layers as a georeferenced image
 vacuum_and_analyze,Vacuum and analyze,Database,Maintenance,postgresql,VACUUM|ANALYZE,table+,report,report|export,2,Frees space and updates statistics
 analyze_table,Analyze table,Database,Maintenance,postgresql,ANALYZE,table,table,in_place,2,Updates statistics for the planner

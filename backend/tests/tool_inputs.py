@@ -602,6 +602,8 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "linear_regression": {"x_field": "{num}", "y_field": "{whole}"},
     "pearson_correlation": {"x_field": "{num}", "y_field": "{whole}"},
     "spearman_correlation": {"x_field": "{num}", "y_field": "{whole}"},
+    "box_plot": {"field": "{length}", "whiskers": 0.5},
+    "polar_plot": {"direction_field": "{bearing}"},
     "scatter_plot": {"x_field": "{num}", "y_field": "{whole}"},
     "chi_square_test": {"x_field": "{grp}", "y_field": "{flag}"},
     "ndvi": {"red": 1, "near_infrared": 2},
@@ -793,6 +795,7 @@ INPUTS: dict[str, dict[str, str]] = {
     "join_by_location_summary": {"join": "points"},
     "join_by_nearest": {"join": "points"},
     "change_data_type": {"raster": "four bands"},
+    "raster_band_scatter_plot": {"raster": "four bands"},
     "simplify_coverage": {"layer": "coverage"},
     "dissolve_coverage": {"layer": "coverage"},
     "locate_by_measure": {"layer": "routes:m"},
@@ -1016,6 +1019,7 @@ TOGETHER: dict[tuple[str | None, str, Any], dict[str, Any]] = {
 for _tool, _field in (
     ("cross_table", "value_field"),
     ("bar_chart", "value_field"),
+    ("polar_plot", "value_field"),
     ("time_series_chart", "value_field"),
 ):
     for _statistic in STATISTICS:
@@ -1036,6 +1040,7 @@ BANDS_OF_AN_IMAGE: dict[str | tuple[str, str], str] = {
     ),
     "template_matching": "the piece has to have the same bands",
     "raster_histogram": "the number of the band is in the result",
+    "raster_band_scatter_plot": "the numbers of the bands are in the result",
     "pansharpening": "the band is that of the second raster",
     "change_detection_difference": "the band is that of both rasters",
     "pansharpening_ihs": "the band is that of the second raster",
