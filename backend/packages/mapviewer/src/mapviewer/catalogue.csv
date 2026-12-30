@@ -1006,7 +1006,7 @@ rotate_in_3d,Rotate in 3D,3D,3D geometry,postgis,ST_Affine,vector,vector,new|in_
 3d_line_interpolation,3D line interpolation,3D,3D geometry,numpy,numpy.interp,vector,vector,new|export,3,Point along a 3D line
 drape_on_triangles,Drape on triangles,3D,3D geometry,numpy,ST_TriangulatePolygon|numpy.interp,vector|vector,vector,new|export,3,Heights from a triangulated surface
 building_heights_from_rasters,Building heights from rasters,3D,3D geometry,numpy,numpy.percentile,vector|raster|raster,vector,new|in_place|export,1,Roof minus ground height
-export_3d_model,Export 3D model,3D,3D geometry,postgis,ST_AsX3D,vector,file,export,3,X3D file for viewers
+export_3d_model,Export 3D model,3D,3D geometry,python,struct.pack|json.dumps|xml.etree.ElementTree,vector,file,export,3,"glTF, OBJ, STL or X3D file for viewers"
 reproject_vector,Reproject vector,Projections,Coordinate systems,postgis,ST_Transform,vector,vector,new|in_place|export,1,Converts a layer to another system
 assign_vector_projection,Assign vector projection,Projections,Coordinate systems,postgis,ST_SetSRID,vector,vector,new|in_place|export,1,Corrects a wrong system
 transform_with_pipeline,Transform with pipeline,Projections,Coordinate systems,postgis,ST_TransformPipeline,vector,vector,new|export,2,A chosen PROJ operation
