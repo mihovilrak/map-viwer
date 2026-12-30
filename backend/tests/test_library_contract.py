@@ -684,18 +684,14 @@ HARMLESS = ("z", "m", "zm", "degrees")
 """Layers that a tool has to work with, if it works with ordinary ones."""
 REFUSED = {
     ("geometry_by_expression", "degrees"): "the new coordinates are not degrees",
-<<<<<<< HEAD
     ("wrap_around_x", "degrees"): "the settings are in the units of the layer",
     ("fit_coordinates_to_control_points", "degrees"): "degrees cannot be rotated",
-    ("3d_convex_hull", "m"): "the layer has no heights",
-=======
     **{
         (tool, "m"): "the layer has no heights"
         for tool in (
             *("3d_convex_hull", "3d_union", "3d_intersection", "3d_difference"),
         )
     },
->>>>>>> wt-terrain
 }
 """Harmless layers that a tool refuses all the same, and why."""
 HAVE_NAN = {
