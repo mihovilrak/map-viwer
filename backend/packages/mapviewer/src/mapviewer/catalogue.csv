@@ -279,18 +279,18 @@ linear_directional_mean,Linear directional mean,Spatial statistics,Distribution,
 directional_histogram,Directional histogram,Spatial statistics,Distribution,numpy,numpy.arctan2|numpy.add.at,vector,report,report|export,3,Rose diagram of line directions
 nearest_neighbour_analysis,Nearest neighbour analysis,Spatial statistics,Pattern,postgis,ST_Distance|ST_ConvexHull,vector,report,report|export,1,"Clustered, random or dispersed"
 ripleys_k_function,Ripley's K function,Spatial statistics,Pattern,scipy,scipy.spatial.cKDTree,vector,report,report|export,2,Clustering at several distances
-quadrat_count_test,Quadrat count test,Spatial statistics,Pattern,scipy,scipy.stats.chisquare,vector,report,report|export,2,Randomness test with a grid
+quadrat_count_test,Quadrat count test,Spatial statistics,Pattern,scipy,scipy.stats.chi2,vector,report,report|export,2,Randomness test with a grid
 global_morans_i,Global Moran's I,Spatial statistics,Pattern,numpy,numpy.bincount|ST_DWithin,vector,report,report|export,1,Spatial autocorrelation of a field
-global_gearys_c,Global Geary's C,Spatial statistics,Pattern,scipy,scipy.sparse.csr_matrix,vector,report,report|export,2,Local difference between neighbours
-getis_ord_general_g,Getis-Ord General G,Spatial statistics,Pattern,scipy,scipy.sparse.csr_matrix,vector,report,report|export,2,Clusters of high or low values
+global_gearys_c,Global Geary's C,Spatial statistics,Pattern,numpy,numpy.bincount,vector,report,report|export,2,Local difference between neighbours
+getis_ord_general_g,Getis-Ord General G,Spatial statistics,Pattern,numpy,numpy.bincount,vector,report,report|export,2,Clusters of high or low values
 local_morans_i,Local Moran's I,Spatial statistics,Pattern,numpy,numpy.bincount|ST_DWithin,vector,vector,new|in_place|export,1,Clusters and outliers per feature
 hot_spot_analysis_gi_star,Hot spot analysis (Gi*),Spatial statistics,Pattern,numpy,numpy.bincount|ST_DWithin,vector,vector,new|in_place|export,1,Significant hot and cold spots
-bivariate_morans_i,Bivariate Moran's I,Spatial statistics,Pattern,scipy,scipy.sparse.csr_matrix,vector,report,report|export,3,Relation of two fields in space
-join_count_statistics,Join count statistics,Spatial statistics,Pattern,scipy,scipy.sparse.csr_matrix,vector,report,report|export,3,Autocorrelation of categories
-incremental_autocorrelation,Incremental autocorrelation,Spatial statistics,Pattern,scipy,scipy.sparse.csr_matrix,vector,report,report|export,3,Moran's I at rising distances
-spatial_weights_table,Spatial weights table,Spatial statistics,Pattern,scipy,scipy.spatial.cKDTree,vector,table,new|export,2,Neighbour weights for reuse
-spatial_lag,Spatial lag,Spatial statistics,Pattern,scipy,scipy.sparse.csr_matrix,vector,vector,new|in_place|export,2,Average value of the neighbours
-local_entropy,Local entropy,Spatial statistics,Pattern,scipy,scipy.stats.entropy,vector,vector,new|in_place|export,3,Diversity of nearby categories
+bivariate_morans_i,Bivariate Moran's I,Spatial statistics,Pattern,numpy,numpy.random.Generator.permutation,vector,report,report|export,3,Relation of two fields in space
+join_count_statistics,Join count statistics,Spatial statistics,Pattern,numpy,numpy.bincount,vector,report,report|export,3,Autocorrelation of categories
+incremental_autocorrelation,Incremental autocorrelation,Spatial statistics,Pattern,numpy,numpy.bincount,vector,report,report|export,3,Moran's I at rising distances
+spatial_weights_table,Spatial weights table,Spatial statistics,Pattern,postgis,ST_Distance|ST_DWithin,vector,table,new|export,2,Neighbour weights for reuse
+spatial_lag,Spatial lag,Spatial statistics,Pattern,numpy,numpy.bincount,vector,vector,new|in_place|export,2,Average value of the neighbours
+local_entropy,Local entropy,Spatial statistics,Pattern,numpy,numpy.bincount,vector,vector,new|in_place|export,3,Diversity of nearby categories
 dbscan_clustering,DBSCAN clustering,Spatial statistics,Clustering,postgis,ST_ClusterDBSCAN,vector,vector,new|in_place|export,1,Clusters by density
 k_means_clustering,K-means clustering,Spatial statistics,Clustering,postgis,ST_ClusterKMeans,vector,vector,new|in_place|export,1,A set number of location clusters
 cluster_by_intersection,Cluster by intersection,Spatial statistics,Clustering,postgis,ST_ClusterIntersectingWin,vector,vector,new|in_place|export,2,Groups connected features

@@ -725,6 +725,14 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "3d_distance": {"maximum_distance": 500},
     "3d_shortest_line": {"maximum_distance": 500},
     "drape_on_triangles": {"missing": -5},
+    **{
+        tool: {"neighbours": 3}
+        for tool in (
+            *("global_gearys_c", "join_count_statistics", "local_entropy"),
+            *("spatial_weights_table", "spatial_lag", "bivariate_morans_i"),
+        )
+    },
+    "getis_ord_general_g": {"neighbours": 3, "field": "{whole}"},
 }
 
 PICTURE, DRAWING = {"raster": "picture"}, {"raster": "drawing"}
@@ -940,6 +948,14 @@ TOGETHER: dict[tuple[str | None, str, Any], dict[str, Any]] = {
         "numbers": "1, 2"
     },
     ("cloud_mask_from_quality_band", "kind", "other: list of bits"): {"numbers": "1"},
+    **{
+        (tool, "neighbourhood", "within distance"): {"distance": 200}
+        for tool in (
+            *("global_gearys_c", "getis_ord_general_g", "join_count_statistics"),
+            *("local_entropy", "spatial_weights_table", "spatial_lag"),
+            "bivariate_morans_i",
+        )
+    },
 }
 """Settings that a choice of another setting needs, by tool, setting and value."""
 
@@ -1138,6 +1154,14 @@ NO_EFFECT: dict[tuple[str, str], str] = {
         ),
         "there is a raster instead",
     ),
+    **{
+        (tool, "distance"): "only used for one way to find neighbours"
+        for tool in (
+            *("global_gearys_c", "getis_ord_general_g", "join_count_statistics"),
+            *("local_entropy", "spatial_weights_table", "spatial_lag"),
+            "bivariate_morans_i",
+        )
+    },
 }
 """Settings that change nothing with the test data, and why. The tests of the tool have
 to show what they do."""
@@ -1176,6 +1200,11 @@ UNITS_OF_THE_LAYER: dict[str, str] = {
         "a point is exactly between two cells",
     ),
     "rotate_in_3d": "east is a little different in another system",
+    **dict.fromkeys(
+        ("ripleys_k_function", "quadrat_count_test"),
+        "the rectangle around the features is another one",
+    ),
+    "incremental_autocorrelation": "some pairs are exactly at one of the distances",
 }
 """Tools that measure differently in a layer in degrees, and why."""
 
