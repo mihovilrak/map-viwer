@@ -872,6 +872,7 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "factorize_into_parts": {"fields": "{whole:q}, {length:q}, {low:q}", "parts": 2},
     "find_similar_places": {"size": 5},
     "export_training_chips": {"size": 8},
+    "detect_anomalies": {"fields": "{num:q}, {whole:q}, {length:q}, {low:q}"},
     "train_decision_tree": {"fields": "{num:q}, {whole:q}, {length:q}"},
     "train_support_vector_classifier": {"fields": "{num:q}, {whole:q}, {length:q}"},
     "train_logistic_regression": {"fields": "{num:q}, {whole:q}, {length:q}"},
