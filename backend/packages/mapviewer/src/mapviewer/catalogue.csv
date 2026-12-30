@@ -301,11 +301,11 @@ hierarchical_clustering,Hierarchical clustering,Spatial statistics,Clustering,sc
 k_means_on_attributes,K-means on attributes,Spatial statistics,Clustering,sklearn,sklearn.cluster.KMeans,table,table,new|in_place|export,2,Groups with similar values
 space_time_dbscan,Space-time DBSCAN,Spatial statistics,Clustering,scipy,scipy.spatial.cKDTree,vector,vector,new|in_place|export,3,Clusters in space and time
 collect_events,Collect events,Spatial statistics,Clustering,postgis,ST_ClusterWithinWin|ST_Centroid,vector,vector,new|export,2,Counts points at the same place
-ordinary_least_squares,Ordinary least squares,Spatial statistics,Relationships and models,numpy,numpy.linalg.lstsq,vector,vector,new|in_place|export,2,Linear regression with residuals
-geographically_weighted_regression,Geographically weighted regression,Spatial statistics,Relationships and models,numpy,numpy.linalg.lstsq,vector,vector,new|in_place|export,3,Regression that varies in space
+ordinary_least_squares,Ordinary least squares,Spatial statistics,Relationships and models,numpy,numpy.linalg.qr,table,table,new|in_place|export,2,Linear regression with residuals
+geographically_weighted_regression,Geographically weighted regression,Spatial statistics,Relationships and models,numpy,numpy.linalg.inv,vector,vector,new|in_place|export,3,Regression that varies in space
 trend_surface,Trend surface,Spatial statistics,Relationships and models,numpy,numpy.linalg.lstsq,vector,raster,new|export,2,Polynomial surface through values
 correlation_matrix,Correlation matrix,Spatial statistics,Relationships and models,postgresql,corr|rank,table,table,new|export,1,Correlation between numeric fields
-principal_components_of_fields,Principal components of fields,Spatial statistics,Relationships and models,numpy,numpy.linalg.svd,vector,vector,new|in_place|export,2,Fewer fields with most of the variation
+principal_components_of_fields,Principal components of fields,Spatial statistics,Relationships and models,numpy,numpy.linalg.eigh,table,table,new|in_place|export,2,Fewer fields with most of the variation
 location_quotient,Location quotient,Spatial statistics,Relationships and models,postgresql,sum,vector,vector,new|in_place|export,3,Local share against the overall share
 diversity_index,Diversity index,Spatial statistics,Relationships and models,scipy,scipy.stats.entropy,vector,vector,new|in_place|export,3,Shannon or Simpson diversity
 gravity_model,Gravity model,Spatial statistics,Relationships and models,numpy,numpy.exp,vector|vector,table,new|export,3,Expected flow between places

@@ -646,7 +646,7 @@ def collect_events(
             "SELECT {} AS geom {} {} FROM (SELECT min(s.fid) AS first, count(*) AS n,"
             " ST_Centroid(ST_Collect(s.geom)) AS geom FROM (SELECT p.*, {} AS place"
             " FROM ({}) AS p) AS s GROUP BY s.o, s.place) AS e JOIN {} AS t"
-            " ON t.fid = e.first ORDER BY e.first, e.n"
+            " ON t.fid = e.first ORDER BY e.first, e.n, e.geom"
         ).format(
             transformed(sql.SQL("e.geom"), metric, layer.srid),
             columns,

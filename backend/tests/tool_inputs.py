@@ -736,6 +736,9 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "space_time_dbscan": {"distance": 200, "time_distance": 60, "minimum_features": 2},
     "hierarchical_clustering": {"clusters": 3},
     "k_means_on_attributes": {"clusters": 3},
+    "ordinary_least_squares": {"field": "{whole}", "fields": "{num:q}"},
+    "geographically_weighted_regression": {"field": "{whole}", "fields": "{num:q}"},
+    "principal_components_of_fields": {"fields": "{num:q}, {whole:q}"},
 }
 
 PICTURE, DRAWING = {"raster": "picture"}, {"raster": "drawing"}
