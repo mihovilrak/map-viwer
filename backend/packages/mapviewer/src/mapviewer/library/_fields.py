@@ -727,6 +727,7 @@ def group_query(
     joins: sql.Composable | None = None,
     where: sql.Composable | None = None,
     rollup: bool = False,
+    cube: bool = False,
 ) -> sql.Composable:
     """Return a query with one row per group, sorted by the groups.
 
@@ -739,6 +740,7 @@ def group_query(
         joins: SQL that follows the table in the ``FROM`` clause.
         where: Use only these rows.
         rollup: Add subtotals after the groups, and a grand total at the end.
+        cube: Together with ``rollup``: subtotals for every combination of the groups.
     """
     output = Output()
     keys = [value for value, _ in groups]
@@ -751,7 +753,9 @@ def group_query(
         order = sql.SQL(", ").join(
             sql.SQL("grouping({k}), {k}").format(k=key) for key in keys
         )
-        group = sql.SQL("GROUP BY ROLLUP ({})").format(listed)
+        group = sql.SQL(
+            "GROUP BY CUBE ({})" if cube else "GROUP BY ROLLUP ({})"
+        ).format(listed)
     return sql.SQL(
         "SELECT row_number() OVER (ORDER BY {}) AS fid, {} FROM {} AS t {} WHERE {} {}"
     ).format(

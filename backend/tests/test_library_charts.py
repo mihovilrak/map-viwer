@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Callable
 from typing import Any, cast
 
@@ -120,3 +121,33 @@ def test_layer_report(
         ["value", "double precision", 0, 2],
     ]
     assert isinstance(report.to_dict()["values"], dict)
+
+
+def test_layer_report_of_a_difficult_layer(
+    workspace: Workspace, context: RunContext
+) -> None:
+    """Counted by hand: a crossing polygon, a line, and features without a shape."""
+    layer = workspace.create_vector(
+        sql.SQL(
+            'SELECT ST_GeomFromText(w, 4326) AS geom, a AS "ž %%", b FROM (VALUES'
+            " ('POLYGON((0 0, 2 2, 2 0, 0 2, 0 0))', 'x', 1),"
+            " ('LINESTRING(-3 1, 0 1, 0 7.5)', '', NULL), (NULL, 'x', 1),"
+            " ('POINT EMPTY', NULL, 2)) AS s(w, a, b)"
+        ),
+        srid=4326,
+        name="Sloj",
+        keep_empty=True,
+    )
+    report = tools.layer_report(layer, context=context)
+    values = report.values
+    assert (values["Name"], values["Features"], values["Fields"]) == ("Sloj", 4, 2)
+    assert values["Geometry type"] == "Geometry"
+    assert values["Points in the geometries"] == 8
+    assert values["Invalid geometries"] == 1
+    assert values["Extent (min x, min y, max x, max y)"] == "-3, 0, 2, 7.5"
+    kinds, fields = report.tables
+    assert sum(count for _, count in kinds.rows) == 3
+    # An empty text counts as empty, but is a value of its own.
+    assert fields.rows == [["ž %", "text", 2, 2], ["b", "integer", 1, 2]]
+    part = tools.layer_report(dataclasses.replace(layer, fids=(2,)), context=context)
+    assert part.values["Extent (min x, min y, max x, max y)"] == "-3, 1, 0, 7.5"

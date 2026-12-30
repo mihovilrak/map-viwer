@@ -373,3 +373,42 @@ def test_errors(
     table = make_table(workspace, "SELECT 'a'::text AS v, 1 AS n")
     with pytest.raises(ToolError, match=message):
         tools[tool](table, context=context, **settings)
+
+
+def test_text_length_counts_characters(
+    workspace: Workspace, context: RunContext
+) -> None:
+    """Characters of Unicode and not bytes; spaces count, and NULL has no length."""
+    values = ["", " a ", "č", "c\u030c", "Straße", "😀", "שלום", "a\nb", None]
+    result = tools.text_length(
+        make_table(workspace, rows_of(values)), field="v", context=context
+    )
+    assert [n for (n,) in read_rows(workspace, result, "length")] == [
+        *(0, 3, 1, 2, 6, 1, 4, 3, None, None),
+    ]
+    numbers = make_table(workspace, "SELECT -12.50::numeric AS v, true AS b")
+    for field, length in (("v", 5), ("b", 4)):  # -12.5 and true
+        result = tools.text_length(numbers, field=field, context=context)
+        assert read_rows(workspace, result, "length") == [(length,)]
+
+
+def test_json_list_to_rows_of_a_layer(
+    workspace: Workspace, make_vector: MakeVector, context: RunContext
+) -> None:
+    """Items of all types, with the geometry and the other fields repeated."""
+    points = make_vector("POINT(1 2)", "POINT(3 4)", "POINT(5 6)")
+    layer = workspace.create_vector(
+        sql.SQL(
+            "SELECT t.fid, geom, name, l AS list FROM {} AS t JOIN (VALUES"
+            " (1, '[\"č\", 1.50, null, true, {{\"a\": [1]}}, []]'), (2, '[]'),"
+            " (3, '{{\"a\": 1}}')) AS s(fid, l) USING (fid)"
+        ).format(workspace.relation(points)),
+        srid=points.srid,
+    )
+    result = tools.json_list_to_rows(layer, field="list", context=context)
+    assert read_rows(workspace, result, "fid, name, list, ST_X(ST_Centroid(geom))") == [
+        *((1, "f1", "č", 1), (2, "f1", "1.50", 1), (3, "f1", None, 1)),
+        *((4, "f1", "true", 1), (5, "f1", '{"a": [1]}', 1), (6, "f1", "[]", 1)),
+        *((7, "f2", None, 3), (8, "f3", None, 5)),
+    ]
+    assert result.srid == 3765

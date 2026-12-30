@@ -174,6 +174,34 @@ def test_events_to_lines(
     )
 
 
+def test_events_to_lines_in_degrees(
+    workspace: Workspace, make_vector: MakeVector, context: RunContext
+) -> None:
+    """Distances are metres; 0.001 degrees on the 45th parallel are 78.85 m."""
+    events = workspace.create_table(
+        sql.SQL(
+            "SELECT * FROM (VALUES (1, 'f1', 78.85, 236.55), (2, 'f1', 394.2, 0),"
+            " (3, 'f1', 5, 5), (4, 'f1', 700, 900), (5, 'f1', -50, 78.85))"
+            " AS v(fid, line, a, b)"
+        )
+    )
+    result = tools.events_from_table_to_lines(
+        make_vector("LINESTRING(16.01 45, 16 45)", srid=4326),
+        events,
+        **{"line_field": "name", "event_line_field": "line"},
+        **{"from_field": "a", "to_field": "b"},
+        context=context,
+    )
+    # The line runs to the west. Event 3 has no length; 4 ends with the line, and 5
+    # starts with it.
+    found = read_rows(workspace, result, "fid, ST_XMax(geom), ST_XMin(geom)")
+    assert [row[0] for row in found] == [1, 2, 4, 5]
+    assert [v for row in found for v in row[1:]] == pytest.approx(
+        [16.009, 16.007, 16.01, 16.005, 16.01 - 0.700 / 78.85, 16, 16.01, 16.009],
+        abs=1e-5,
+    )
+
+
 def test_lines_need_their_own_name(
     workspace: Workspace, make_vector: MakeVector, context: RunContext, events: Table
 ) -> None:

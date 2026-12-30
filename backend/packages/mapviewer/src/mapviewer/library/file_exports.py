@@ -14,6 +14,7 @@ from mapviewer.library._exports import (
     OGR_OPTIONS,
     file_stem,
     of_one_shape,
+    ogr_options,
     position,
     prepare,
     save_csv,
@@ -500,6 +501,56 @@ def export_to_excel(
     The first column is the id. For lines and polygons, x and y are a point on them. A
     sheet holds at most 1,048,575 rows. Formulas in texts are not calculated.
     """
+    return _workbook(context, rows, fields, coordinates, crs, "XLSX", ".xlsx")
+
+
+@tools.tool(
+    "export_to_opendocument",
+    "Export to OpenDocument",
+    inputs=[ROWS],
+    outputs=[RESULT],
+    params=[
+        FIELDS,
+        Param(
+            "coordinates",
+            "boolean",
+            False,
+            help="Add columns x and y; only for layers",
+        ),
+        Param(
+            "crs",
+            "crs",
+            None,
+            help="System of the coordinates; that of the layer if empty",
+        ),
+    ],
+)
+def export_to_opendocument(
+    context: RunContext,
+    rows: Table,
+    fields: str,
+    coordinates: bool,
+    crs: int | str | None,
+) -> File:
+    """Save the fields of a table or layer as an OpenDocument spreadsheet (ODS).
+
+    This is the format of LibreOffice; new versions of Excel read it too. The first
+    column is the id. For lines and polygons, x and y are a point on them. A sheet holds
+    at most 1,048,575 rows. Formulas in texts are not calculated.
+    """
+    return _workbook(context, rows, fields, coordinates, crs, "ODS", ".ods")
+
+
+def _workbook(
+    context: RunContext,
+    rows: Table,
+    fields: str,
+    coordinates: bool,
+    crs: int | str | None,
+    driver: str,
+    suffix: str,
+) -> File:
+    """Write a spreadsheet with one sheet."""
     ws = Workspace.of(context)
     source = Rows(context, rows)
     chosen = source.fields(fields)
@@ -518,8 +569,8 @@ def export_to_excel(
         ),
         name=rows.name,
     )
-    dest = _folder(ws) / f"{file_stem(rows.name)}.xlsx"
-    save_excel(ws, context, data, dest, dest.stem)
+    dest = _folder(ws) / f"{file_stem(rows.name)}{suffix}"
+    save_excel(ws, context, data, dest, dest.stem, driver=driver)
     return File(dest, dest.name)
 
 
@@ -590,7 +641,8 @@ def export_selected_layers(
         if kind == "dxf" and isinstance(data, Vector):
             save_dxf(ws, context, data, dest)
         else:
-            ws.write_ogr(data, dest, [*OGR_OPTIONS[kind], "-nln", name], context)
+            options = ogr_options(ws, kind, data)
+            ws.write_ogr(data, dest, [*options, "-nln", name], context)
     stem = file_stem(file_name) if file_name.strip() else "layers"
     archive = _folder(ws) / f"{stem}.zip"
     save_zip(files, archive)

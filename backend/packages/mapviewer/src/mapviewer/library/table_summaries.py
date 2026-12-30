@@ -38,6 +38,7 @@ from mapviewer.tools import Param, tools
 NUMBER_FIELD = Param("field", "field", help="Field with numbers")
 
 Named = tuple[sql.Composable, str]
+_LEVELS, _EVERY = "from large to small groups", "every combination"
 _FOR_NUMBERS = ("sum", "mean", "median", "standard deviation", "variance", "range")
 
 
@@ -110,6 +111,13 @@ def group_and_summarize(
         ),
         Param("fields", "text", "", help=f"{FIELDS_HELP}, to calculate statistics of"),
         Param("statistics", "text", "sum", help=STATISTICS_HELP),
+        Param(
+            "combinations",
+            "choice",
+            _LEVELS,
+            choices=(_LEVELS, _EVERY),
+            help="Subtotals for country, and country with city; or also for city alone",
+        ),
     ],
 )
 def subtotals(
@@ -118,23 +126,39 @@ def subtotals(
     group_fields: str,
     fields: str,
     statistics: str,
+    combinations: str,
 ) -> Table:
     """Calculate statistics for groups, with subtotals and a grand total.
 
     The field "level" tells how many group fields a row stands for: 0 is the
     grand total. The group fields that a subtotal combines are empty.
+
+    With every combination of up to six fields, the field "grouped_by" lists the group
+    fields that a row stands for, because rows of the same level can stand for different
+    ones.
     """
     t = Rows(context, rows)
     names = t.groups(group_fields)
     if not names:
         raise ToolError("Enter the fields to group by")
+    every = combinations == _EVERY
+    if every and len(names) > 6:
+        raise ToolError("Enter at most six fields for every combination")
     keys = [value for value, _ in _keys(t, names)]
     level = sql.SQL(" + ").join(sql.SQL("1 - grouping({})").format(k) for k in keys)
+    extra: list[Named] = [(level, "level")]
+    if every:
+        listed = sql.SQL(", ").join(
+            sql.SQL("CASE WHEN grouping({}) = 0 THEN {} END").format(k, t.values(n))
+            for k, n in zip(keys, names, strict=True)
+        )
+        extra.append((sql.SQL("concat_ws(', ', {})").format(listed), "grouped_by"))
     query = group_query(
         t,
         _keys(t, names),
-        [(level, "level"), *_aggregates(t, fields, statistics)],
+        [*extra, *_aggregates(t, fields, statistics)],
         rollup=True,
+        cube=every,
     )
     return t.table(query, "subtotals")
 

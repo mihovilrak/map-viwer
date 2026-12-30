@@ -37,6 +37,8 @@ from photo_files import Position, photo
 from psycopg import sql
 from rasterio import Affine
 from rasterio.crs import CRS  # ty: ignore[import-not-found]
+from rasterio.io import MemoryFile
+from shift_grid_files import ntv2
 from web_server import WebServer
 
 SRID = 3765
@@ -97,6 +99,13 @@ COLUMNS: dict[str, tuple[str, list[Any]]] = {
     "bearing": ("double precision", [0, 90, 45, 180, 270, 10, 359, 123]),
     "length": ("double precision", [10, 20, 5, 12, 40, 1, 7, 33]),
     "oneway": ("text", ["yes", "yes", "yes", None, "-1", "-1", "-1", "yes"]),
+    "tags": (
+        "text",
+        [
+            *('"a"=>"1", "b c"=>"ž"', '"a"=>NULL', "", "x"),
+            *('"q"=>"\\"\\\\"', "a=>2,b=>3", '"a"=>"', '"a"=>""'),
+        ],
+    ),
     "low": ("double precision", [0, 5, 10, 1, 2, 3, 4, 5]),
     "high": ("double precision", [5, 10, 40, 9, 12, 13, 44, 15]),
 }
@@ -401,6 +410,11 @@ FIELDS: dict[str, str] = {
     "cost_field": "whole",
     "capacity_field": "whole",
     "direction_field": "oneway",
+    "street_field": "name",
+    "number_field": "whole",
+    "postcode_field": "id",
+    "city_field": "grp",
+    "country_field": "csv",
 }
 """Field of the test data by the name of a setting of the kind ``field``."""
 
@@ -413,6 +427,22 @@ ONE_WAY = {"direction_field": "{oneway}"}
 NAMES = {"field": "{name}", "other_field": "{name}"}
 
 SETTINGS: dict[str, dict[str, Any]] = {
+    "fuzzy_match": {
+        **{"field": "{csv}", "other_field": "{name}", "minimum_similarity": 0.05},
+    },
+    "group_similar_values": {"field": "{name}", "minimum_similarity": 0.05},
+    "edit_distance": {"field": "{name}", "other_field": "{csv}"},
+    "phonetic_code": {"field": "{name}"},
+    "format_address": {
+        **{"street_field": "{name}", "number_field": "{whole}"},
+        "city_field": "{grp}",
+    },
+    "fields_to_json": {"new_field": "as_json"},
+    "smooth_values": {"window": 3},
+    "season_or_quarter": {"field": "{day}"},
+    "sun_position": {"date_and_time": "2026-06-21 12:30"},
+    "moon_position": {"date_and_time": "2026-06-21 12:30"},
+    "expand_hstore_field": {"field": "{tags}"},
     "fill_empty_values": {"fill_with": "mean", "value": "5"},
     "fill_from_previous_row": {"field": "{num}"},
     "delete_duplicate_rows": {"fields": "{grp:q}"},
@@ -502,8 +532,16 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "set_nodata_value": {"value": -1},
     "values_to_nodata": {"minimum": 0, "maximum": 100},
     "change_data_type": {"type": "whole numbers, 8 bit (0 to 255)"},
+    "tile_coverage": {"highest_zoom": 14},
+    "vector_to_web_tiles": {"highest_zoom": 14},
+    "vector_to_mbtiles": {"highest_zoom": 14},
     "find_projection": {"longitude": 16.5, "latitude": 45.1},
     "reproject_vector": {"crs": 32633},
+    "transform_with_pipeline": {"crs": 32633},
+    "grid_shift_transformation": {"crs": 32633},
+    "fit_coordinates_to_control_points": {"to_x_field": "{x2}", "to_y_field": "{y}"},
+    "projection_details": {"crs": 3765},
+    "scale_distortion_raster": {"crs": 32633, "cells": 20},
     "assign_vector_projection": {"crs": 32633},
     "reproject_raster": {"crs": 32633},
     "assign_raster_projection": {"crs": 32633},
@@ -511,6 +549,7 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "near_table": {"distance": 20},
     "export_to_csv": {"coordinates": "x and y"},
     "export_to_excel": {"coordinates": True},
+    "export_to_opendocument": {"coordinates": True},
     "convert_raster_format": {"format": "JPEG"},
     "compress_raster": {"method": "JPEG"},
     "moving_average_interpolation": {"radius": 300, "second_radius": 100},
@@ -554,9 +593,18 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "global_morans_i": {"neighbours": 3},
     "local_morans_i": {"neighbours": 3},
     "hot_spot_analysis_gi_star": {"neighbours": 3},
+    "repeat_rows": {"new_field": "copy_number"},
+    "paired_t_test": {"field": "{num}", "other_field": "{whole}"},
+    "mann_whitney_test": {"field": "{num}", "group_field": "{grp}"},
+    "kolmogorov_smirnov_test": {"field": "{num}", "group_field": "{grp}"},
+    "confidence_interval": {"repetitions": 200},
+    "fit_distribution": {"field": "{length}"},
+    "curve_fitting": {"x_field": "{x}", "y_field": "{num}"},
     "linear_regression": {"x_field": "{num}", "y_field": "{whole}"},
     "pearson_correlation": {"x_field": "{num}", "y_field": "{whole}"},
     "spearman_correlation": {"x_field": "{num}", "y_field": "{whole}"},
+    "box_plot": {"field": "{length}", "whiskers": 0.5},
+    "polar_plot": {"direction_field": "{bearing}"},
     "scatter_plot": {"x_field": "{num}", "y_field": "{whole}"},
     "chi_square_test": {"x_field": "{grp}", "y_field": "{flag}"},
     "ndvi": {"red": 1, "near_infrared": 2},
@@ -704,6 +752,10 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "import_dxf": {"crs": SRID},
     "import_from_url": {"url": "/towns.geojson"},
     "import_from_ogc_api": {"url": "/ogc", "collection": "towns"},
+    "import_from_arcgis_service": {"url": "/x/FeatureServer/0"},
+    "import_from_wms": {"url": "/wms", "layer_name": "roads", "width": 200},
+    "import_from_wmts": {"url": "/tiles/{{z}}/{{x}}/{{y}}.png", "width": 200},
+    "import_from_wcs": {"url": "/wcs", "coverage": "dem"},
     "import_from_wfs": {"url": "/wfs", "layer_name": "towns"},
     "split_samples_by_area": {"size": 100, "parts": 2},
     "encode_categories": {"fields": "{grp:q}, {flag:q}"},
@@ -751,6 +803,7 @@ INPUTS: dict[str, dict[str, str]] = {
     "join_by_location_summary": {"join": "points"},
     "join_by_nearest": {"join": "points"},
     "change_data_type": {"raster": "four bands"},
+    "raster_band_scatter_plot": {"raster": "four bands"},
     "simplify_coverage": {"layer": "coverage"},
     "dissolve_coverage": {"layer": "coverage"},
     "locate_by_measure": {"layer": "routes:m"},
@@ -760,6 +813,8 @@ INPUTS: dict[str, dict[str, str]] = {
     "3d_length": {"layer": "lines:z"},
     "3d_perimeter": {"layer": "polygons:z"},
     "shift_longitude": {"layer": "polygons:degrees"},
+    "split_at_antimeridian": {"layer": "polygons:degrees"},
+    "grid_shift_transformation": {"grid": "shifts.gsb"},
     "orthogonalize": {"layer": "lines"},
     "polygon_centerlines": {"layer": "strips"},
     "coverage_edges": {"layer": "coverage"},
@@ -795,8 +850,12 @@ INPUTS: dict[str, dict[str, str]] = {
     "check_sliver_polygons": {"layer": "strips"},
     "line_intersections": {"other": "lines"},
     "shared_paths": {"overlay": "lines:in place"},
+    "hash_values": {"rows": "points"},
     "export_to_csv": {"rows": "points"},
     "export_to_excel": {"rows": "points"},
+    "export_to_opendocument": {"rows": "points"},
+    "export_to_sql": {"rows": "points"},
+    "export_to_gpx": {"layer": "routes:m"},
     "convert_raster_format": {"raster": "picture"},
     "compress_raster": {"raster": "picture"},
     "rearrange_bands": {"raster": "four bands"},
@@ -921,6 +980,10 @@ PORTS: dict[tuple[str, str], str] = {
 """Test data by the type and name of an input."""
 
 TOGETHER: dict[tuple[str | None, str, Any], dict[str, Any]] = {
+    ("season_or_quarter", "hemisphere", "southern"): {"period": "season"},
+    ("season_or_quarter", "season_starts", "equinoxes and solstices"): {
+        "period": "season"
+    },
     ("hausdorff_distance", "layer_key", "id"): {"other_key": "{parent}"},
     ("hausdorff_distance", "other_key", "id"): {"layer_key": "{parent}"},
     ("frechet_distance", "layer_key", "id"): {"other_key": "{parent}"},
@@ -964,6 +1027,7 @@ TOGETHER: dict[tuple[str | None, str, Any], dict[str, Any]] = {
 for _tool, _field in (
     ("cross_table", "value_field"),
     ("bar_chart", "value_field"),
+    ("polar_plot", "value_field"),
     ("time_series_chart", "value_field"),
 ):
     for _statistic in STATISTICS:
@@ -984,6 +1048,7 @@ BANDS_OF_AN_IMAGE: dict[str | tuple[str, str], str] = {
     ),
     "template_matching": "the piece has to have the same bands",
     "raster_histogram": "the number of the band is in the result",
+    "raster_band_scatter_plot": "the numbers of the bands are in the result",
     "pansharpening": "the band is that of the second raster",
     "change_detection_difference": "the band is that of both rasters",
     "pansharpening_ihs": "the band is that of the second raster",
@@ -1023,6 +1088,10 @@ tool have to try these choices."""
 
 NO_EFFECT: dict[tuple[str, str], str] = {
     ("fill_empty_values", "other_field"): "only used with another choice",
+    ("fuzzy_match", "ignore_case"): "the texts have small letters only",
+    ("export_to_gpx", "time_field"): "only used for points",
+    ("export_to_svg", "colour_field"): "there is no field with colours",
+    ("map_to_image", "point_size"): "there are no points",
     ("find_outliers", "group_field"): "there are few values",
     ("import_dxf", "blocks"): "there are no blocks in the drawing",
     ("import_dxf", "encoding"): "there are no special letters in the drawing",
@@ -1057,6 +1126,11 @@ NO_EFFECT: dict[tuple[str, str], str] = {
     ("find_projection", "limit"): "few systems fit",
     ("import_from_ogc_api", "extent"): "the test server ignores it",
     ("import_from_wfs", "extent"): "the test server ignores it",
+    ("import_from_arcgis_service", "extent"): "the test server ignores it",
+    ("import_from_arcgis_service", "layer_name"): "the address names the layer",
+    ("import_from_wmts", "layer_name"): "the address has no layers",
+    ("import_from_wcs", "extent"): "the test server ignores it",
+    ("import_from_wcs", "width"): "the test server ignores it",
     ("check_polygon_coverage", "gap_width"): "there is no gap",
     **dict.fromkeys(
         (
@@ -1164,6 +1238,8 @@ to show what they do."""
 
 UNITS_OF_THE_LAYER: dict[str, str] = {
     **dict.fromkeys(("find_projection", "best_local_projection"), "lists systems"),
+    "transform_with_pipeline": "gives the coordinates of another system",
+    "grid_shift_transformation": "gives the coordinates of another system",
     "assign_vector_projection": "gives the coordinates another meaning",
     "swap_x_and_y": "swaps other coordinates",
     "feature_extent_fields": "writes the coordinates of the layer",
@@ -1208,6 +1284,9 @@ UNITS_OF_THE_LAYER: dict[str, str] = {
 
 SLOW: dict[tuple[str, str], tuple[float, float]] = {
     ("find_projection", "within"): (0, 100),
+    ("scale_distortion_raster", "cells"): (2, 300),
+    ("raster_to_web_tiles", "highest_zoom"): (0, 17),
+    ("raster_to_mbtiles", "highest_zoom"): (0, 17),
     ("split_into_equal_areas", "area"): (200, 1e308),
     ("random_points_in_extent", "count"): (1, 10_000),
     ("rectangular_grid", "width"): (2, 1e308),
@@ -1777,6 +1856,8 @@ class Data:
                 ) as target,
             ):
                 target.write(cells)
+        elif name.endswith(".gsb"):
+            return ntv2(path)
         elif name == "heights.tif":
             path.write_bytes(self.raster("heights").path.read_bytes())
         elif name == "chips.zip":
@@ -1819,7 +1900,27 @@ class Data:
                 json.dumps({"id": "towns", "title": "Towns"}).encode()
             ),
             "/ogc/collections/towns/items": towns,
+            "/x/FeatureServer/0": Answer(ARCGIS.encode()),
+            "/x/FeatureServer/0/query": towns,
         }
+        self.site.routes["/wms"] = lambda query: (
+            Answer(WMS.encode(), "text/xml")
+            if query.get("request", "").lower() == "getcapabilities"
+            else Answer(_picture(int(query["width"]), int(query["height"])))
+        )
+        self.site.routes |= {
+            f"/tiles/{z}/{x}/{y}.png": Answer(_picture(256, 256))
+            for z in range(3)
+            for x in range(2**z)
+            for y in range(2**z)
+        }
+        self.site.routes["/wcs"] = lambda query: (
+            Answer(WCS.encode(), "text/xml")
+            if query.get("request", "").lower() == "getcapabilities"
+            else Answer(COVERAGE.encode(), "text/xml")
+            if query.get("request", "").lower() == "describecoverage"
+            else Answer(self.raster("heights").path.read_bytes(), "image/tiff")
+        )
         self.site.routes["/wfs"] = lambda query: (
             Answer(CAPABILITIES.encode(), "text/xml")
             if query.get("request", "").lower() == "getcapabilities"
@@ -1865,6 +1966,43 @@ TOWNS = json.dumps(
         ],
     }
 )
+
+ARCGIS = json.dumps(
+    {
+        "name": "Towns",
+        "geometryType": "esriGeometryPoint",
+        "objectIdField": "id",
+        "supportedQueryFormats": "JSON, geoJSON",
+        "advancedQueryCapabilities": {"supportsPagination": True},
+    }
+)
+WMS = """<WMS_Capabilities version="1.3.0" xmlns="http://www.opengis.net/wms">
+<Capability><Layer><Name>roads</Name><Title>Roads</Title><CRS>EPSG:3857</CRS>
+<CRS>EPSG:4326</CRS><CRS>EPSG:32633</CRS><EX_GeographicBoundingBox>
+<westBoundLongitude>13</westBoundLongitude><eastBoundLongitude>20</eastBoundLongitude>
+<southBoundLatitude>42</southBoundLatitude><northBoundLatitude>47</northBoundLatitude>
+</EX_GeographicBoundingBox></Layer></Capability></WMS_Capabilities>"""
+WCS = """<Capabilities version="2.0.1" xmlns="http://www.opengis.net/wcs/2.0"><Contents>
+<CoverageSummary><CoverageId>dem</CoverageId></CoverageSummary></Contents>
+</Capabilities>"""
+COVERAGE = """<CoverageDescriptions><CoverageDescription><boundedBy>
+<Envelope srsName="EPSG:3765" axisLabels="E N"><lowerCorner>400000 4900000</lowerCorner>
+<upperCorner>600000 5100000</upperCorner></Envelope></boundedBy></CoverageDescription>
+</CoverageDescriptions>"""
+
+
+def _picture(width: int, height: int) -> bytes:
+    """Return a picture with some colours as PNG."""
+    cells = np.zeros((3, height, width), "uint8")
+    cells[0] = np.arange(width) % 256
+    cells[1] = np.arange(height)[:, None] % 256
+    with warnings.catch_warnings(action="ignore"), MemoryFile() as memory:
+        with memory.open(
+            driver="PNG", width=width, height=height, count=3, dtype="uint8"
+        ) as file:
+            file.write(cells)
+        return memory.read()
+
 
 CAPABILITIES = """<?xml version="1.0"?>
 <wfs:WFS_Capabilities version="2.0.0" xmlns:wfs="http://www.opengis.net/wfs/2.0"
