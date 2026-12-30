@@ -1054,11 +1054,11 @@ export_to_excel,Export to Excel,"Import, export and web",Export,ogr,ogr2ogr,tabl
 export_to_opendocument,Export to OpenDocument,"Import, export and web",Export,ogr,ogr2ogr,table,file,export,3,ODS workbook
 export_to_sql,Export to SQL,"Import, export and web",Export,ogr,ogr2ogr,table,file,export,2,PostgreSQL dump
 export_selected_layers,Export selected layers,"Import, export and web",Export,ogr,ogr2ogr,vector+,file,export,1,Several layers as one archive
-raster_to_web_tiles,Raster to web tiles,"Import, export and web",Tiles,gdal,gdal2tiles,raster,file,export,2,Folder of XYZ images
-raster_to_mbtiles,Raster to MBTiles,"Import, export and web",Tiles,gdal,gdal_translate,raster,file,export,2,Tiles in one file
-vector_to_web_tiles,Vector to web tiles,"Import, export and web",Tiles,ogr,ogr2ogr,vector,file,export,2,Folder of vector tiles
-vector_to_mbtiles,Vector to MBTiles,"Import, export and web",Tiles,ogr,ogr2ogr,vector,file,export,2,Vector tiles in one file
-tile_coverage,Tile coverage,"Import, export and web",Tiles,postgis,ST_TileEnvelope,vector,table,new|export,3,Tiles needed for a layer
+raster_to_web_tiles,Raster to web tiles,"Import, export and web",Tiles,rasterio,rasterio.vrt.WarpedVRT,raster,file,export,2,Folder of XYZ images
+raster_to_mbtiles,Raster to MBTiles,"Import, export and web",Tiles,rasterio,rasterio.vrt.WarpedVRT,raster,file,export,2,Tiles in one file
+vector_to_web_tiles,Vector to web tiles,"Import, export and web",Tiles,postgis,ST_AsMVT,vector,file,export,2,Folder of vector tiles
+vector_to_mbtiles,Vector to MBTiles,"Import, export and web",Tiles,postgis,ST_AsMVT,vector,file,export,2,Vector tiles in one file
+tile_coverage,Tile coverage,"Import, export and web",Tiles,postgis,ST_TileEnvelope|ST_Intersects,vector,table,new|export,3,Number of tiles needed for a layer
 layer_report,Layer report,"Import, export and web",Reports and charts,postgis,ST_Extent,vector,report,report|export,1,"Fields, counts, extent and types"
 bar_chart,Bar chart,"Import, export and web",Reports and charts,numpy,numpy.bincount,table,report,report|export,1,Totals per category
 histogram,Histogram,"Import, export and web",Reports and charts,numpy,numpy.histogram,table,report,report|export,1,Distribution of a field

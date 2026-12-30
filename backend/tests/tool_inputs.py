@@ -531,6 +531,9 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "set_nodata_value": {"value": -1},
     "values_to_nodata": {"minimum": 0, "maximum": 100},
     "change_data_type": {"type": "whole numbers, 8 bit (0 to 255)"},
+    "tile_coverage": {"highest_zoom": 14},
+    "vector_to_web_tiles": {"highest_zoom": 14},
+    "vector_to_mbtiles": {"highest_zoom": 14},
     "find_projection": {"longitude": 16.5, "latitude": 45.1},
     "reproject_vector": {"crs": 32633},
     "transform_with_pipeline": {"crs": 32633},
@@ -1250,6 +1253,8 @@ UNITS_OF_THE_LAYER: dict[str, str] = {
 SLOW: dict[tuple[str, str], tuple[float, float]] = {
     ("find_projection", "within"): (0, 100),
     ("scale_distortion_raster", "cells"): (2, 300),
+    ("raster_to_web_tiles", "highest_zoom"): (0, 17),
+    ("raster_to_mbtiles", "highest_zoom"): (0, 17),
     ("split_into_equal_areas", "area"): (200, 1e308),
     ("random_points_in_extent", "count"): (1, 10_000),
     ("rectangular_grid", "width"): (2, 1e308),
