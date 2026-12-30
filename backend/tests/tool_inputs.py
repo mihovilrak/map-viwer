@@ -33,6 +33,7 @@ from mapviewer.library._fields import STATISTICS
 from mapviewer.library.attribute_numbers import UNITS
 from mapviewer.postgis import Workspace
 from mapviewer.tools import REQUIRED
+from photo_files import Position, photo
 from psycopg import sql
 from rasterio import Affine
 from rasterio.crs import CRS  # ty: ignore[import-not-found]
@@ -84,6 +85,14 @@ COLUMNS: dict[str, tuple[str, list[Any]]] = {
         "text",
         [f'{{"type":"Point","coordinates":[16.{i},45]}}' for i in range(8)],
     ),
+    "angles": (
+        "text",
+        [
+            *("45° 48' 36\" N, 15° 58' E", "45.8, 15.9", "N45 48.6 E15 58.7", "x"),
+            *("45 48 36 15 58 40", "-45,8 -15,9", "", "45.8N 15.9W"),
+        ],
+    ),
+    "polyline": ("text", ["_p~iF~ps|U_ulLnnqC_mqNvxq`@", "??AA", "x", ""] * 2),
     "geohash": ("text", ["u24", "u2", "u24q", "u25", "u26", "u27", "u28", "u29"]),
     "bearing": ("double precision", [0, 90, 45, 180, 270, 10, 359, 123]),
     "length": ("double precision", [10, 20, 5, 12, 40, 1, 7, 33]),
@@ -343,6 +352,8 @@ FIELDS: dict[str, str] = {
     "wkb_field": "wkb",
     "geojson_field": "geojson",
     "geohash_field": "geohash",
+    "latitude_field": "angles",
+    "polyline_field": "polyline",
     "bearing_field": "bearing",
     "azimuth_field": "bearing",
     "rotation_field": "bearing",
@@ -579,6 +590,7 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "locate_by_measure": {"measure": 3},
     "segments_by_measure_range": {"lowest": 2, "highest": 6},
     "filter_vertices_by_m": {"lowest": 1},
+    "letters_as_polygons": {"text": "Čazma 1", "x": 16.5, "y": 45.0},
     "split_layer_by_grid": {"width": 150, "height": 130},
     "split_tracks_at_gaps": {"maximum_distance": 110},
     "detect_stops": {"distance": 300},
@@ -692,6 +704,7 @@ INPUTS: dict[str, dict[str, str]] = {
     "import_table": {"file": "points.csv"},
     "georeference_image": {"file": "photo.png"},
     "stitch_photos": {"photos": "photo.png"},
+    "import_geotagged_photos": {"photos": "photo.jpg"},
     "contrast_stretch": PICTURE,
     "connected_components": {"raster": "classes"},
     "count_objects": {"raster": "classes"},
@@ -1464,6 +1477,9 @@ class Data:
         if name == "lines.dxf":
             made = tools.export_to_dxf(self.vector("lines"), context=self.context())
             path.write_bytes(made.path.read_bytes())
+        elif name.endswith("photo.jpg"):
+            place = Position((45, 48, 36.0), (15, 58, 40.0))
+            path.write_bytes(photo(place, taken="2026:05:01 10:20:30"))
         elif name.endswith("photo.png"):
             start = 40 if name.startswith("second") else 0
             with rasterio.open(self.raster("drawing").path) as source:

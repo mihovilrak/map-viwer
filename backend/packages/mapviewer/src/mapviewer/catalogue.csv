@@ -236,19 +236,19 @@ update_features_from_layer,Update features from layer,Vector selection and extra
 sort_features,Sort features,Vector selection and extraction,Combine and compare,postgresql,ORDER BY,vector,vector,new|export,2,Stores features in a chosen order
 sort_features_along_hilbert_curve,Sort features along Hilbert curve,Vector selection and extraction,Combine and compare,numpy,numpy.argsort,vector,vector,new|in_place|export,3,Faster drawing and queries
 points_from_table,Points from table,Vector creation and sampling,Create layers,postgis,ST_Point|ST_Transform,table,vector,new|export,1,Points from X and Y columns
-points_from_latitude_and_longitude_text,Points from latitude and longitude text,Vector creation and sampling,Create layers,postgis,ST_FromLatLonText,table,vector,new|export,2,Points from degree-minute text
+points_from_latitude_and_longitude_text,Points from latitude and longitude text,Vector creation and sampling,Create layers,python,re.findall,table,vector,new|export,2,Points from degree-minute text
 geometry_from_wkt_column,Geometry from WKT column,Vector creation and sampling,Create layers,postgis,ST_GeomFromText,table,vector,new|export,1,Features from text geometry
 geometry_from_wkb_column,Geometry from WKB column,Vector creation and sampling,Create layers,postgis,ST_GeomFromWKB,table,vector,new|export,2,Features from binary geometry
 geometry_from_geojson_column,Geometry from GeoJSON column,Vector creation and sampling,Create layers,postgis,ST_GeomFromGeoJSON,table,vector,new|export,2,Features from GeoJSON text
 geometry_from_geohash,Geometry from geohash,Vector creation and sampling,Create layers,postgis,ST_GeomFromGeoHash,table,vector,new|export,2,Cells from geohash codes
-lines_from_encoded_polyline,Lines from encoded polyline,Vector creation and sampling,Create layers,postgis,ST_LineFromEncodedPolyline,table,vector,new|export,3,Lines from routing service output
+lines_from_encoded_polyline,Lines from encoded polyline,Vector creation and sampling,Create layers,python,numpy.cumsum,table,vector,new|export,3,Lines from routing service output
 lines_from_start_and_end_columns,Lines from start and end columns,Vector creation and sampling,Create layers,postgis,ST_MakeLine,table,vector,new|export,2,Lines from two coordinate pairs
 point_from_coordinates,Point from coordinates,Vector creation and sampling,Create layers,postgis,ST_Point,none,vector,new|export,1,One point typed by the user
 polygon_from_extent,Polygon from extent,Vector creation and sampling,Create layers,postgis,ST_MakeEnvelope,none,vector,new|export,1,Rectangle from coordinates
 bearing_and_distance_to_line,Bearing and distance to line,Vector creation and sampling,Create layers,postgis,ST_Project|ST_MakeLine,table,vector,new|export,1,Lines from survey bearings
 traverse_from_bearings,Traverse from bearings,Vector creation and sampling,Create layers,postgis,ST_Project|ST_MakeLine,table,vector,new|export,2,Connected survey traverse with closing error
-import_geotagged_photos,Import geotagged photos,Vector creation and sampling,Create layers,pillow,PIL.ExifTags,file+,vector,new|export,2,Points from photo locations
-letters_as_polygons,Letters as polygons,Vector creation and sampling,Create layers,postgis,ST_Letters,none,vector,new|export,3,Text drawn as geometry
+import_geotagged_photos,Import geotagged photos,Vector creation and sampling,Create layers,rasterio,rasterio.io.DatasetReader.tags,file+,vector,new|export,2,Points from photo locations
+letters_as_polygons,Letters as polygons,Vector creation and sampling,Create layers,postgis,ST_Letters|ST_Scale|ST_Rotate,none,vector,new|export,3,Text drawn as geometry
 square_grid,Square grid,Vector creation and sampling,Grids,postgis,ST_SquareGrid,vector,vector,new|export,1,Square cells over an extent
 rectangular_grid,Rectangular grid,Vector creation and sampling,Grids,postgis,ST_MakeEnvelope,vector,vector,new|export,1,Cells with separate width and height
 hexagon_grid,Hexagon grid,Vector creation and sampling,Grids,postgis,ST_HexagonGrid,vector,vector,new|export,1,Hexagon cells over an extent
