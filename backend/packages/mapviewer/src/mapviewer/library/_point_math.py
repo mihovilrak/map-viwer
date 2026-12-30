@@ -148,7 +148,7 @@ def triangles(known: Numbers, values: Numbers, wanted: Numbers) -> Numbers:
     wanted = wanted - middle
     result = np.empty(len(wanted))
     # The search for a triangle starts at the last one, so near positions come together.
-    for part in np.array_split(_snake(wanted), max(1, len(wanted) // 1_000_000)):
+    for part in np.array_split(snake(wanted), max(1, len(wanted) // 1_000_000)):
         result[part] = find(wanted[part])
     return result
 
@@ -170,8 +170,8 @@ def mesh_of(known: Numbers) -> tuple[Numbers, Numbers, Delaunay] | None:
         return None
 
 
-def _snake(places: Numbers) -> Numbers:
-    """Return an order that goes along strips, one to the east and the next back."""
+def snake(places: Numbers) -> Numbers:
+    """Return an order of places that goes along strips, there and back."""
     if not len(places):
         return np.arange(0)
     low = places.min(axis=0)

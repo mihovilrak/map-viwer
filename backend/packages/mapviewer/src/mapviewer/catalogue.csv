@@ -932,7 +932,7 @@ copy_dimension,Copy dimension,Point clouds,Manage,pdal,filters.ferry,point_cloud
 sort_points,Sort points,Point clouds,Manage,pdal,filters.sort,point_cloud,point_cloud,export,3,Order by a field
 sort_points_spatially,Sort points spatially,Point clouds,Manage,pdal,filters.mortonorder,point_cloud,point_cloud,export,3,Faster access by location
 convert_gps_time,Convert GPS time,Point clouds,Manage,laspy,laspy.LasWriter,point_cloud,point_cloud,export,3,Between GPS time standards
-point_cloud_boundary,Point cloud boundary,Point clouds,Manage,pdal,filters.hexbin,point_cloud,vector,new|export,1,Outline of the points
+point_cloud_boundary,Point cloud boundary,Point clouds,Manage,rasterio,rasterio.features.shapes|scipy.spatial.ConvexHull,point_cloud,vector,new|export,1,Outline of the points
 point_cloud_statistics,Point cloud statistics,Point clouds,Manage,numpy,numpy.mean|numpy.std,point_cloud,report,report|export,1,Summary of each field
 clip_point_cloud,Clip point cloud,Point clouds,Filter and thin,numpy,numpy.sum,point_cloud|vector,point_cloud,export,1,Points inside polygons or a box
 filter_by_expression,Filter by expression,Point clouds,Filter and thin,numpy,numpy.logical_and,point_cloud,point_cloud,export,1,Points that meet a condition
@@ -975,18 +975,18 @@ colour_points_by_value,Colour points by value,Point clouds,Point features,pdal,f
 align_point_clouds_icp,Align point clouds (ICP),Point clouds,Register,pdal,filters.icp,point_cloud|point_cloud,point_cloud,export,2,Fits one cloud to another
 align_point_clouds_cpd,Align point clouds (CPD),Point clouds,Register,pdal,filters.cpd,point_cloud|point_cloud,point_cloud,export,3,Fit with optional deformation
 straighten_along_line,Straighten along line,Point clouds,Register,pdal,filters.straighten,point_cloud|vector,point_cloud,export,3,Unrolls points along an axis
-terrain_model_from_points,Terrain model from points,Point clouds,Derive,pdal,writers.gdal,point_cloud,raster,new|export,1,Elevation of ground points
-surface_model_from_points,Surface model from points,Point clouds,Derive,pdal,writers.gdal,point_cloud,raster,new|export,1,Elevation of highest points
-intensity_image,Intensity image,Point clouds,Derive,pdal,writers.gdal,point_cloud,raster,new|export,2,Raster of reflection strength
-point_density_raster,Point density raster,Point clouds,Derive,pdal,writers.gdal,point_cloud,raster,new|export,1,Points per cell
-triangulated_terrain_model,Triangulated terrain model,Point clouds,Derive,pdal,filters.faceraster,point_cloud,raster,new|export,2,Elevation from triangles
-points_to_vector_layer,Points to vector layer,Point clouds,Derive,pdal,writers.ogr,point_cloud,vector,new|export,2,Point features with heights
-mesh_from_points,Mesh from points,Point clouds,Derive,pdal,filters.delaunay,point_cloud,file,export,3,Triangulated surface file
+terrain_model_from_points,Terrain model from points,Point clouds,Derive,numpy,numpy.bincount|scipy.interpolate.LinearNDInterpolator,point_cloud,raster,new|export,1,Elevation of ground points
+surface_model_from_points,Surface model from points,Point clouds,Derive,numpy,numpy.maximum,point_cloud,raster,new|export,1,Elevation of highest points
+intensity_image,Intensity image,Point clouds,Derive,numpy,numpy.bincount,point_cloud,raster,new|export,2,Raster of reflection strength
+point_density_raster,Point density raster,Point clouds,Derive,numpy,numpy.bincount,point_cloud,raster,new|export,1,Points per cell
+triangulated_terrain_model,Triangulated terrain model,Point clouds,Derive,scipy,scipy.spatial.Delaunay|scipy.interpolate.LinearNDInterpolator,point_cloud,raster,new|export,2,Elevation from triangles
+points_to_vector_layer,Points to vector layer,Point clouds,Derive,postgis,ST_MakePoint,point_cloud,vector,new|export,2,Point features with heights
+mesh_from_points,Mesh from points,Point clouds,Derive,scipy,scipy.spatial.Delaunay,point_cloud,file,export,3,Triangulated surface file
 mesh_from_points_poisson,Mesh from points (Poisson),Point clouds,Derive,pdal,filters.poisson,point_cloud,file,export,3,Closed smooth surface file
 contours_from_points,Contours from points,Point clouds,Derive,gdal,gdal_contour,point_cloud,vector,new|export,2,Height lines from ground points
 point_cloud_profile,Point cloud profile,Point clouds,Derive,numpy,numpy.dot,point_cloud|vector,table,new|export,2,Points along a section line
 compare_point_clouds,Compare point clouds,Point clouds,Derive,scipy,scipy.spatial.cKDTree,point_cloud|point_cloud,point_cloud,export,2,Distance between two surveys
-building_footprints_from_points,Building footprints from points,Point clouds,Derive,postgis,ST_ConcaveHull,point_cloud,vector,new|export,3,Outlines of roof points
+building_footprints_from_points,Building footprints from points,Point clouds,Derive,rasterio,rasterio.features.shapes|ST_SimplifyPreserveTopology,point_cloud,vector,new|export,3,Outlines of roof points
 extrude,Extrude,3D,Solids and surfaces,sfcgal,CG_Extrude,vector,vector,new|export,1,Polygons to blocks by height
 extrude_with_roof,Extrude with roof,3D,Solids and surfaces,sfcgal,CG_ExtrudeStraightSkeleton,vector,vector,new|export,2,Building with a hipped roof
 triangulate_surface,Triangulate surface,3D,Solids and surfaces,sfcgal,CG_Tesselate,vector,vector,new|export,2,Surface as triangles

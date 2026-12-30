@@ -845,8 +845,8 @@ def segment_trees(
     The highest points above the ground make a raster of the canopy. From each of its
     cells, a path climbs to a tree top, and all cells whose paths end at the same top
     are one tree. This is a watershed of the canopy turned upside down; trees under
-    others are not found. The field "tree_id" counts from the highest tree; it is 0 for points
-    without a tree. The ground has to be classified first.
+    others are not found. The field "tree_id" counts from the highest tree; it is 0 for
+    points without a tree. The ground has to be classified first.
     """
     numbers = pc.read_classes(classes)
     data = pc.load(pc.open_cloud(cloud), context, ["classification", "withheld"])
