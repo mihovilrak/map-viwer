@@ -26,7 +26,7 @@ const ENGINES: Record<string, string> = {
   postgresql: "PostgreSQL",
   gdal: "GDAL",
   ogr: "GDAL/OGR",
-  pdal: "PDAL",
+  laspy: "laspy",
   opencv: "OpenCV",
   numpy: "NumPy",
   scipy: "SciPy",

@@ -56,6 +56,9 @@ _DRIVERS: dict[str, tuple[str, ...]] = {
 MODEL_SUFFIX = ".mvmodel"
 """Extension of model files, which the machine learning tools make and read."""
 
+POINT_CLOUD_SUFFIXES = (".las", ".laz")
+"""Extensions of point clouds; tools write the compressed kind."""
+
 ZIP_DATASETS = (".shp", ".gpkg", ".fgb", ".geojson", ".json", ".kml", ".gml")
 ZIP_DATASETS += (".gpx", ".dxf")
 """Vector files that are looked for in a zip archive, the best first."""

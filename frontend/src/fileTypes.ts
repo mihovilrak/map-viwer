@@ -32,3 +32,6 @@ export const TABLE_EXTENSIONS = [".csv", ".xlsx", ".ods", ".dbf"];
 
 /** Models from the training tools. Keep in sync with mapviewer/files.py. */
 export const MODEL_EXTENSIONS = [".mvmodel"];
+
+/** Point clouds. Keep in sync with mapviewer/files.py. */
+export const POINT_CLOUD_EXTENSIONS = [".las", ".laz"];
