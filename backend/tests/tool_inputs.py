@@ -150,6 +150,25 @@ def _path(*points: tuple[float, float]) -> str:
     return f"({', '.join(f'{X + x} {Y + y}' for x, y in points)})"
 
 
+def _pyramid(x: float, y: float, size: float, height: float, bend: float = 0) -> str:
+    """Return a solid with four corners at the bottom, one of them higher."""
+    x, y = X + x, Y + y
+    corners = [
+        (x, y, 0),
+        (x + size, y, 0),
+        (x + size, y + size, bend),
+        (x, y + size, 0),
+    ]
+    top = (x + size / 2, y + size / 2, height)
+    faces = [corners[::-1]]
+    faces += [[corners[i], corners[(i + 1) % 4], top] for i in range(4)]
+    texts = (
+        ",".join(" ".join(map(str, corner)) for corner in [*face, face[0]])
+        for face in faces
+    )
+    return f"MULTIPOLYGON Z({','.join(f'(({text}))' for text in texts)})"
+
+
 SHAPES: dict[str, list[str]] = {
     "points": [
         f"POINT{_path(p)}"
@@ -195,6 +214,10 @@ SHAPES: dict[str, list[str]] = {
     "strips": [f"POLYGON({_box(0, 20.0 * i, 300, 1 + i)})" for i in range(8)],
     "routes": [
         f"LINESTRING{_path((0, 40 * i), (100, 40 * i), (200 + i, 40 * i + 9))}"
+        for i in range(8)
+    ],
+    "solids": [
+        _pyramid(45 * i, 30 * (i % 3), 20 + 3 * i, 10 + 4 * i, 3 if i % 4 == 1 else 0)
         for i in range(8)
     ],
 }
@@ -253,6 +276,7 @@ _EMPTY = {
 }
 
 _LIKE = {
+    "solids": "polygons",
     "coverage": "polygons",
     "ring": "polygons",
     "borders": "polygons",
@@ -784,6 +808,29 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "export_training_chips": {"size": 8},
     "train_nearest_neighbour_classifier": {"neighbours": 2},
     "change_detection_difference": {"limit": 0.5},
+    "peaks_and_pits": {"radius": 2, "at_edge": True},
+    "filter_terrain_model": {"slope": 8},
+    "cast_shadows": {"date": "2026-01-15", "time": "15:15"},
+    "horizon_angle": {"direction": 300},
+    "hours_of_sunlight": {"date": "2026-01-15", "minutes": 60},
+    "solar_radiation": {
+        "date": "2026-01-15",
+        "end_date": "2026-02-20",
+        "minutes": 60,
+    },
+    "flood_depth": {"level": 160},
+    "3d_within_distance": {"distance": 60},
+    "3d_distance": {"maximum_distance": 500},
+    "3d_shortest_line": {"maximum_distance": 500},
+    "drape_on_triangles": {"missing": -5},
+    **{
+        tool: {"neighbours": 3}
+        for tool in (
+            *("global_gearys_c", "join_count_statistics", "local_entropy"),
+            *("spatial_weights_table", "spatial_lag", "bivariate_morans_i"),
+        )
+    },
+    "getis_ord_general_g": {"neighbours": 3, "field": "{whole}"},
 }
 
 PICTURE, DRAWING = {"raster": "picture"}, {"raster": "drawing"}
@@ -951,6 +998,27 @@ INPUTS: dict[str, dict[str, str]] = {
     "raster_sampling": {"raster": "classes"},
     "band_correlation": {"raster": "four bands"},
     "fuzzy_overlay": {"rasters": "@membership"},
+    "cross_sections": {"lines": "lines"},
+    "intervisibility": {"targets": "points"},
+    "visible_area_in_2d": {"points": "points", "obstacles": "polygons"},
+    "burn_streams": {"streams": "lines"},
+    "identify_sinks": {"heights": "hollows"},
+    "breach_depressions": {"heights": "hollows"},
+    "height_above_nearest_drainage": {"heights": "hollows"},
+    "runoff_curve_number": {"curve_numbers": "curve numbers"},
+    **{
+        tool: {"layer": "solids"}
+        for tool in (
+            *("volume", "3d_area", "make_solid", "check_planar"),
+            *("triangulate_surface", "3d_convex_hull", "export_3d_model"),
+        )
+    },
+    "drape_on_triangles": {"layer": "lines", "triangles": "solids"},
+    "3d_centroid": {"layer": "solids"},
+    "rotate_in_3d": {"layer": "solids"},
+    "3d_line_interpolation": {"layer": "lines"},
+    "linear_directional_mean": {"layer": "lines"},
+    "directional_histogram": {"layer": "lines"},
 }
 
 PORTS: dict[tuple[str, str], str] = {
@@ -1021,6 +1089,14 @@ TOGETHER: dict[tuple[str | None, str, Any], dict[str, Any]] = {
         "numbers": "1, 2"
     },
     ("cloud_mask_from_quality_band", "kind", "other: list of bits"): {"numbers": "1"},
+    **{
+        (tool, "neighbourhood", "within distance"): {"distance": 200}
+        for tool in (
+            *("global_gearys_c", "getis_ord_general_g", "join_count_statistics"),
+            *("local_entropy", "spatial_weights_table", "spatial_lag"),
+            "bivariate_morans_i",
+        )
+    },
 }
 """Settings that a choice of another setting needs, by tool, setting and value."""
 
@@ -1082,6 +1158,7 @@ NEEDS_OTHER_DATA: dict[tuple[str, str], str] = {
     ("import_csv_with_coordinates", "delimiter"): "the file has commas",
     ("evaluate_regression", "answer_field"): "the shared field has classes",
     ("reclassify_by_layer", "to_field"): "the ranges of the test table overlap",
+    ("peaks_and_pits", "at_edge"): "there are no peaks inside of the raster",
 }
 """Settings with choices that are refused with the test data, and why. The tests of the
 tool have to try these choices."""
@@ -1232,6 +1309,28 @@ NO_EFFECT: dict[tuple[str, str], str] = {
     ("split_raster_by_polygons", "name_field"): "it changes only the names",
     ("clean_near_black_collar", "colour"): "the picture has no border",
     ("attach_colour_table", "blend"): "it changes only the colours",
+    **dict.fromkeys(
+        (
+            *(
+                ("soil_loss_rusle", name)
+                for name in (
+                    *("rainfall_value", "soil_value"),
+                    *("cover_value", "practice_value"),
+                )
+            ),
+            ("runoff_curve_number", "rain_value"),
+            ("flood_depth", "level"),
+        ),
+        "there is a raster instead",
+    ),
+    **{
+        (tool, "distance"): "only used for one way to find neighbours"
+        for tool in (
+            *("global_gearys_c", "getis_ord_general_g", "join_count_statistics"),
+            *("local_entropy", "spatial_weights_table", "spatial_lag"),
+            "bivariate_morans_i",
+        )
+    },
 }
 """Settings that change nothing with the test data, and why. The tests of the tool have
 to show what they do."""
@@ -1279,6 +1378,16 @@ UNITS_OF_THE_LAYER: dict[str, str] = {
     **dict.fromkeys(
         ("create_stationing", "strip_map_index"), "0 degrees can also be 359"
     ),
+    **dict.fromkeys(
+        ("trace_downstream", "longest_flow_path"),
+        "a point is exactly between two cells",
+    ),
+    "rotate_in_3d": "east is a little different in another system",
+    **dict.fromkeys(
+        ("ripleys_k_function", "quadrat_count_test"),
+        "the rectangle around the features is another one",
+    ),
+    "incremental_autocorrelation": "some pairs are exactly at one of the distances",
 }
 """Tools that measure differently in a layer in degrees, and why."""
 
@@ -1608,7 +1717,8 @@ class Data:
         """Return a raster.
 
         Args:
-            kind: ``heights``, ``four bands``, ``drawing``, ``classes``, ``picture``,
+            kind: ``heights``, ``hollows``, ``curve numbers``, ``four bands``,
+                ``drawing``, ``classes``, ``picture``,
                 or ``@`` and the name of an input of the hydrology tools.
             variant: One of :data:`RASTER_VARIANTS`; an ordinary raster if empty.
             moved: Move the cells of an ordinary raster 7 m to the east.
@@ -1664,6 +1774,13 @@ class Data:
                 options["nodata"] = -9999
             case "four bands":
                 pass
+            case "curve numbers":
+                cells = (base / 2.1)[None].astype("float32")
+            case "hollows":
+                cells = base[None].astype("float32")
+                cells[0, 8:11, 8:12] -= 12
+                cells[0, 25, 30] -= 4
+                cells[0, 30:33, 15:18] -= 20
             case "index":
                 cells = (_surface() / 200 - 0.5)[None].astype("float32")
             case "six bands":

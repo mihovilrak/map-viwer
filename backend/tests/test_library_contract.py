@@ -658,6 +658,7 @@ REFUSED = {
     ("geometry_by_expression", "degrees"): "the new coordinates are not degrees",
     ("wrap_around_x", "degrees"): "the settings are in the units of the layer",
     ("fit_coordinates_to_control_points", "degrees"): "degrees cannot be rotated",
+    ("3d_convex_hull", "m"): "the layer has no heights",
 }
 """Harmless layers that a tool refuses all the same, and why."""
 HAVE_NAN = {

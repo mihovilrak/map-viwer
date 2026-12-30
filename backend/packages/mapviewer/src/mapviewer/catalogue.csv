@@ -271,26 +271,26 @@ sobol_points,Sobol points,Vector creation and sampling,Sampling,scipy,scipy.stat
 transect_sampling_points,Transect sampling points,Vector creation and sampling,Sampling,postgis,ST_GeneratePoints|ST_Intersects,vector,vector,new|export,2,Points along random transects
 dot_density,Dot density,Vector creation and sampling,Sampling,postgis,ST_GeneratePoints,vector,vector,new|export,2,Dots for amounts stored in polygons
 mean_centre,Mean centre,Spatial statistics,Distribution,postgis,ST_Centroid|ST_MakePoint,vector,vector,new|export,1,"Average location, optionally weighted"
-median_centre,Median centre,Spatial statistics,Distribution,postgis,ST_GeometricMedian,vector,vector,new|export,2,Location with the least total distance
-central_feature,Central feature,Spatial statistics,Distribution,postgis,ST_Distance,vector,vector,new|export,2,Feature closest to all others
-standard_distance,Standard distance,Spatial statistics,Distribution,numpy,numpy.std,vector,vector,new|export,2,Circle showing spread
+median_centre,Median centre,Spatial statistics,Distribution,numpy,numpy.linalg.norm,vector,vector,new|export,2,Location with the least total distance
+central_feature,Central feature,Spatial statistics,Distribution,numpy,numpy.linalg.norm,vector,vector,new|export,2,Feature closest to all others
+standard_distance,Standard distance,Spatial statistics,Distribution,numpy,numpy.trace,vector,vector,new|export,2,Circle showing spread
 standard_deviational_ellipse,Standard deviational ellipse,Spatial statistics,Distribution,numpy,numpy.linalg.eigh,vector,vector,new|export,2,Ellipse showing spread and direction
 linear_directional_mean,Linear directional mean,Spatial statistics,Distribution,numpy,numpy.arctan2,vector,vector,new|export,3,Average direction of lines
-directional_histogram,Directional histogram,Spatial statistics,Distribution,numpy,numpy.histogram,vector,report,report|export,3,Rose diagram of line directions
+directional_histogram,Directional histogram,Spatial statistics,Distribution,numpy,numpy.arctan2|numpy.add.at,vector,report,report|export,3,Rose diagram of line directions
 nearest_neighbour_analysis,Nearest neighbour analysis,Spatial statistics,Pattern,postgis,ST_Distance|ST_ConvexHull,vector,report,report|export,1,"Clustered, random or dispersed"
 ripleys_k_function,Ripley's K function,Spatial statistics,Pattern,scipy,scipy.spatial.cKDTree,vector,report,report|export,2,Clustering at several distances
-quadrat_count_test,Quadrat count test,Spatial statistics,Pattern,scipy,scipy.stats.chisquare,vector,report,report|export,2,Randomness test with a grid
+quadrat_count_test,Quadrat count test,Spatial statistics,Pattern,scipy,scipy.stats.chi2,vector,report,report|export,2,Randomness test with a grid
 global_morans_i,Global Moran's I,Spatial statistics,Pattern,numpy,numpy.bincount|ST_DWithin,vector,report,report|export,1,Spatial autocorrelation of a field
-global_gearys_c,Global Geary's C,Spatial statistics,Pattern,scipy,scipy.sparse.csr_matrix,vector,report,report|export,2,Local difference between neighbours
-getis_ord_general_g,Getis-Ord General G,Spatial statistics,Pattern,scipy,scipy.sparse.csr_matrix,vector,report,report|export,2,Clusters of high or low values
+global_gearys_c,Global Geary's C,Spatial statistics,Pattern,numpy,numpy.bincount,vector,report,report|export,2,Local difference between neighbours
+getis_ord_general_g,Getis-Ord General G,Spatial statistics,Pattern,numpy,numpy.bincount,vector,report,report|export,2,Clusters of high or low values
 local_morans_i,Local Moran's I,Spatial statistics,Pattern,numpy,numpy.bincount|ST_DWithin,vector,vector,new|in_place|export,1,Clusters and outliers per feature
 hot_spot_analysis_gi_star,Hot spot analysis (Gi*),Spatial statistics,Pattern,numpy,numpy.bincount|ST_DWithin,vector,vector,new|in_place|export,1,Significant hot and cold spots
-bivariate_morans_i,Bivariate Moran's I,Spatial statistics,Pattern,scipy,scipy.sparse.csr_matrix,vector,report,report|export,3,Relation of two fields in space
-join_count_statistics,Join count statistics,Spatial statistics,Pattern,scipy,scipy.sparse.csr_matrix,vector,report,report|export,3,Autocorrelation of categories
-incremental_autocorrelation,Incremental autocorrelation,Spatial statistics,Pattern,scipy,scipy.sparse.csr_matrix,vector,report,report|export,3,Moran's I at rising distances
-spatial_weights_table,Spatial weights table,Spatial statistics,Pattern,scipy,scipy.spatial.cKDTree,vector,table,new|export,2,Neighbour weights for reuse
-spatial_lag,Spatial lag,Spatial statistics,Pattern,scipy,scipy.sparse.csr_matrix,vector,vector,new|in_place|export,2,Average value of the neighbours
-local_entropy,Local entropy,Spatial statistics,Pattern,scipy,scipy.stats.entropy,vector,vector,new|in_place|export,3,Diversity of nearby categories
+bivariate_morans_i,Bivariate Moran's I,Spatial statistics,Pattern,numpy,numpy.random.Generator.permutation,vector,report,report|export,3,Relation of two fields in space
+join_count_statistics,Join count statistics,Spatial statistics,Pattern,numpy,numpy.bincount,vector,report,report|export,3,Autocorrelation of categories
+incremental_autocorrelation,Incremental autocorrelation,Spatial statistics,Pattern,numpy,numpy.bincount,vector,report,report|export,3,Moran's I at rising distances
+spatial_weights_table,Spatial weights table,Spatial statistics,Pattern,postgis,ST_Distance|ST_DWithin,vector,table,new|export,2,Neighbour weights for reuse
+spatial_lag,Spatial lag,Spatial statistics,Pattern,numpy,numpy.bincount,vector,vector,new|in_place|export,2,Average value of the neighbours
+local_entropy,Local entropy,Spatial statistics,Pattern,numpy,numpy.bincount,vector,vector,new|in_place|export,3,Diversity of nearby categories
 dbscan_clustering,DBSCAN clustering,Spatial statistics,Clustering,postgis,ST_ClusterDBSCAN,vector,vector,new|in_place|export,1,Clusters by density
 k_means_clustering,K-means clustering,Spatial statistics,Clustering,postgis,ST_ClusterKMeans,vector,vector,new|in_place|export,1,A set number of location clusters
 cluster_by_intersection,Cluster by intersection,Spatial statistics,Clustering,postgis,ST_ClusterIntersectingWin,vector,vector,new|in_place|export,2,Groups connected features
@@ -672,66 +672,66 @@ aspect,Aspect,Terrain and hydrology,Terrain,gdal,gdaldem,raster,raster,new|expor
 hillshade,Hillshade,Terrain and hydrology,Terrain,gdal,gdaldem,raster,raster,new|export,1,Shaded relief from a light source
 multidirectional_hillshade,Multidirectional hillshade,Terrain and hydrology,Terrain,gdal,gdaldem,raster,raster,new|export,1,Relief lit from several sides
 colour_relief,Colour relief,Terrain and hydrology,Terrain,gdal,gdaldem,raster,raster,new|export,1,Colours by elevation
-shaded_colour_relief,Shaded colour relief,Terrain and hydrology,Terrain,numpy,numpy.multiply,raster,raster,new|export,2,Colour relief with shading
+shaded_colour_relief,Shaded colour relief,Terrain and hydrology,Terrain,numpy,gdaldem color-relief|numpy.sqrt,raster,raster,new|export,2,Colour relief with shading
 terrain_ruggedness_index,Terrain ruggedness index,Terrain and hydrology,Terrain,gdal,gdaldem,raster,raster,new|export,1,Height difference to neighbours
 topographic_position_index,Topographic position index,Terrain and hydrology,Terrain,gdal,gdaldem,raster,raster,new|export,1,Height against the surroundings
 roughness,Roughness,Terrain and hydrology,Terrain,gdal,gdaldem,raster,raster,new|export,1,Largest height difference in a window
 contour_lines,Contour lines,Terrain and hydrology,Terrain,gdal,gdal_contour,raster,vector,new|export,1,Lines of equal height
 contour_polygons,Contour polygons,Terrain and hydrology,Terrain,gdal,gdal_contour,raster,vector,new|export,1,Bands between heights
-profile_curvature,Profile curvature,Terrain and hydrology,Terrain,numpy,numpy.gradient,raster,raster,new|export,2,Curvature along the slope
-plan_curvature,Plan curvature,Terrain and hydrology,Terrain,numpy,numpy.gradient,raster,raster,new|export,2,Curvature across the slope
-vector_ruggedness_measure,Vector ruggedness measure,Terrain and hydrology,Terrain,scipy,scipy.ndimage.uniform_filter,raster,raster,new|export,3,Ruggedness independent of slope
-topographic_position_classes,Topographic position classes,Terrain and hydrology,Terrain,scipy,scipy.ndimage.uniform_filter,raster,raster,new|export,2,"Ridges, slopes and valleys"
-geomorphons,Geomorphons,Terrain and hydrology,Terrain,numpy,numpy.arctan,raster,raster,new|export,3,Ten landform types
-northness_and_eastness,Northness and eastness,Terrain and hydrology,Terrain,numpy,numpy.cos,raster,raster,new|export,3,Aspect as two linear values
-surface_area_ratio,Surface area ratio,Terrain and hydrology,Terrain,numpy,numpy.gradient,raster,raster,new|export,3,True surface against flat area
-hypsometric_curve,Hypsometric curve,Terrain and hydrology,Terrain,numpy,numpy.cumsum,raster|vector,table,new|export,2,Area by elevation
+profile_curvature,Profile curvature,Terrain and hydrology,Terrain,numpy,numpy.where,raster,raster,new|export,2,Curvature along the slope
+plan_curvature,Plan curvature,Terrain and hydrology,Terrain,numpy,numpy.where,raster,raster,new|export,2,Curvature across the slope
+vector_ruggedness_measure,Vector ruggedness measure,Terrain and hydrology,Terrain,numpy,numpy.cumsum,raster,raster,new|export,3,Ruggedness independent of slope
+topographic_position_classes,Topographic position classes,Terrain and hydrology,Terrain,numpy,numpy.cumsum|numpy.select,raster,raster,new|export,2,"Ridges, slopes and valleys"
+geomorphons,Geomorphons,Terrain and hydrology,Terrain,numpy,numpy.fmax|numpy.fmin|numpy.arctan,raster,raster,new|export,3,Ten landform types
+northness_and_eastness,Northness and eastness,Terrain and hydrology,Terrain,numpy,numpy.hypot,raster,raster,new|export,3,Aspect as two linear values
+surface_area_ratio,Surface area ratio,Terrain and hydrology,Terrain,numpy,numpy.sqrt,raster,raster,new|export,3,True surface against flat area
+hypsometric_curve,Hypsometric curve,Terrain and hydrology,Terrain,numpy,numpy.searchsorted|numpy.bincount|numpy.cumsum,raster|vector,table,new|export,2,Area by elevation
 elevation_profile,Elevation profile,Terrain and hydrology,Terrain,scipy,scipy.ndimage.map_coordinates,vector|raster,report,report|export,1,Heights along a line as a chart
-cross_sections,Cross sections,Terrain and hydrology,Terrain,scipy,scipy.ndimage.map_coordinates,vector|raster,table,new|export,2,Heights along transects
-elevation_zones_per_polygon,Elevation zones per polygon,Terrain and hydrology,Terrain,numpy,numpy.digitize,vector|raster,table,new|export,2,Area per height class
-filter_terrain_model,Filter terrain model,Terrain and hydrology,Terrain,scipy,scipy.ndimage.minimum_filter,raster,raster,new|export,2,Removes objects by slope
+cross_sections,Cross sections,Terrain and hydrology,Terrain,numpy,numpy.interp,vector|raster,table,new|export,2,Heights along transects
+elevation_zones_per_polygon,Elevation zones per polygon,Terrain and hydrology,Terrain,numpy,numpy.searchsorted|numpy.bincount,vector|raster,table,new|export,2,Area per height class
+filter_terrain_model,Filter terrain model,Terrain and hydrology,Terrain,numpy,numpy.fmin,raster,raster,new|export,2,Removes objects by slope
 canopy_height_model,Canopy height model,Terrain and hydrology,Terrain,numpy,numpy.subtract,raster|raster,raster,new|export,1,Surface model minus terrain model
-peaks_and_pits,Peaks and pits,Terrain and hydrology,Terrain,scipy,scipy.ndimage.maximum_filter,raster,vector,new|export,2,Highest and lowest local points
-slope_length_factor,Slope length factor,Terrain and hydrology,Terrain,numpy,numpy.power,raster,raster,new|export,3,LS factor for erosion models
+peaks_and_pits,Peaks and pits,Terrain and hydrology,Terrain,numpy,numpy.fmax|numpy.fmin|numpy.bincount,raster,vector,new|export,2,Highest and lowest local points
+slope_length_factor,Slope length factor,Terrain and hydrology,Terrain,numpy,numpy.power,raster|raster,raster,new|export,3,LS factor for erosion models
 viewshed,Viewshed,Terrain and hydrology,Visibility and light,gdal,gdal_viewshed,vector|raster,raster,new|export,1,Area visible from a point
 cumulative_viewshed,Cumulative viewshed,Terrain and hydrology,Visibility and light,gdal,gdal_viewshed,vector|raster,raster,new|export,2,Number of points that see each pixel
 line_of_sight,Line of sight,Terrain and hydrology,Visibility and light,scipy,scipy.ndimage.map_coordinates,vector|raster,vector,new|export,1,Visible and hidden parts of a line
-intervisibility,Intervisibility,Terrain and hydrology,Visibility and light,scipy,scipy.ndimage.map_coordinates,vector|vector|raster,vector,new|export,2,Which points see each other
-visible_area_in_2d,Visible area in 2D,Terrain and hydrology,Visibility and light,sfcgal,CG_Visibility,vector|vector,vector,new|export,2,View limited by walls or buildings
-horizon_angle,Horizon angle,Terrain and hydrology,Visibility and light,numpy,numpy.arctan2,raster,raster,new|export,3,Skyline height in a direction
-sky_view_factor,Sky view factor,Terrain and hydrology,Visibility and light,numpy,numpy.arctan2,raster,raster,new|export,3,Share of visible sky
-terrain_openness,Terrain openness,Terrain and hydrology,Visibility and light,numpy,numpy.arctan2,raster,raster,new|export,3,Exposure above or below the surface
-cast_shadows,Cast shadows,Terrain and hydrology,Visibility and light,numpy,numpy.roll,raster,raster,new|export,2,Shadow for a date and time
-solar_radiation,Solar radiation,Terrain and hydrology,Visibility and light,numpy,numpy.trapezoid,raster,raster,new|export,2,Potential sunlight per day or year
-hours_of_sunlight,Hours of sunlight,Terrain and hydrology,Visibility and light,numpy,numpy.trapezoid,raster,raster,new|export,3,Direct light on a date
+intervisibility,Intervisibility,Terrain and hydrology,Visibility and light,numpy,numpy.maximum.accumulate,vector|vector|raster,vector,new|export,2,Which points see each other
+visible_area_in_2d,Visible area in 2D,Terrain and hydrology,Visibility and light,postgis,ST_UnaryUnion|ST_DumpSegments|numpy.argmin,vector|vector,vector,new|export,2,View limited by walls or buildings
+horizon_angle,Horizon angle,Terrain and hydrology,Visibility and light,numpy,numpy.fmax|numpy.arctan,raster,raster,new|export,3,Skyline height in a direction
+sky_view_factor,Sky view factor,Terrain and hydrology,Visibility and light,numpy,numpy.fmax|numpy.sqrt,raster,raster,new|export,3,Share of visible sky
+terrain_openness,Terrain openness,Terrain and hydrology,Visibility and light,numpy,numpy.fmax|numpy.arctan,raster,raster,new|export,3,Exposure above or below the surface
+cast_shadows,Cast shadows,Terrain and hydrology,Visibility and light,numpy,numpy.fmax,raster,raster,new|export,2,Shadow for a date and time
+solar_radiation,Solar radiation,Terrain and hydrology,Visibility and light,numpy,numpy.fmax|numpy.sqrt,raster,raster,new|export,2,Potential sunlight per day or year
+hours_of_sunlight,Hours of sunlight,Terrain and hydrology,Visibility and light,numpy,numpy.fmax,raster,raster,new|export,3,Direct light on a date
 fill_sinks,Fill sinks,Terrain and hydrology,Hydrology,python,heapq,raster,raster,new|export,1,Removes pits before flow analysis
 breach_depressions,Breach depressions,Terrain and hydrology,Hydrology,python,heapq,raster,raster,new|export,2,Cuts channels through barriers
-identify_sinks,Identify sinks,Terrain and hydrology,Hydrology,scipy,scipy.ndimage.label,raster,raster,new|export,2,Pits with depth and area
+identify_sinks,Identify sinks,Terrain and hydrology,Hydrology,python,heapq|rasterio.features.shapes,raster,vector,new|export,2,"Pits as polygons with depth, area and volume"
 flow_direction_d8,Flow direction (D8),Terrain and hydrology,Hydrology,numpy,numpy.argmax,raster,raster,new|export,1,Steepest way down
 flow_direction_d_infinity,Flow direction (D-infinity),Terrain and hydrology,Hydrology,numpy,numpy.arctan2,raster,raster,new|export,3,Flow at any angle
 flow_accumulation,Flow accumulation,Terrain and hydrology,Hydrology,numpy,numpy.argsort,raster,raster,new|export,1,Upstream area of each pixel
 stream_network,Stream network,Terrain and hydrology,Hydrology,numpy,numpy.where,raster,raster,new|export,1,Streams above an accumulation limit
 stream_order_strahler,Stream order (Strahler),Terrain and hydrology,Hydrology,numpy,numpy.argsort,raster|raster,raster,new|export,1,Hierarchy of streams
-stream_order_shreve,Stream order (Shreve),Terrain and hydrology,Hydrology,numpy,numpy.argsort,raster|raster,raster,new|export,3,Streams by their sources
-stream_links,Stream links,Terrain and hydrology,Hydrology,scipy,scipy.ndimage.label,raster|raster,raster,new|export,2,A number for each stream section
+stream_order_shreve,Stream order (Shreve),Terrain and hydrology,Hydrology,numpy,numpy.add.at,raster|raster,raster,new|export,3,Streams by their sources
+stream_links,Stream links,Terrain and hydrology,Hydrology,numpy,numpy.bincount,raster|raster,raster,new|export,2,A number for each stream section
 streams_to_lines,Streams to lines,Terrain and hydrology,Hydrology,opencv,cv2.ximgproc.thinning,raster|raster,vector,new|export,1,Stream raster as lines
 watershed_from_points,Watershed from points,Terrain and hydrology,Hydrology,numpy,numpy.argsort,raster|vector,raster,new|export,1,Catchment above outlets
 basins,Basins,Terrain and hydrology,Hydrology,scipy,scipy.ndimage.label,raster,raster,new|export,1,All drainage basins
-sub_basins,Sub-basins,Terrain and hydrology,Hydrology,numpy,numpy.argsort,raster|raster,vector,new|export,2,A basin for each stream section
+sub_basins,Sub-basins,Terrain and hydrology,Hydrology,numpy,numpy.bincount|rasterio.features.shapes,raster|raster,vector,new|export,2,A basin for each stream section
 snap_pour_points,Snap pour points,Terrain and hydrology,Hydrology,scipy,scipy.ndimage.maximum_filter,vector|raster,vector,new|export,1,Moves outlets to the main flow
-flow_length,Flow length,Terrain and hydrology,Hydrology,numpy,numpy.argsort,raster,raster,new|export,2,Distance upstream or downstream
-longest_flow_path,Longest flow path,Terrain and hydrology,Hydrology,numpy,numpy.argsort,raster|vector,vector,new|export,2,Longest route to the outlet
+flow_length,Flow length,Terrain and hydrology,Hydrology,numpy,numpy.maximum.at,raster,raster,new|export,2,Distance upstream or downstream
+longest_flow_path,Longest flow path,Terrain and hydrology,Hydrology,numpy,numpy.maximum.at,raster|vector,vector,new|export,2,Longest route to the outlet
 topographic_wetness_index,Topographic wetness index,Terrain and hydrology,Hydrology,numpy,numpy.log,raster|raster,raster,new|export,1,Where water collects
-stream_power_index,Stream power index,Terrain and hydrology,Hydrology,numpy,numpy.log,raster|raster,raster,new|export,2,Erosive force of water
+stream_power_index,Stream power index,Terrain and hydrology,Hydrology,numpy,numpy.tan|numpy.log1p,raster|raster,raster,new|export,2,Erosive force of water
 sediment_transport_index,Sediment transport index,Terrain and hydrology,Hydrology,numpy,numpy.power,raster|raster,raster,new|export,3,Erosion and deposition potential
-height_above_nearest_drainage,Height above nearest drainage,Terrain and hydrology,Hydrology,numpy,numpy.argsort,raster|raster,raster,new|export,2,Height above the stream it drains to
+height_above_nearest_drainage,Height above nearest drainage,Terrain and hydrology,Hydrology,numpy,numpy.where,raster|raster|raster,raster,new|export,2,Height above the stream it drains to
 flood_extent_by_water_level,Flood extent by water level,Terrain and hydrology,Hydrology,scipy,scipy.ndimage.label,raster|vector,vector,new|export,1,Connected area below a level
 flood_depth,Flood depth,Terrain and hydrology,Hydrology,numpy,numpy.subtract,raster|raster,raster,new|export,2,Water depth over terrain
-reservoir_volume_curve,Reservoir volume curve,Terrain and hydrology,Hydrology,numpy,numpy.cumsum,raster|vector,table,new|export,2,Area and volume by level
-burn_streams,Burn streams,Terrain and hydrology,Hydrology,gdal,gdal_rasterize,raster|vector,raster,new|export,2,Lowers terrain along known streams
-trace_downstream,Trace downstream,Terrain and hydrology,Hydrology,numpy,numpy.unravel_index,raster|vector,vector,new|export,2,Path of a raindrop
-soil_loss_rusle,Soil loss (RUSLE),Terrain and hydrology,Hydrology,numpy,numpy.multiply,raster+,raster,new|export,3,Yearly erosion from five factors
-runoff_curve_number,Runoff (curve number),Terrain and hydrology,Hydrology,numpy,numpy.where,raster+,raster,new|export,3,Runoff from rain and soil cover
+reservoir_volume_curve,Reservoir volume curve,Terrain and hydrology,Hydrology,numpy,numpy.searchsorted|numpy.bincount|numpy.cumsum,raster|vector,table,new|export,2,Area and volume by level
+burn_streams,Burn streams,Terrain and hydrology,Hydrology,rasterio,rasterio.features.rasterize,raster|vector,raster,new|export,2,Lowers terrain along known streams
+trace_downstream,Trace downstream,Terrain and hydrology,Hydrology,numpy,numpy.divmod,raster|vector,vector,new|export,2,Path of a raindrop
+soil_loss_rusle,Soil loss (RUSLE),Terrain and hydrology,Hydrology,numpy,numpy.multiply,raster|raster|raster|raster|raster,raster,new|export,3,Yearly erosion from five factors
+runoff_curve_number,Runoff (curve number),Terrain and hydrology,Hydrology,numpy,numpy.where,raster|raster,raster,new|export,3,Runoff from rain and soil cover
 inverse_distance_weighting,Inverse distance weighting,Interpolation and density,Interpolation,gdal,gdal_grid,vector,raster,new|export,1,Nearby points count more
 idw_with_search_radius,IDW with search radius,Interpolation and density,Interpolation,gdal,gdal_grid,vector,raster,new|export,1,Uses only nearest points
 nearest_neighbour_interpolation,Nearest neighbour interpolation,Interpolation and density,Interpolation,gdal,gdal_grid,vector,raster,new|export,1,Value of the closest point
@@ -987,26 +987,26 @@ contours_from_points,Contours from points,Point clouds,Derive,gdal,gdal_contour,
 point_cloud_profile,Point cloud profile,Point clouds,Derive,numpy,numpy.dot,point_cloud|vector,table,new|export,2,Points along a section line
 compare_point_clouds,Compare point clouds,Point clouds,Derive,scipy,scipy.spatial.cKDTree,point_cloud|point_cloud,point_cloud,new|export,2,Distance between two surveys
 building_footprints_from_points,Building footprints from points,Point clouds,Derive,postgis,ST_ConcaveHull,point_cloud,vector,new|export,3,Outlines of roof points
-extrude,Extrude,3D,Solids and surfaces,sfcgal,CG_Extrude,vector,vector,new|export,1,Polygons to blocks by height
+extrude,Extrude,3D,Solids and surfaces,numpy,numpy.cross|ST_GeomFromGeoJSON,vector,vector,new|export,1,Polygons to blocks by height
 extrude_with_roof,Extrude with roof,3D,Solids and surfaces,sfcgal,CG_ExtrudeStraightSkeleton,vector,vector,new|export,2,Building with a hipped roof
-triangulate_surface,Triangulate surface,3D,Solids and surfaces,sfcgal,CG_Tesselate,vector,vector,new|export,2,Surface as triangles
-3d_area,3D area,3D,Solids and surfaces,sfcgal,CG_3DArea,vector,vector,new|in_place|export,2,Area of sloped surfaces
-volume,Volume,3D,Solids and surfaces,sfcgal,CG_Volume,vector,vector,new|in_place|export,2,Volume of closed solids
-make_solid,Make solid,3D,Solids and surfaces,sfcgal,CG_MakeSolid,vector,vector,new|in_place|export,3,Marks a closed surface as a solid
+triangulate_surface,Triangulate surface,3D,Solids and surfaces,postgis,ST_TriangulatePolygon|numpy.cross,vector,vector,new|export,2,Surface as triangles
+3d_area,3D area,3D,Solids and surfaces,postgis,ST_TriangulatePolygon|numpy.cross,vector,vector,new|in_place|export,2,Area of sloped surfaces
+volume,Volume,3D,Solids and surfaces,numpy,numpy.cross,vector,vector,new|in_place|export,2,Volume of closed solids
+make_solid,Make solid,3D,Solids and surfaces,numpy,numpy.cross,vector,vector,new|in_place|export,3,Marks a closed surface as a solid
 3d_intersection,3D intersection,3D,Solids and surfaces,sfcgal,CG_3DIntersection,vector|vector,vector,new|export,3,Shared part of solids
 3d_difference,3D difference,3D,Solids and surfaces,sfcgal,CG_3DDifference,vector|vector,vector,new|export,3,Removes one solid from another
 3d_union,3D union,3D,Solids and surfaces,sfcgal,CG_3DUnion,vector|vector,vector,new|export,3,Joins solids
-check_planar,Check planar,3D,Solids and surfaces,sfcgal,CG_IsPlanar,vector,vector,new|in_place|export,3,Whether a surface is flat
-3d_convex_hull,3D convex hull,3D,Solids and surfaces,sfcgal,CG_3DConvexHull,vector,vector,new|export,3,Solid around 3D points
+check_planar,Check planar,3D,Solids and surfaces,numpy,numpy.linalg.svd,vector,vector,new|in_place|export,3,Whether a surface is flat
+3d_convex_hull,3D convex hull,3D,Solids and surfaces,scipy,scipy.spatial.ConvexHull,vector,vector,new|export,3,Solid around 3D points
 3d_distance,3D distance,3D,3D geometry,postgis,ST_3DDistance,vector|vector,table,new|export,2,Distance including height
 3d_shortest_line,3D shortest line,3D,3D geometry,postgis,ST_3DShortestLine,vector|vector,vector,new|export,3,Shortest connection in space
 3d_within_distance,3D within distance,3D,3D geometry,postgis,ST_3DDWithin,vector|vector,vector,new|export,3,Features close in space
-rotate_in_3d,Rotate in 3D,3D,3D geometry,postgis,ST_RotateX|ST_RotateY|ST_RotateZ,vector,vector,new|in_place|export,3,Rotation around an axis
-3d_centroid,3D centroid,3D,3D geometry,postgis,ST_3DCentroid,vector,vector,new|export,3,Centre in space
-3d_line_interpolation,3D line interpolation,3D,3D geometry,postgis,ST_3DLineInterpolatePoint,vector,vector,new|export,3,Point along a 3D line
-drape_on_triangles,Drape on triangles,3D,3D geometry,postgis,ST_Drape,vector|vector,vector,new|export,3,Heights from a triangulated surface
-building_heights_from_rasters,Building heights from rasters,3D,3D geometry,numpy,numpy.bincount,vector|raster,vector,new|in_place|export,1,Roof minus ground height
-export_3d_model,Export 3D model,3D,3D geometry,postgis,ST_AsX3D,vector,file,export,3,X3D file for viewers
+rotate_in_3d,Rotate in 3D,3D,3D geometry,postgis,ST_Affine,vector,vector,new|in_place|export,3,Rotation around an axis
+3d_centroid,3D centroid,3D,3D geometry,numpy,numpy.linalg.det,vector,vector,new|export,3,Centre in space
+3d_line_interpolation,3D line interpolation,3D,3D geometry,numpy,numpy.interp,vector,vector,new|export,3,Point along a 3D line
+drape_on_triangles,Drape on triangles,3D,3D geometry,numpy,ST_TriangulatePolygon|numpy.interp,vector|vector,vector,new|export,3,Heights from a triangulated surface
+building_heights_from_rasters,Building heights from rasters,3D,3D geometry,numpy,numpy.percentile,vector|raster|raster,vector,new|in_place|export,1,Roof minus ground height
+export_3d_model,Export 3D model,3D,3D geometry,python,struct.pack|json.dumps|xml.etree.ElementTree,vector,file,export,3,"glTF, OBJ, STL or X3D file for viewers"
 reproject_vector,Reproject vector,Projections,Coordinate systems,postgis,ST_Transform,vector,vector,new|in_place|export,1,Converts a layer to another system
 assign_vector_projection,Assign vector projection,Projections,Coordinate systems,postgis,ST_SetSRID,vector,vector,new|in_place|export,1,Corrects a wrong system
 transform_with_pipeline,Transform with pipeline,Projections,Coordinate systems,pyproj,pyproj.transformer.TransformerGroup,vector,vector,new|export,2,A chosen PROJ operation
