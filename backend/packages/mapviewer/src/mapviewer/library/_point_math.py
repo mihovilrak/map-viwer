@@ -28,6 +28,8 @@ Progress = Callable[[float], None]
 _TINY = 1e-6
 """Share of a cell by which a point can be beside a border and still count as on it."""
 _PART = 100_000
+MOST_CORNERS = 1_000_000
+"""Most points that are joined with triangles; this many need about 1 GB."""
 _MOST_PAIRS = 3_000_000_000
 
 
@@ -122,20 +124,61 @@ def surface(known: Numbers, values: Numbers, wanted: Numbers) -> Numbers:
     return result
 
 
+def corners(known: Numbers) -> Numbers:
+    """Return which positions to join with triangles: all, or an even choice of them."""
+    count = len(known)
+    if count <= MOST_CORNERS:
+        return np.arange(count)
+    low, high = known.min(axis=0), known.max(axis=0)
+    size = math.sqrt(max(1e-12, float(np.prod(high - low))) / MOST_CORNERS)
+    chosen = np.arange(count)
+    while len(chosen) > MOST_CORNERS:
+        chosen = first_of_each(keys_of(np.floor((known - low) / size).astype(np.int64)))
+        size *= 1.2
+    return chosen
+
+
 def triangles(known: Numbers, values: Numbers, wanted: Numbers) -> Numbers:
     """Interpolate between points with triangles; NaN outside of all of them."""
-    if len(known) < 3:
+    mesh = mesh_of(known)
+    if mesh is None:
         return np.full(len(wanted), np.nan)
+    chosen, middle, triangulation = mesh
+    find = LinearNDInterpolator(triangulation, values[chosen])
+    wanted = wanted - middle
+    result = np.empty(len(wanted))
+    # The search for a triangle starts at the last one, so near positions come together.
+    for part in np.array_split(_snake(wanted), max(1, len(wanted) // 1_000_000)):
+        result[part] = find(wanted[part])
+    return result
+
+
+def mesh_of(known: Numbers) -> tuple[Numbers, Numbers, Delaunay] | None:
+    """Join positions with triangles.
+
+    Returns:
+        The positions that are used, their middle, which was subtracted, and the
+        triangles; ``None`` if all are on one line.
+    """
+    if len(known) < 3:
+        return None
+    chosen = corners(known)
     middle = known.mean(axis=0)
     try:
-        mesh = Delaunay(known - middle)
+        return chosen, middle, Delaunay(known[chosen] - middle)
     except (QhullError, ValueError):
-        return np.full(len(wanted), np.nan)
-    find = LinearNDInterpolator(mesh, values)
-    result = np.empty(len(wanted))
-    for part in parts(len(wanted)):
-        result[part] = find(wanted[part] - middle)
-    return result
+        return None
+
+
+def _snake(places: Numbers) -> Numbers:
+    """Return an order that goes along strips, one to the east and the next back."""
+    if not len(places):
+        return np.arange(0)
+    low = places.min(axis=0)
+    height = max(1e-12, float(np.ptp(places[:, 1]))) / math.sqrt(len(places)) * 2
+    strip = np.floor((places[:, 1] - low[1]) / height).astype(np.int64)
+    along = np.where(strip % 2, -places[:, 0], places[:, 0])
+    return np.lexsort((along, strip))
 
 
 def disk(radius: int) -> Numbers:
@@ -193,7 +236,8 @@ class Raster:
         if rows * columns > most:
             raise ToolError(
                 f"{rows * columns:,} cells are too many, this tool can use {most:,}."
-                " Choose larger cells, or remove points that are far from all others"
+                " Choose larger cells, or divide the cloud into tiles. Single points"
+                " far from all others also make many cells"
             )
         return cls(
             size,

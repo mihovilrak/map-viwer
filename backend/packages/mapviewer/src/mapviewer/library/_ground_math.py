@@ -10,6 +10,7 @@ import math
 
 import numpy as np
 from scipy import ndimage
+from scipy.spatial import cKDTree
 
 from mapviewer.library._point_math import (
     Numbers,
@@ -23,9 +24,8 @@ from mapviewer.library._point_math import (
     opening,
 )
 
-MOST_CELLS = 25_000_000
+MOST_CELLS = 4_000_000
 """Most cells of the surfaces that the filters use."""
-CLOTH_CELLS = 4_000_000
 
 _LOW_SLOPE = 5.0
 """Slope of a hole that cannot be real, as in the paper about SMRF: 500 %."""
@@ -67,18 +67,11 @@ def smrf(
     current = first
     steps = max(1, math.ceil(window / cell - 1e-9))
     for radius in range(1, steps + 1):
-        progress(0.7 * radius / steps)
+        progress(0.9 * radius / steps)
         opened = opening(current, disk(radius))
         objects |= current - opened > slope * radius * cell
         current = opened
-    if objects.all():
-        objects = np.zeros_like(objects)
-    ground = fill_gaps(np.where(objects, np.nan, first))
-    progress(0.9)
-    steepness = _steepness(ground, cell)
-    height = bilinear(ground, raster.y, raster.x)
-    allowed = distance + scaling * bilinear(steepness, raster.y, raster.x)
-    return np.abs(heights - height) <= allowed
+    return _near_surface(raster, heights, first, objects, distance, scaling)
 
 
 def _steepness(cells: Numbers, size: float) -> Numbers:
@@ -101,34 +94,54 @@ def pmf(
 ) -> Numbers:
     """Find the ground with the progressive morphological filter, Zhang et al. (2003).
 
+    The paper only looks at the lowest point of each cell. Here, the others are ground
+    if they are near the surface through the cells that are left.
+
     Args:
         points: The points.
         cell: Side of a cell.
         window: Widest object to remove.
         slope: Steepest rise of the ground, as a ratio.
-        initial: How far above the surface points can be with the smallest window.
-        most: The same for the largest windows.
+        initial: How much the smallest window can lower the ground, and how far from
+            the surface ground points can be.
+        most: How much the largest windows can lower it.
         progress: Called with the progress.
     """
     raster = Raster.over(points, cell, MOST_CELLS)
     heights = points[:, 2]
-    current = _lowest_surface(raster, heights)
-    first = bilinear(current, raster.y, raster.x)
-    ground = heights - first >= -most
+    first = _lowest_surface(raster, heights)
+    objects = np.isnan(raster.lowest(heights))
     radii = [1]
     while (2 * radii[-1] + 1) * cell < window:
         radii.append(radii[-1] * 2)
-    before = 1
+    current, before = first, 1
     for number, radius in enumerate(radii):
-        progress(number / len(radii))
+        progress(0.9 * number / len(radii))
         width = 2 * radius + 1
         allowed = initial
         if width > 3:
             allowed = min(most, slope * (width - before) * cell + initial)
-        current = opening(current, disk(radius))
-        ground &= heights - bilinear(current, raster.y, raster.x) <= allowed
-        before = width
-    return ground
+        opened = opening(current, disk(radius))
+        objects |= current - opened > allowed
+        current, before = opened, width
+    return _near_surface(raster, heights, first, objects, initial, 0.5)
+
+
+def _near_surface(
+    raster: Raster,
+    heights: Numbers,
+    first: Numbers,
+    objects: Numbers,
+    distance: float,
+    scaling: float,
+) -> Numbers:
+    """Return which points are near a surface through the cells without objects."""
+    if objects.all():
+        objects = np.zeros_like(objects)
+    ground = fill_gaps(np.where(objects, np.nan, first))
+    height = bilinear(ground, raster.y, raster.x)
+    steepness = bilinear(_steepness(ground, raster.size), raster.y, raster.x)
+    return np.abs(heights - height) <= distance + scaling * steepness
 
 
 _SINGLE = (0.0, 0.3, 0.51, 0.657)
@@ -158,7 +171,7 @@ def cloth(
         iterations: Most steps of the simulation.
         progress: Called with the progress.
     """
-    raster = Raster.over(points, cell, CLOTH_CELLS)
+    raster = Raster.over(points, cell, MOST_CELLS)
     floor = -_lowest_surface(raster, points[:, 2])
     height = np.full(floor.shape, floor.max() + 0.05)
     before = height.copy()
@@ -267,55 +280,54 @@ def low_noise(points: Numbers, cell: float, gap: float) -> Numbers:
 
 def trees(
     raster: Raster, canopy: Numbers, minimum: float, spacing: float
-) -> tuple[Numbers, Numbers]:
+) -> tuple[Numbers, int]:
     """Divide a canopy into trees by climbing from each cell to a top.
 
     This is a watershed of the upside-down canopy: water that falls on a cell would run
-    to the top of its tree. Tops with a higher cell within the spacing are no trees of
-    their own and join the one there.
+    to the top of its tree. A top with a higher one within the spacing is no tree of its
+    own and joins the nearest of those.
 
     Args:
         raster: The cells.
         canopy: Height above the ground of each cell, without empty ones.
         minimum: Lowest height of a tree.
-        spacing: Smallest distance between two tops.
+        spacing: Smallest distance between two tops, in metres.
 
     Returns:
         The number of the tree of each cell, from 1 for the highest; 0 without a tree.
-        And the cell of the top of each tree.
+        And the number of trees.
     """
-    # Tiny differences decide between cells with the same height.
     size = canopy.size
-    rank = np.empty(size, np.int64)
-    rank[np.lexsort((-np.arange(size), canopy.ravel()))] = np.arange(size)
-    ranks = rank.reshape(canopy.shape)
-    cell_of = np.argsort(rank)
-
-    def climb(shape: Numbers) -> Numbers:
-        best = ndimage.maximum_filter(ranks, footprint=shape, mode="constant", cval=-1)
-        return cell_of[best.ravel()]
-
-    def follow(goal: Numbers) -> Numbers:
-        while True:
-            further = goal[goal]
-            if (further == goal).all():
-                return goal
-            goal = further
-
-    near = follow(climb(np.ones((3, 3), bool)))
-    radius = max(1, round(spacing / raster.size))
-    top = np.arange(size)
-    tops = np.unique(near)
-    # The highest cell near a top belongs to another tree, or is the top itself.
-    top[tops] = near[climb(disk(radius).astype(bool))[tops]]
-    top = follow(top)
-    owner = top[near]
     heights = canopy.ravel()
-    high = np.unique(owner)
-    high = high[heights[high] >= minimum]
-    high = high[np.argsort(-rank[high])]
+    # The number of a cell decides between cells with the same height.
+    order = np.lexsort((-np.arange(size), heights))
+    rank = np.empty(size, np.int64)
+    rank[order] = np.arange(size)
+    highest = ndimage.maximum_filter(
+        rank.reshape(canopy.shape), size=3, mode="constant", cval=-1
+    )
+    goal = order[highest.ravel()]
+    while True:
+        further = goal[goal]
+        if (further == goal).all():
+            break
+        goal = further
+    tops = np.unique(goal)
+    tops = tops[heights[tops] >= minimum]
+    tops = tops[np.argsort(-rank[tops])]
     numbers = np.zeros(size, np.int64)
-    numbers[high] = np.arange(1, len(high) + 1)
-    found = numbers[owner]
+    if len(tops):
+        places = np.column_stack(np.divmod(tops, raster.columns)) * raster.size
+        near = cKDTree(places).query_ball_point(places, spacing * (1 - 1e-9))
+        own = np.zeros(len(tops), np.int64)
+        for place, others in enumerate(near):
+            higher = [n for n in others if n < place and own[n] == n]
+            own[place] = place
+            if higher:
+                apart = ((places[higher] - places[place]) ** 2).sum(axis=1)
+                own[place] = higher[int(np.argmin(apart))]
+        _, inverse = np.unique(own, return_inverse=True)
+        numbers[tops] = inverse + 1
+    found = numbers[goal]
     found[heights < minimum] = 0
-    return found, high
+    return found, int(numbers.max())

@@ -927,41 +927,41 @@ split_by_field_value,Split by field value,Point clouds,Manage,laspy,numpy.unique
 split_by_return,Split by return,Point clouds,Manage,laspy,laspy.LasWriter,point_cloud,point_cloud+,export,3,"First, last and only returns"
 reproject_point_cloud,Reproject point cloud,Point clouds,Manage,pyproj,pyproj.Transformer,point_cloud,point_cloud,export,1,Changes the coordinate system
 transform_point_cloud,Transform point cloud,Point clouds,Manage,numpy,numpy.matmul,point_cloud,point_cloud,export,2,"Move, rotate or scale by matrix"
-assign_point_values,Assign point values,Point clouds,Manage,pdal,filters.assign,point_cloud,point_cloud,export,2,Sets a field by a condition
+assign_point_values,Assign point values,Point clouds,Manage,numpy,numpy.where,point_cloud,point_cloud,export,2,Sets a field by a value and a condition
 copy_dimension,Copy dimension,Point clouds,Manage,pdal,filters.ferry,point_cloud,point_cloud,export,3,Copies one field to another
 sort_points,Sort points,Point clouds,Manage,pdal,filters.sort,point_cloud,point_cloud,export,3,Order by a field
 sort_points_spatially,Sort points spatially,Point clouds,Manage,pdal,filters.mortonorder,point_cloud,point_cloud,export,3,Faster access by location
 convert_gps_time,Convert GPS time,Point clouds,Manage,laspy,laspy.LasWriter,point_cloud,point_cloud,export,3,Between GPS time standards
 point_cloud_boundary,Point cloud boundary,Point clouds,Manage,pdal,filters.hexbin,point_cloud,vector,new|export,1,Outline of the points
 point_cloud_statistics,Point cloud statistics,Point clouds,Manage,numpy,numpy.mean|numpy.std,point_cloud,report,report|export,1,Summary of each field
-clip_point_cloud,Clip point cloud,Point clouds,Filter and thin,pdal,filters.crop,point_cloud|vector,point_cloud,export,1,Points inside polygons or a box
-filter_by_expression,Filter by expression,Point clouds,Filter and thin,pdal,filters.expression,point_cloud,point_cloud,export,1,Points that meet a condition
-filter_by_class,Filter by class,Point clouds,Filter and thin,pdal,filters.expression,point_cloud,point_cloud,export,1,Keeps chosen classes
-thin_by_distance,Thin by distance,Point clouds,Filter and thin,pdal,filters.sample,point_cloud,point_cloud,export,1,Minimum spacing between points
-thin_by_step,Thin by step,Point clouds,Filter and thin,pdal,filters.decimation,point_cloud,point_cloud,export,1,Keeps every Nth point
-thin_by_grid,Thin by grid,Point clouds,Filter and thin,pdal,filters.griddecimation,point_cloud,point_cloud,export,2,One point per cell
-thin_by_voxel,Thin by voxel,Point clouds,Filter and thin,pdal,filters.voxeldownsize,point_cloud,point_cloud,export,2,One point per cube
-nearest_to_voxel_centroid,Nearest to voxel centroid,Point clouds,Filter and thin,pdal,filters.voxelcentroidnearestneighbor,point_cloud,point_cloud,export,3,Real point per cube
-farthest_point_sampling,Farthest point sampling,Point clouds,Filter and thin,pdal,filters.fps,point_cloud,point_cloud,export,3,Even sample of a set size
-first_or_last_points,First or last points,Point clouds,Filter and thin,pdal,filters.head|filters.tail,point_cloud,point_cloud,export,3,A part of the file
-remove_outliers,Remove outliers,Point clouds,Filter and thin,pdal,filters.outlier,point_cloud,point_cloud,export,1,Marks or drops isolated points
-mark_low_noise,Mark low noise,Point clouds,Filter and thin,pdal,filters.elm,point_cloud,point_cloud,export,2,Points far below the ground
-remove_statistical_extremes,Remove statistical extremes,Point clouds,Filter and thin,pdal,filters.iqr,point_cloud,point_cloud,export,3,Values outside the quartile range
-remove_by_median_deviation,Remove by median deviation,Point clouds,Filter and thin,pdal,filters.mad,point_cloud,point_cloud,export,3,Values far from the median
-filter_by_elevation_raster,Filter by elevation raster,Point clouds,Filter and thin,pdal,filters.dem,point_cloud|raster,point_cloud,export,3,Points near a terrain surface
-classify_ground_smrf,Classify ground (SMRF),Point clouds,Classify,pdal,filters.smrf,point_cloud,point_cloud,export,1,Recommended ground filter
-classify_ground_pmf,Classify ground (PMF),Point clouds,Classify,pdal,filters.pmf,point_cloud,point_cloud,export,2,Morphological ground filter
-classify_ground_cloth,Classify ground (cloth),Point clouds,Classify,pdal,filters.csf,point_cloud,point_cloud,export,2,Cloth simulation ground filter
-classify_ground_skewness,Classify ground (skewness),Point clouds,Classify,pdal,filters.skewnessbalancing,point_cloud,point_cloud,export,3,Ground filter without settings
-height_above_ground,Height above ground,Point clouds,Classify,pdal,filters.hag_nn,point_cloud,point_cloud,export,1,Height from nearest ground points
-height_above_ground_triangles,Height above ground (triangles),Point clouds,Classify,pdal,filters.hag_delaunay,point_cloud,point_cloud,export,2,Height from triangulated ground
-height_above_terrain_raster,Height above terrain raster,Point clouds,Classify,pdal,filters.hag_dem,point_cloud|raster,point_cloud,export,2,Height from an elevation raster
-classify_from_polygons,Classify from polygons,Point clouds,Classify,pdal,filters.overlay,point_cloud|vector,point_cloud,export,2,Copies a value from polygons
-clean_classification,Clean classification,Point clouds,Classify,pdal,filters.neighborclassifier,point_cloud,point_cloud,export,2,Majority vote of neighbours
-segment_trees,Segment trees,Point clouds,Classify,pdal,filters.litree,point_cloud,point_cloud,export,1,Number for each tree
-cluster_points,Cluster points,Point clouds,Classify,pdal,filters.cluster,point_cloud,point_cloud,export,2,Groups by distance
-cluster_points_dbscan,Cluster points (DBSCAN),Point clouds,Classify,pdal,filters.dbscan,point_cloud,point_cloud,export,2,Groups by density
-cluster_points_k_means,Cluster points (k-means),Point clouds,Classify,pdal,filters.lloydkmeans,point_cloud,point_cloud,export,3,A set number of groups
+clip_point_cloud,Clip point cloud,Point clouds,Filter and thin,numpy,numpy.sum,point_cloud|vector,point_cloud,export,1,Points inside polygons or a box
+filter_by_expression,Filter by expression,Point clouds,Filter and thin,numpy,numpy.logical_and,point_cloud,point_cloud,export,1,Points that meet a condition
+filter_by_class,Filter by class,Point clouds,Filter and thin,numpy,numpy.isin,point_cloud,point_cloud,export,1,Keeps chosen classes
+thin_by_distance,Thin by distance,Point clouds,Filter and thin,scipy,scipy.spatial.cKDTree,point_cloud,point_cloud,export,1,Minimum spacing between points
+thin_by_step,Thin by step,Point clouds,Filter and thin,laspy,laspy.LasWriter,point_cloud,point_cloud,export,1,Keeps every Nth point
+thin_by_grid,Thin by grid,Point clouds,Filter and thin,numpy,numpy.lexsort,point_cloud,point_cloud,export,2,One point per cell
+thin_by_voxel,Thin by voxel,Point clouds,Filter and thin,numpy,numpy.unique,point_cloud,point_cloud,export,2,One point per cube
+nearest_to_voxel_centroid,Nearest to voxel centroid,Point clouds,Filter and thin,numpy,numpy.unique,point_cloud,point_cloud,export,3,Real point per cube
+farthest_point_sampling,Farthest point sampling,Point clouds,Filter and thin,numpy,numpy.argmax,point_cloud,point_cloud,export,3,Even sample of a set size
+first_or_last_points,First or last points,Point clouds,Filter and thin,laspy,laspy.LasWriter,point_cloud,point_cloud,export,3,A part of the file
+remove_outliers,Remove outliers,Point clouds,Filter and thin,scipy,scipy.spatial.cKDTree,point_cloud,point_cloud,export,1,Marks or drops isolated points
+mark_low_noise,Mark low noise,Point clouds,Filter and thin,numpy,numpy.lexsort,point_cloud,point_cloud,export,2,Points far below the ground
+remove_statistical_extremes,Remove statistical extremes,Point clouds,Filter and thin,numpy,numpy.percentile,point_cloud,point_cloud,export,3,Values outside the quartile range
+remove_by_median_deviation,Remove by median deviation,Point clouds,Filter and thin,numpy,numpy.median,point_cloud,point_cloud,export,3,Values far from the median
+filter_by_elevation_raster,Filter by elevation raster,Point clouds,Filter and thin,rasterio,rasterio.DatasetReader.read,point_cloud|raster,point_cloud,export,3,Points near a terrain surface
+classify_ground_smrf,Classify ground (SMRF),Point clouds,Classify,opencv,cv2.morphologyEx|scipy.interpolate.LinearNDInterpolator,point_cloud,point_cloud,export,1,Recommended ground filter
+classify_ground_pmf,Classify ground (PMF),Point clouds,Classify,opencv,cv2.morphologyEx|scipy.interpolate.LinearNDInterpolator,point_cloud,point_cloud,export,2,Morphological ground filter
+classify_ground_cloth,Classify ground (cloth),Point clouds,Classify,numpy,numpy.where,point_cloud,point_cloud,export,2,Cloth simulation ground filter
+classify_ground_skewness,Classify ground (skewness),Point clouds,Classify,numpy,numpy.cumsum,point_cloud,point_cloud,export,3,Ground filter without settings
+height_above_ground,Height above ground,Point clouds,Classify,scipy,scipy.spatial.cKDTree,point_cloud,point_cloud,export,1,Height from nearest ground points
+height_above_ground_triangles,Height above ground (triangles),Point clouds,Classify,scipy,scipy.interpolate.LinearNDInterpolator,point_cloud,point_cloud,export,2,Height from triangulated ground
+height_above_terrain_raster,Height above terrain raster,Point clouds,Classify,rasterio,rasterio.DatasetReader.read,point_cloud|raster,point_cloud,export,2,Height from an elevation raster
+classify_from_polygons,Classify from polygons,Point clouds,Classify,numpy,numpy.sum,point_cloud|vector,point_cloud,export,2,Copies a value from polygons
+clean_classification,Clean classification,Point clouds,Classify,scipy,scipy.spatial.cKDTree,point_cloud,point_cloud,export,2,Majority vote of neighbours
+segment_trees,Segment trees,Point clouds,Classify,scipy,scipy.ndimage.maximum_filter,point_cloud,point_cloud,export,1,Number for each tree
+cluster_points,Cluster points,Point clouds,Classify,scipy,scipy.spatial.cKDTree|scipy.sparse.csgraph.connected_components,point_cloud,point_cloud,export,2,Groups by distance
+cluster_points_dbscan,Cluster points (DBSCAN),Point clouds,Classify,scipy,scipy.spatial.cKDTree|scipy.sparse.csgraph.connected_components,point_cloud,point_cloud,export,2,Groups by density
+cluster_points_k_means,Cluster points (k-means),Point clouds,Classify,sklearn,sklearn.cluster.KMeans,point_cloud,point_cloud,export,3,A set number of groups
 normals_and_curvature,Normals and curvature,Point clouds,Point features,pdal,filters.normal,point_cloud,point_cloud,export,2,Surface direction at each point
 covariance_features,Covariance features,Point clouds,Point features,pdal,filters.covariancefeatures,point_cloud,point_cloud,export,3,"Linearity, planarity and scattering"
 coplanar_points,Coplanar points,Point clouds,Point features,pdal,filters.approximatecoplanar,point_cloud,point_cloud,export,2,Likely roofs and walls
