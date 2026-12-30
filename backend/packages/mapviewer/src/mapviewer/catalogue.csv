@@ -296,21 +296,21 @@ k_means_clustering,K-means clustering,Spatial statistics,Clustering,postgis,ST_C
 cluster_by_intersection,Cluster by intersection,Spatial statistics,Clustering,postgis,ST_ClusterIntersectingWin,vector,vector,new|in_place|export,2,Groups connected features
 cluster_within_distance,Cluster within distance,Spatial statistics,Clustering,postgis,ST_ClusterWithinWin,vector,vector,new|in_place|export,1,Groups features closer than a distance
 cluster_by_relation,Cluster by relation,Spatial statistics,Clustering,postgis,ST_ClusterRelateWin,vector,vector,new|in_place|export,3,Groups by a DE-9IM pattern
-minimum_spanning_tree,Minimum spanning tree,Spatial statistics,Clustering,postgis,ST_MinimumSpanningTree,vector,vector,new|export,3,Shortest set of links between features
-hierarchical_clustering,Hierarchical clustering,Spatial statistics,Clustering,scipy,scipy.cluster.hierarchy.linkage,vector,vector,new|in_place|export,2,Cluster tree cut at a level
-k_means_on_attributes,K-means on attributes,Spatial statistics,Clustering,scipy,scipy.cluster.vq.kmeans2,vector,vector,new|in_place|export,2,Groups with similar values
+minimum_spanning_tree,Minimum spanning tree,Spatial statistics,Clustering,scipy,scipy.spatial.Delaunay|scipy.sparse.csgraph.minimum_spanning_tree,vector,vector,new|export,3,Shortest set of links between features
+hierarchical_clustering,Hierarchical clustering,Spatial statistics,Clustering,scipy,scipy.cluster.hierarchy.linkage|scipy.cluster.hierarchy.fcluster,vector,vector,new|in_place|export,2,Cluster tree cut at a level
+k_means_on_attributes,K-means on attributes,Spatial statistics,Clustering,sklearn,sklearn.cluster.KMeans,table,table,new|in_place|export,2,Groups with similar values
 space_time_dbscan,Space-time DBSCAN,Spatial statistics,Clustering,scipy,scipy.spatial.cKDTree,vector,vector,new|in_place|export,3,Clusters in space and time
-collect_events,Collect events,Spatial statistics,Clustering,postgresql,GROUP BY,vector,vector,new|export,2,Counts points at the same place
-ordinary_least_squares,Ordinary least squares,Spatial statistics,Relationships and models,numpy,numpy.linalg.lstsq,vector,vector,new|in_place|export,2,Linear regression with residuals
-geographically_weighted_regression,Geographically weighted regression,Spatial statistics,Relationships and models,numpy,numpy.linalg.lstsq,vector,vector,new|in_place|export,3,Regression that varies in space
+collect_events,Collect events,Spatial statistics,Clustering,postgis,ST_ClusterWithinWin|ST_Centroid,vector,vector,new|export,2,Counts points at the same place
+ordinary_least_squares,Ordinary least squares,Spatial statistics,Relationships and models,numpy,numpy.linalg.qr,table,table,new|in_place|export,2,Linear regression with residuals
+geographically_weighted_regression,Geographically weighted regression,Spatial statistics,Relationships and models,numpy,numpy.linalg.inv,vector,vector,new|in_place|export,3,Regression that varies in space
 trend_surface,Trend surface,Spatial statistics,Relationships and models,numpy,numpy.linalg.lstsq,vector,raster,new|export,2,Polynomial surface through values
 correlation_matrix,Correlation matrix,Spatial statistics,Relationships and models,postgresql,corr|rank,table,table,new|export,1,Correlation between numeric fields
-principal_components_of_fields,Principal components of fields,Spatial statistics,Relationships and models,numpy,numpy.linalg.svd,vector,vector,new|in_place|export,2,Fewer fields with most of the variation
-location_quotient,Location quotient,Spatial statistics,Relationships and models,postgresql,sum,vector,vector,new|in_place|export,3,Local share against the overall share
-diversity_index,Diversity index,Spatial statistics,Relationships and models,scipy,scipy.stats.entropy,vector,vector,new|in_place|export,3,Shannon or Simpson diversity
-gravity_model,Gravity model,Spatial statistics,Relationships and models,numpy,numpy.exp,vector|vector,table,new|export,3,Expected flow between places
-huff_model,Huff model,Spatial statistics,Relationships and models,numpy,numpy.power,vector|vector,vector,new|export,3,Share of customers per store
-weighted_overlay_of_fields,Weighted overlay of fields,Spatial statistics,Relationships and models,numpy,numpy.average,vector,vector,new|in_place|export,2,Suitability score from several fields
+principal_components_of_fields,Principal components of fields,Spatial statistics,Relationships and models,numpy,numpy.linalg.eigh,table,table,new|in_place|export,2,Fewer fields with most of the variation
+location_quotient,Location quotient,Spatial statistics,Relationships and models,numpy,numpy.sum,table,table,new|in_place|export,3,Local share against the overall share
+diversity_index,Diversity index,Spatial statistics,Relationships and models,numpy,numpy.log,table,table,new|in_place|export,3,Shannon or Simpson diversity
+gravity_model,Gravity model,Spatial statistics,Relationships and models,numpy,ST_Distance|numpy.exp,vector|vector,table,new|export,3,Expected flow between places
+huff_model,Huff model,Spatial statistics,Relationships and models,numpy,ST_Distance|numpy.exp,vector|vector,vector,new|export,3,Share of customers per store
+weighted_overlay_of_fields,Weighted overlay of fields,Spatial statistics,Relationships and models,numpy,numpy.matmul,table,table,new|in_place|export,2,Suitability score from several fields
 check_validity,Check validity,Geometry checks and repair,Check,postgis,ST_IsValidDetail,vector,vector,new|export,1,Invalid features with reason and place
 check_self_intersections,Check self-intersections,Geometry checks and repair,Check,postgis,ST_IsSimpleDetail,vector,vector,new|export,1,Lines and rings that cross themselves
 check_overlaps,Check overlaps,Geometry checks and repair,Check,postgis,ST_Overlaps|ST_Intersection,vector,vector,new|export,1,Areas covered by more than one polygon
@@ -988,14 +988,14 @@ point_cloud_profile,Point cloud profile,Point clouds,Derive,numpy,numpy.dot,poin
 compare_point_clouds,Compare point clouds,Point clouds,Derive,scipy,scipy.spatial.cKDTree,point_cloud|point_cloud,point_cloud,export,2,Distance between two surveys
 building_footprints_from_points,Building footprints from points,Point clouds,Derive,rasterio,rasterio.features.shapes|ST_SimplifyPreserveTopology,point_cloud,vector,new|export,3,Outlines of roof points
 extrude,Extrude,3D,Solids and surfaces,numpy,numpy.cross|ST_GeomFromGeoJSON,vector,vector,new|export,1,Polygons to blocks by height
-extrude_with_roof,Extrude with roof,3D,Solids and surfaces,sfcgal,CG_ExtrudeStraightSkeleton,vector,vector,new|export,2,Building with a hipped roof
+extrude_with_roof,Extrude with roof,3D,Solids and surfaces,numpy,numpy.cross|ST_GeomFromGeoJSON,vector,vector,new|export,2,Building with a hipped roof
 triangulate_surface,Triangulate surface,3D,Solids and surfaces,postgis,ST_TriangulatePolygon|numpy.cross,vector,vector,new|export,2,Surface as triangles
 3d_area,3D area,3D,Solids and surfaces,postgis,ST_TriangulatePolygon|numpy.cross,vector,vector,new|in_place|export,2,Area of sloped surfaces
 volume,Volume,3D,Solids and surfaces,numpy,numpy.cross,vector,vector,new|in_place|export,2,Volume of closed solids
 make_solid,Make solid,3D,Solids and surfaces,numpy,numpy.cross,vector,vector,new|in_place|export,3,Marks a closed surface as a solid
-3d_intersection,3D intersection,3D,Solids and surfaces,sfcgal,CG_3DIntersection,vector|vector,vector,new|export,3,Shared part of solids
-3d_difference,3D difference,3D,Solids and surfaces,sfcgal,CG_3DDifference,vector|vector,vector,new|export,3,Removes one solid from another
-3d_union,3D union,3D,Solids and surfaces,sfcgal,CG_3DUnion,vector|vector,vector,new|export,3,Joins solids
+3d_intersection,3D intersection,3D,Solids and surfaces,numpy,ST_Polygonize|numpy.arctan2,vector|vector,vector,new|export,3,Shared part of solids
+3d_difference,3D difference,3D,Solids and surfaces,numpy,ST_Polygonize|numpy.arctan2,vector|vector,vector,new|export,3,Removes one solid from another
+3d_union,3D union,3D,Solids and surfaces,numpy,ST_Polygonize|numpy.arctan2,vector|vector,vector,new|export,3,Joins solids
 check_planar,Check planar,3D,Solids and surfaces,numpy,numpy.linalg.svd,vector,vector,new|in_place|export,3,Whether a surface is flat
 3d_convex_hull,3D convex hull,3D,Solids and surfaces,scipy,scipy.spatial.ConvexHull,vector,vector,new|export,3,Solid around 3D points
 3d_distance,3D distance,3D,3D geometry,postgis,ST_3DDistance,vector|vector,table,new|export,2,Distance including height

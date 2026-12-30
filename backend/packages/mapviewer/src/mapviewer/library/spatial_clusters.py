@@ -36,6 +36,7 @@ def _add_clusters(
     function: sql.Composable,
     *,
     centres: bool = False,
+    metric: bool = True,
 ) -> tuple[Table, int]:
     """Write the number and size of the cluster of each feature to new fields.
 
@@ -47,12 +48,14 @@ def _add_clusters(
         layer: The layer.
         function: Window function on ``s.geom``, which is in metres.
         centres: Use the centre of features instead of their shape.
+        metric: Whether the function needs metres; otherwise shapes stay as they are.
 
     Returns:
         The result and the number of clusters.
     """
     ws = Workspace.of(context)
-    shape = transformed(sql.SQL("a.geom"), layer.srid, metric_of(context, layer))
+    system = metric_of(context, layer) if metric else layer.srid
+    shape = transformed(sql.SQL("a.geom"), layer.srid, system)
     if centres:
         shape = sql.SQL("ST_Centroid({})").format(shape)
     attributes, names = ws.attributes(layer, "a")

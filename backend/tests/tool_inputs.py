@@ -428,6 +428,10 @@ FIELDS: dict[str, str] = {
     "width_field": "length",
     "height_field": "length",
     "amount_field": "whole",
+    "origin_field": "whole",
+    "destination_field": "whole",
+    "customers_field": "whole",
+    "store_field": "whole",
     "count_field": "whole",
     "label_field": "grp",
     "text_field": "name",
@@ -905,6 +909,15 @@ SETTINGS: dict[str, dict[str, Any]] = {
         )
     },
     "getis_ord_general_g": {"neighbours": 3, "field": "{whole}"},
+    "space_time_dbscan": {"distance": 200, "time_distance": 60, "minimum_features": 2},
+    "hierarchical_clustering": {"clusters": 3},
+    "k_means_on_attributes": {"clusters": 3},
+    "ordinary_least_squares": {"field": "{whole}", "fields": "{num:q}"},
+    "geographically_weighted_regression": {"field": "{whole}", "fields": "{num:q}"},
+    "principal_components_of_fields": {"fields": "{num:q}, {whole:q}"},
+    "location_quotient": {"field": "{whole}", "total_field": "{id}"},
+    "diversity_index": {"fields": "{whole:q}, {id:q}"},
+    "weighted_overlay_of_fields": {"weights": "{whole:q}=2; {num:q}=-1"},
 }
 
 PICTURE, DRAWING = {"raster": "picture"}, {"raster": "drawing"}
@@ -1093,6 +1106,11 @@ INPUTS: dict[str, dict[str, str]] = {
     "3d_line_interpolation": {"layer": "lines"},
     "linear_directional_mean": {"layer": "lines"},
     "directional_histogram": {"layer": "lines"},
+    "huff_model": {"customers": "polygons", "stores": "points"},
+    **{
+        tool: {"layer": "solids", "overlay": "solids"}
+        for tool in ("3d_intersection", "3d_difference", "3d_union")
+    },
 }
 
 PORTS: dict[tuple[str, str], str] = {
@@ -1173,6 +1191,7 @@ TOGETHER: dict[tuple[str | None, str, Any], dict[str, Any]] = {
             "bivariate_morans_i",
         )
     },
+    ("cluster_by_relation", "relation", "own pattern"): {"pattern": "T********"},
 }
 """Settings that a choice of another setting needs, by tool, setting and value."""
 
@@ -1422,6 +1441,9 @@ NO_EFFECT: dict[tuple[str, str], str] = {
     ("align_point_clouds_cpd", "reach"): "only used to deform",
     ("remove_outliers", "radius"): "only used with another method",
     ("segment_trees", "spacing"): "there is one tree",
+    ("cluster_by_relation", "pattern"): "only used with another choice",
+    ("hierarchical_clustering", "fields"): "only used with another choice",
+    ("hierarchical_clustering", "method"): "there are only a few features",
 }
 """Settings that change nothing with the test data, and why. The tests of the tool have
 to show what they do."""
