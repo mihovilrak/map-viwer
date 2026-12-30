@@ -188,6 +188,24 @@ def short_names(names: Sequence[str]) -> dict[str, str]:
 # --- writing
 
 
+def ogr_options(ws: Workspace, format_: str, data: Table) -> list[str]:
+    """Return the options for ``ogr2ogr`` to write a whole table.
+
+    FlatGeobuf cannot have an index if there are features without a geometry.
+    """
+    options = [*OGR_OPTIONS[format_]]
+    if format_ == "fgb" and isinstance(data, Vector):
+        with ws.connection() as conn:
+            row = conn.execute(
+                sql.SQL(
+                    "SELECT EXISTS (SELECT FROM {} AS t WHERE geom IS NULL)"
+                ).format(ws.relation(data))
+            ).fetchone()
+        if row and row[0]:
+            options += ["-lco", "SPATIAL_INDEX=NO"]
+    return options
+
+
 def save_shapefile(
     ws: Workspace,
     context: RunContext,
@@ -249,9 +267,23 @@ def save_dxf(
 
 
 def save_excel(
-    ws: Workspace, context: RunContext, data: Table, dest: Path, sheet: str
+    ws: Workspace,
+    context: RunContext,
+    data: Table,
+    dest: Path,
+    sheet: str,
+    *,
+    driver: str = "XLSX",
 ) -> None:
     """Write the attributes of a table to a sheet of a new workbook.
+
+    Args:
+        ws: Where the table is.
+        context: Gets the warnings.
+        data: All its rows are written.
+        dest: The file.
+        sheet: Name of the sheet; long ones are cut.
+        driver: ``XLSX`` for Excel or ``ODS`` for OpenDocument.
 
     Raises:
         ToolError: If there are too many rows.
@@ -260,9 +292,7 @@ def save_excel(
     with ws.connection() as conn:
         row = conn.execute(sql.SQL("SELECT count(*) FROM {}").format(source)).fetchone()
     if row and row[0] > EXCEL_ROWS:
-        raise ToolError(
-            f"An Excel sheet holds at most {EXCEL_ROWS:,} rows; export as CSV"
-        )
+        raise ToolError(f"A sheet holds at most {EXCEL_ROWS:,} rows; export as CSV")
     names: list[sql.Composable] = [sql.Identifier("fid")]
     for column in ws.columns(data):
         name = sql.Identifier(column.name)
@@ -276,7 +306,7 @@ def save_excel(
         sql.SQL(", ").join(names), source
     )
     name = sheet[:_SHEET_NAME].strip() or "Sheet1"
-    ws.write_ogr(data, dest, ["-f", "XLSX", "-nln", name], context, query=query)
+    ws.write_ogr(data, dest, ["-f", driver, "-nln", name], context, query=query)
 
 
 def position(
