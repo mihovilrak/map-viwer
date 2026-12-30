@@ -55,12 +55,12 @@ uv run tools/make_sample_data.py
 
 ## make_cog.sh
 
-Converts a raster to a Cloud Optimized GeoTIFF in EPSG:3857 with the same GDAL
+Converts a raster to a Cloud Optimized GeoTIFF with the same GDAL
 options the backend uses. Uploading through the API already does this; the
 script is for preparing files by hand. Needs GDAL.
 
 ```bash
-./tools/make_cog.sh input.tif output_cog.tif [resampling]   # default bilinear; "near" for categorical data
+./tools/make_cog.sh input.tif output_cog.tif
 ```
 
 ## ingest_vector.sh

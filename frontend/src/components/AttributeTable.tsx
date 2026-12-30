@@ -1,6 +1,6 @@
 /**
- * Attribute table dock: a QGIS-like table of one vector layer's features
- * with sorting, filtering, selection, field tools, cell editing and export. Rows are loaded in
+ * Attribute table dock: a QGIS-like table of the features of one vector
+ * layer, or of the rows of a table without geometry, with sorting, filtering, selection, field tools, cell editing and export. Rows are loaded in
  * pages while scrolling.
  *
  * @module
@@ -716,12 +716,14 @@ export function AttributeTable(props: AttributeTableProps) {
             toTop();
           }}
         />
-        <ToolButton
-          icon="zoomLayer"
-          label="Zoom to selection"
-          disabled={busy || none}
-          onClick={() => void zoomToSelection()}
-        />
+        {layer.provider !== "table" && (
+          <ToolButton
+            icon="zoomLayer"
+            label="Zoom to selection"
+            disabled={busy || none}
+            onClick={() => void zoomToSelection()}
+          />
+        )}
         <span class="toolbar-separator" />
         <ToolButton
           icon="filter"
@@ -863,7 +865,9 @@ export function AttributeTable(props: AttributeTableProps) {
         {view?.matched === 0 && !loading && (
           <p class="table-message hint">
             {view.total === 0
-              ? "This layer has no features."
+              ? layer.provider === "table"
+                ? "This table has no rows."
+                : "This layer has no features."
               : onlySelected && none
                 ? "No features are selected."
                 : "No rows match."}

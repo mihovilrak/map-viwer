@@ -78,6 +78,7 @@ textarea {
 
 .app {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: var(--header-h) minmax(0, 1fr) var(--status-h);
   height: 100%;
 }
@@ -185,6 +186,12 @@ textarea {
   cursor: default;
 }
 
+.button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: #a9c7f7;
+  color: var(--accent-strong);
+}
+
 .button-primary {
   background: var(--accent);
   border-color: var(--accent);
@@ -258,10 +265,27 @@ textarea {
   border-right: 1px solid var(--border);
 }
 
-.identify-panel {
-  width: 320px;
+/* Tools and identify results share one column, one above the other. */
+.right-docks {
+  display: flex;
   flex: none;
+  flex-direction: column;
+  width: 320px;
+  min-height: 0;
+  background: var(--panel);
   border-left: 1px solid var(--border);
+}
+
+.right-docks > .panel {
+  flex: 1;
+}
+
+.right-docks > .panel + .panel {
+  border-top: 1px solid var(--border-strong);
+}
+
+.right-docks > .tools-panel:not(:last-child) {
+  flex: 2;
 }
 
 .panel-header {
@@ -385,6 +409,11 @@ textarea {
 
 .tree-caret.open {
   transform: rotate(90deg);
+}
+
+.tree-check-spacer {
+  flex: none;
+  width: 14px;
 }
 
 .tree-check {
@@ -1347,18 +1376,44 @@ textarea {
   overflow-wrap: anywhere;
 }
 
-@media (width <= 760px) {
-  .layers-panel {
-    width: 230px;
+/* Without room for a column of their own, the docks lie over the map. */
+@media (width <= 960px) {
+  /* Only the icon; the text stays for screen readers. */
+  .app-header .button-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
-  .identify-panel {
+  .app-header > .button {
+    flex: none;
+  }
+
+  .right-docks {
     position: absolute;
     right: 0;
     top: var(--header-h);
     bottom: var(--status-h);
     z-index: 4;
+    max-width: 100%;
     box-shadow: var(--shadow);
+  }
+}
+
+@media (width <= 760px) {
+  .app-header .map-toolbar {
+    min-width: 0;
+    overflow-x: auto;
+  }
+
+  .app-header .tool-button {
+    flex: none;
+  }
+
+  .layers-panel {
+    width: 230px;
   }
 
   .brand h1,
@@ -1535,4 +1590,560 @@ textarea {
   flex: none;
   margin-left: auto;
   color: var(--accent);
+}
+
+/* ----------------------------------------------------------- tools panel */
+
+.tools-search {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tools-search input[type="search"] {
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  background: var(--panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+}
+
+.tools-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 8px;
+}
+
+.tools-filter label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tools-message {
+  padding: 8px 12px;
+}
+
+.tools-row {
+  cursor: pointer;
+}
+
+.tools-row:focus-visible {
+  outline-offset: -2px;
+}
+
+.tools-category .tree-name {
+  font-weight: 600;
+}
+
+.tools-group {
+  padding-left: 20px;
+}
+
+.tools-tool {
+  padding-left: 26px;
+}
+
+.tools-tool[aria-level="3"] {
+  padding-left: 42px;
+}
+
+.tools-tool.tools-found {
+  height: 40px;
+  padding-left: 12px;
+}
+
+.tools-found small {
+  display: block;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+}
+
+.tools-planned {
+  color: var(--muted);
+  cursor: default;
+}
+
+.tools-planned .icon {
+  opacity: 0.5;
+}
+
+.tools-runs {
+  flex: none;
+  max-height: 35%;
+  overflow: auto;
+  border-top: 1px solid var(--border);
+}
+
+.tools-runs h3 {
+  margin: 0;
+  padding: 6px 12px 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.tools-runs ul {
+  margin: 0;
+  padding: 0 4px 4px;
+  list-style: none;
+}
+
+.run-failed > .icon,
+span.run-failed {
+  color: var(--danger);
+}
+
+.run-completed > .icon,
+span.run-completed {
+  color: #1a7f37;
+}
+
+/* ----------------------------------------------------------- tool dialog */
+
+.tool-dialog {
+  width: 680px;
+  height: min(640px, 100%);
+}
+
+.tool-dialog form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.tool-dialog .modal-body {
+  flex: 1;
+}
+
+.tool-dialog h3 {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+
+.tool-tabs {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 0 12px;
+  background: var(--panel-alt);
+  border-bottom: 1px solid var(--border);
+}
+
+.tool-tabs button {
+  padding: 8px 12px 6px;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+
+.tool-tabs button:hover {
+  background: var(--row-hover);
+}
+
+.tool-tabs button.active {
+  border-bottom-color: var(--accent);
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+.tool-tabs button:focus-visible {
+  outline-offset: -2px;
+}
+
+.tool-grid {
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: start;
+}
+
+.tool-grid > label,
+.tool-label {
+  padding-top: 5px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.tool-control {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tool-control > input[type="text"],
+.tool-control > select {
+  width: 100%;
+}
+
+.tool-control input[aria-invalid="true"],
+.tool-control select[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.tool-control .check-row,
+.tool-output .check-row {
+  color: var(--text);
+}
+
+.tool-check {
+  grid-column: 2;
+}
+
+.tool-source {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tool-source > select,
+.tool-source > input[type="text"] {
+  flex: 1;
+  width: 0;
+}
+
+.tool-source > .tool-button {
+  width: 28px;
+  height: 28px;
+}
+
+.tool-control .button {
+  height: 28px;
+  padding: 0 10px;
+}
+
+.tool-sources {
+  display: grid;
+  gap: 4px;
+  max-height: 180px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.tool-sources li {
+  display: grid;
+  gap: 2px;
+  padding: 2px 4px 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.tool-extent {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.tool-extent label {
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.tool-extent input {
+  width: 100%;
+}
+
+.tool-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tool-output {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 12px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.tool-output legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+
+.tool-output .form-grid {
+  grid-template-columns: 137px minmax(0, 1fr);
+}
+
+.radio-column {
+  display: grid;
+  gap: 6px;
+}
+
+.run-state {
+  display: grid;
+  flex: none;
+  gap: 4px;
+  max-height: 40%;
+  padding: 10px 16px;
+  overflow: auto;
+  border-bottom: 1px solid var(--border);
+}
+
+.run-log {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 6px 0;
+  overflow: auto;
+  background: var(--panel-alt);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.run-log ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.run-log li {
+  display: grid;
+  grid-template-columns: 60px 52px minmax(0, 1fr);
+  gap: 6px;
+  padding: 1px 10px;
+}
+
+.run-log time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.log-level {
+  color: var(--muted);
+}
+
+.log-text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.log-warning .log-level {
+  color: #8a5a00;
+  font-weight: 600;
+}
+
+.log-error .log-level,
+.log-error .log-text {
+  color: var(--danger);
+}
+
+.log-error .log-level {
+  font-weight: 600;
+}
+
+.run-results,
+.report {
+  display: grid;
+  gap: 16px;
+}
+
+.run-results ul,
+.run-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.run-items li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  padding: 4px 0;
+  border-top: 1px solid #edf0f4;
+}
+
+.run-items .form-error {
+  flex-basis: 100%;
+}
+
+.run-results a {
+  color: var(--accent-strong);
+}
+
+.info-row {
+  display: contents;
+}
+
+.tool-help p,
+.tool-help ul,
+.tool-help dl {
+  margin: 0 0 12px;
+}
+
+.tool-help ul {
+  padding-left: 20px;
+}
+
+/* --------------------------------------------------------------- reports */
+
+.report-chart {
+  --chart-1: #257de0;
+  --chart-2: #f47230;
+  --chart-3: #00b894;
+  --chart-4: #f2a600;
+  --chart-5: #ee7fac;
+  --chart-6: #008a17;
+  --chart-7: #6a4ce2;
+  --chart-8: #ec4647;
+}
+
+.report-table,
+.report-chart {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+
+.report-table figcaption,
+.report-chart figcaption {
+  font-weight: 600;
+}
+
+.report-scroll {
+  max-height: 260px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.report-scroll .attr-table th {
+  position: sticky;
+  top: 0;
+  width: auto;
+  background: var(--panel-alt);
+  border-top: 0;
+}
+
+.attr-table td.number {
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 12px;
+}
+
+.chart-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chart-key {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.chart-key-line {
+  height: 3px;
+}
+
+.chart-key-scatter {
+  border-radius: 50%;
+}
+
+.chart-plot {
+  position: relative;
+}
+
+.chart-plot svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.chart-plot text {
+  fill: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-grid,
+.chart-base,
+.chart-cursor {
+  stroke: #e4e9ef;
+}
+
+.chart-base,
+.chart-cursor {
+  stroke: var(--border-strong);
+}
+
+.chart-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.chart-dots circle {
+  stroke: var(--panel);
+  stroke-width: 2;
+}
+
+.chart-tip {
+  position: absolute;
+  top: 6px;
+  display: grid;
+  gap: 2px;
+  max-width: 45%;
+  margin-left: 10px;
+  padding: 6px 10px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  box-shadow: var(--shadow);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.chart-tip.left {
+  margin-left: -10px;
+  transform: translateX(-100%);
+}
+
+.chart-tip > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (width <= 560px) {
+  .chart-plot text {
+    font-size: 15px;
+  }
+
+  .tool-grid,
+  .tool-output .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tool-check {
+    grid-column: 1;
+  }
+
+  .tool-extent {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

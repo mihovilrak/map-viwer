@@ -12,6 +12,13 @@ import { vi } from "vitest";
 import type { LayerField, LayerMetadata, RowsPage, RowsQuery } from "../api";
 import type { FeatureState } from "../edit/session";
 import type { MapCallbacks } from "../map/MapController";
+import type {
+  ToolDescription,
+  ToolParam,
+  ToolPort,
+  ToolRun,
+  ToolSummary,
+} from "../toolsApi";
 
 /** Spies shared by every mocked `MapController` instance. */
 export const controllerSpies = {
@@ -22,6 +29,7 @@ export const controllerSpies = {
   zoomToExtent: vi.fn(),
   zoomToLayer: vi.fn(),
   zoomFull: vi.fn(),
+  getExtent: vi.fn(() => [100, 200, 300.123, 400]),
   setScale: vi.fn(),
   getView: vi.fn(() => ({ center: [0, 0] as [number, number], zoom: 5 })),
   back: vi.fn(),
@@ -237,3 +245,111 @@ export const postsTo = (path: string): Record<string, unknown>[] =>
   axiosSpies.post.mock.calls
     .filter(([url]) => String(url).endsWith(`/${path}`))
     .map(([, body]) => body as Record<string, unknown>);
+
+/** A table without geometry. */
+export const tableLayer: LayerMetadata = {
+  id: "t1",
+  name: "population",
+  source: "population.csv",
+  provider: "table",
+  geom_type: null,
+  srid: null,
+  bbox: null,
+  bbox_lonlat: null,
+  created_at: "2026-01-03T00:00:00Z",
+  data_version: 1,
+};
+
+/** Build an input or output of a tool. */
+export const toolPort = (
+  name: string,
+  type: ToolPort["type"],
+  extra: Partial<ToolPort> = {},
+): ToolPort => ({
+  name,
+  type,
+  many: false,
+  optional: false,
+  help: "",
+  follows: "",
+  ...extra,
+});
+
+/** Build a setting of a tool. */
+export const toolParam = (
+  name: string,
+  kind: ToolParam["kind"],
+  extra: Partial<ToolParam> = {},
+): ToolParam => ({
+  name,
+  kind,
+  default: null,
+  required: false,
+  choices: [],
+  minimum: null,
+  maximum: null,
+  help: "",
+  ...extra,
+});
+
+/** A tool with one vector input and settings of common kinds. */
+export const bufferTool: ToolDescription = {
+  id: "buffer",
+  name: "Buffer",
+  category: "Vector geometry",
+  group: "Shape and outline",
+  description: "Area within a distance of each feature",
+  engine: "postgis",
+  functions: ["ST_Buffer"],
+  help: "Create the area within a distance.\n\n- Distances are metres.",
+  inputs: [toolPort("layer", "vector", { help: "Layer to process" })],
+  outputs: [toolPort("result", "vector")],
+  params: [
+    toolParam("distance", "number", { required: true, help: "Metres" }),
+    toolParam("segments", "integer", { default: 8, minimum: 1, maximum: 100 }),
+    toolParam("cap", "choice", {
+      default: "round",
+      choices: ["round", "flat"],
+    }),
+    toolParam("dissolve", "boolean", { default: false }),
+  ],
+  delivery: ["new", "in_place", "export"],
+  formats: [
+    { id: "gpkg", name: "GeoPackage", types: ["vector"] },
+    { id: "geojson", name: "GeoJSON", types: ["vector"] },
+  ],
+};
+
+/** Build an entry of the catalogue. */
+export const toolSummary = (
+  name: string,
+  extra: Partial<ToolSummary> = {},
+): ToolSummary => ({
+  id: name.toLowerCase().replaceAll(" ", "_"),
+  name,
+  category: "Vector geometry",
+  group: "Shape and outline",
+  description: "",
+  stage: 1,
+  available: true,
+  ...extra,
+});
+
+/** Build a run; it is still processing unless said otherwise. */
+export const toolRun = (extra: Partial<ToolRun> = {}): ToolRun => ({
+  id: "run1",
+  tool: "buffer",
+  name: "Buffer",
+  status: "processing",
+  progress: 0.4,
+  log: [],
+  error: null,
+  layers: [],
+  files: [],
+  reports: [],
+  selections: [],
+  items: [],
+  created_at: "2026-01-01T00:00:00Z",
+  updated_at: "2026-01-01T00:00:00Z",
+  ...extra,
+});

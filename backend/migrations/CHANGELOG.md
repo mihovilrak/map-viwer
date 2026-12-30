@@ -4,6 +4,9 @@ This file documents all database schema changes made through Alembic migrations.
 
 ## Migration History
 
+Layers in their own coordinate system (2026-12-28) needed no migration:
+`layers.srid` already exists, and layers ingested earlier stay in EPSG:3857.
+
 Geometry editing and new empty layers (2026-12-24) needed no migration: they use
 the existing `layers.bbox_*` columns (empty for a layer without features) and
 `layers.data_version`.
@@ -104,6 +107,6 @@ uv run alembic current
 
 ## Notes
 
-- All geometries stored in PostGIS must be in EPSG:3857 (Web Mercator)
+- Geometries are stored in the coordinate system of their source (`layers.srid`); `bbox_*` is in EPSG:3857
 - Alembic owns the schema: run `uv run alembic upgrade head` before starting the API (the Docker entrypoint does this). The app never creates tables itself, except per-layer `layer_data.vec_*` tables written by `ogr2ogr`
 - Migrations use raw SQL since the project doesn't use SQLAlchemy ORM models

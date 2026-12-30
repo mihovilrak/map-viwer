@@ -1,4 +1,4 @@
-"""Attribute table of vector layers: query, select, edit fields, calculate.
+"""Attribute table of layers and tables: query, select, edit fields, calculate.
 
 Works on the per-layer tables in ``layer_data``. Every change also bumps
 ``layers.data_version`` in the same transaction, so clients can tell that
@@ -34,6 +34,7 @@ from app.services.layer_tables import (
     check_value,
     errors,
     read_fields,
+    set_timeout,
 )
 
 _SPOOL_BYTES = 8 * 1024 * 1024
@@ -193,7 +194,9 @@ def query_rows(pool: ConnectionPool, table: str, query: RowQuery) -> RowPage:
     return RowPage(total, matched, fields, [(r[0], list(r[1:])) for r in rows])
 
 
-def export_csv(pool: ConnectionPool, table: str, query: RowQuery) -> IO[bytes]:
+def export_csv(
+    pool: ConnectionPool, table: str, query: RowQuery, *, timeout: float | None = None
+) -> IO[bytes]:
     """Write rows of the attribute table to a temporary CSV file.
 
     The file is UTF-8 with a byte order mark, which spreadsheets need to read
@@ -204,6 +207,7 @@ def export_csv(pool: ConnectionPool, table: str, query: RowQuery) -> IO[bytes]:
         pool: Database connection pool.
         table: Table name in the ``layer_data`` schema.
         query: Filter and order; the page (offset and limit) is ignored.
+        timeout: Seconds it may take, if not the usual limit of a request.
 
     Returns:
         The file, positioned at its start. The caller closes it.
@@ -215,6 +219,8 @@ def export_csv(pool: ConnectionPool, table: str, query: RowQuery) -> IO[bytes]:
     file = tempfile.SpooledTemporaryFile(max_size=_SPOOL_BYTES)  # noqa: SIM115
     try:
         with errors(), pool.connection() as conn, conn.cursor() as cur:
+            if timeout is not None:
+                set_timeout(conn, timeout)
             fields = read_fields(conn, table)
             where, order, params = _where_order(_kinds(fields), query)
             columns = [sql.SQL("{}.fid").format(identifier(ROW_ALIAS))]
@@ -305,7 +311,8 @@ def selection_bbox(
     """
     query = sql.SQL(
         "SELECT ST_XMin(e), ST_YMin(e), ST_XMax(e), ST_YMax(e) FROM"
-        " (SELECT ST_Extent(geom) AS e FROM {} WHERE fid = ANY(%s::bigint[])) AS s"
+        " (SELECT ST_Extent(ST_Transform(geom, 3857)) AS e"
+        " FROM {} WHERE fid = ANY(%s::bigint[])) AS s"
     ).format(identifier(SCHEMA, table))
     with errors(), pool.connection() as conn:
         row = conn.execute(query, (list(fids),)).fetchone()

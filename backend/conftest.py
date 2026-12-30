@@ -12,12 +12,19 @@ from __future__ import annotations
 
 import os
 import shutil
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator, Iterator
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
+from urllib.parse import urlsplit
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
+from mapviewer import RunContext, Table, Vector
+from mapviewer.postgis import Workspace
+from psycopg import sql
+from psycopg.conninfo import conninfo_to_dict
 from psycopg_pool import ConnectionPool
 
 from app import main
@@ -158,14 +165,37 @@ def _migrate(url: str) -> None:
     command.upgrade(cfg, "head")
 
 
+@contextmanager
+def _own_database(url: str) -> Generator[str]:
+    """Give each process of ``pytest -n`` a database of its own.
+
+    Tests check that nothing is left behind, so they cannot share one. Containers are
+    started for each process anyway.
+    """
+    worker = os.environ.get("PYTEST_XDIST_WORKER")
+    if worker is None:
+        yield url
+        return
+    name = f"{conninfo_to_dict(url)['dbname']}_{worker}"
+    drop = sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(
+        sql.Identifier(name)
+    )
+    with psycopg.connect(url, autocommit=True) as conn:
+        conn.execute(drop)
+        conn.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
+        yield urlsplit(url)._replace(path=f"/{name}").geturl()
+        conn.execute(drop)
+
+
 @pytest.fixture(scope="session")
 def postgis_url() -> Iterator[str]:
     """Yield a migrated PostGIS URL (``TEST_DATABASE_URL`` or a container)."""
     if not HAS_GDAL:
         pytest.skip("GDAL CLI tools not found")
     if external := os.environ.get("TEST_DATABASE_URL"):
-        _migrate(external)
-        yield external
+        with _own_database(external) as url:
+            _migrate(url)
+            yield url
         return
     try:
         from testcontainers.community.postgres import PostgresContainer
@@ -225,3 +255,65 @@ def pg_client(
     app.dependency_overrides[config.get_settings] = lambda: pg_settings
     yield TestClient(app)
     app.dependency_overrides.clear()
+
+
+# --- tools -------------------------------------------------------------------
+
+
+@pytest.fixture
+def workspace(pg_pool: ConnectionPool, tmp_path: Path) -> Iterator[Workspace]:
+    """Workspace of the GIS tools; its tables are removed after the test."""
+    ws = Workspace(pg_pool, tmp_path)
+    yield ws
+    ws.cleanup()
+
+
+@pytest.fixture
+def context(workspace: Workspace) -> RunContext:
+    """Context to run tools in: ``tools.buffer(layer, distance=1, context=context)``."""
+    return RunContext(resources={"workspace": workspace})
+
+
+@pytest.fixture
+def make_vector(workspace: Workspace) -> Callable[..., Vector]:
+    """Create a layer from WKT, with the fields ``name`` (f1, f2...) and ``value``."""
+
+    def _make(*wkt: str, srid: int = 3765, name: str = "layer") -> Vector:
+        rows = sql.SQL(", ").join(
+            sql.SQL("({}, {}, {}::double precision)").format(
+                sql.Literal(text), sql.Literal(f"f{i}"), sql.Literal(i)
+            )
+            for i, text in enumerate(wkt, 1)
+        )
+        return workspace.create_vector(
+            sql.SQL(
+                "SELECT ST_GeomFromText(w, {}) AS geom, n AS name, v AS value"
+                " FROM (VALUES {}) AS s(w, n, v)"
+            ).format(sql.Literal(srid), rows),
+            srid=srid,
+            name=name,
+        )
+
+    return _make
+
+
+def read_rows(ws: Workspace, data: Table, columns: str) -> list[tuple[Any, ...]]:
+    """Read columns or SQL expressions of a tool's result, ordered by ``fid``."""
+    query: Any = "SELECT {} FROM {} AS t ORDER BY t.fid"
+    with ws.connection() as conn:
+        return conn.execute(
+            sql.SQL(query).format(sql.SQL(cast(Any, columns)), ws.relation(data))
+        ).fetchall()
+
+
+def approx(rows: list[tuple[Any, ...]]) -> list[Any]:
+    """Expect these rows, with small differences allowed in the numbers."""
+    return [
+        tuple(
+            pytest.approx(value, abs=1e-6, rel=1e-6)
+            if isinstance(value, float | int) and not isinstance(value, bool)
+            else value
+            for value in row
+        )
+        for row in rows
+    ]

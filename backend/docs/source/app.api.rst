@@ -19,3 +19,4 @@ Submodules
    app.api.layer_data
    app.api.layers
    app.api.tiles
+   app.api.toolbox

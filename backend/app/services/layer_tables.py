@@ -22,6 +22,7 @@ from app.services.ingest_vector import SCHEMA
 ID_FIELD = "fid"
 GEOMETRY_FIELD = "geom"
 MAX_NAME_BYTES = 63
+NO_GEOMETRY = "A table has no geometry, so $area, $length, $x and $y cannot be used"
 LOCK_TIMEOUT = "3s"
 _ISO_DATE = re.compile(r"\d{4}-\d{1,2}-\d{1,2}(?:[T ]\d.*)?", re.ASCII)
 
@@ -80,7 +81,10 @@ def errors() -> Generator[None]:
         yield
     except pg_errors.UndefinedTable:
         raise LayerDataNotFoundError("Layer data not found") from None
-    except pg_errors.UndefinedColumn:
+    except pg_errors.UndefinedColumn as exc:
+        # No field can be called "geom", so only $area and the like ask for it.
+        if re.search(rf"\b{GEOMETRY_FIELD}\b", exc.diag.message_primary or ""):
+            raise AttributeTableError(NO_GEOMETRY) from None
         raise ConflictError("The fields have changed; reload the table") from None
     except pg_errors.DuplicateColumn as exc:
         raise ConflictError(message(exc)) from None
@@ -141,6 +145,13 @@ def change(pool: ConnectionPool) -> Generator[Connection]:
     with errors(), pool.connection() as conn:
         conn.execute("SELECT set_config('lock_timeout', %s, true)", (LOCK_TIMEOUT,))
         yield conn
+
+
+def set_timeout(conn: Connection, seconds: float) -> None:
+    """Let the statements of this transaction take longer than a request may."""
+    conn.execute(
+        "SELECT set_config('statement_timeout', %s, true)", (str(int(seconds * 1000)),)
+    )
 
 
 def bump_version(conn: Connection, layer_id: str) -> int:

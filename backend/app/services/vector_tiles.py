@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from mapviewer.postgis import web_geometry
 from psycopg import sql
 from psycopg_pool import ConnectionPool
 
@@ -11,7 +12,9 @@ MVT_LAYER_NAME = "layer"
 """Name of the single layer inside every tile (the client-side ``source-layer``)."""
 
 EXTENT = 4096
-BUFFER = 64
+BUFFER = 256
+"""Margin around a tile, 32 of its 512 pixels. Symbols that reach further from their
+point are cut off at the edges of tiles."""
 
 _TILE_SQL = """
 WITH bounds AS (SELECT ST_TileEnvelope(%(z)s, %(x)s, %(y)s) AS env)
@@ -19,16 +22,18 @@ SELECT ST_AsMVT(mvt, %(layer)s, {extent}, 'geom', 'fid')
 FROM (
     SELECT
         t.fid,
-        ST_AsMVTGeom(t.geom, bounds.env, {extent}, {buffer}, true) AS geom,
+        ST_AsMVTGeom({geometry}, bounds.env, {extent}, {buffer}, true) AS geom,
         to_jsonb(t) - 'geom' - 'fid' AS props
     FROM {table} AS t, bounds
-    WHERE t.geom && ST_Expand(bounds.env, {margin})
+    WHERE {geometry} && ST_Expand(bounds.env, {margin})
 ) AS mvt
 WHERE mvt.geom IS NOT NULL
 """
 
 
-def render_mvt(pool: ConnectionPool, table: str, z: int, x: int, y: int) -> bytes:
+def render_mvt(
+    pool: ConnectionPool, table: str, z: int, x: int, y: int, srid: int | None
+) -> bytes:
     """Render one XYZ tile of a ``layer_data`` table as MVT.
 
     Feature attributes are taken from all non-geometry columns. ``fid`` is used
@@ -40,6 +45,7 @@ def render_mvt(pool: ConnectionPool, table: str, z: int, x: int, y: int) -> byte
         z: Zoom level.
         x: Tile column.
         y: Tile row.
+        srid: Coordinate system of the layer; ``None`` if it is not known.
 
     Returns:
         Encoded tile; empty bytes if no features intersect the tile.
@@ -49,6 +55,7 @@ def render_mvt(pool: ConnectionPool, table: str, z: int, x: int, y: int) -> byte
     tile_size_m = 2 * 20037508.342789244 / (1 << z)
     query = sql.SQL(_TILE_SQL).format(
         table=sql.Identifier(SCHEMA, table),
+        geometry=web_geometry(srid),
         extent=sql.Literal(EXTENT),
         buffer=sql.Literal(BUFFER),
         margin=sql.Literal(tile_size_m * BUFFER / EXTENT),

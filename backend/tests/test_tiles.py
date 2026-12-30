@@ -93,18 +93,20 @@ def test_vector_tile(
 ) -> None:
     calls: list[tuple] = []
 
-    def _render(_pool: object, table: str, z: int, x: int, y: int) -> bytes:
-        calls.append((table, z, x, y))
+    def _render(
+        _pool: object, table: str, z: int, x: int, y: int, srid: int | None
+    ) -> bytes:
+        calls.append((table, z, x, y, srid))
         return b"\x1a\x05mvt"
 
     monkeypatch.setattr(vector_tiles, "render_mvt", _render)
-    repo.add(make_layer(id="v", table_name="vec_v"))
+    repo.add(make_layer(id="v", table_name="vec_v", srid=3765))
 
     resp = client.get("/tiles/vector/v/3/2/5.pbf")
     assert resp.status_code == 200
     assert resp.headers["content-type"] == tiles.MVT_MEDIA_TYPE
     assert resp.content == b"\x1a\x05mvt"
-    assert calls == [("vec_v", 3, 2, 5)]
+    assert calls == [("vec_v", 3, 2, 5, 3765)]
 
 
 def test_vector_tile_empty_is_204(

@@ -14,12 +14,14 @@ from collections.abc import AsyncGenerator
 
 import fastapi
 from fastapi.middleware.cors import CORSMiddleware
+from psycopg_pool import ConnectionPool
 
 from app import __version__
-from app.api import attributes, geometries, ingest, layers, tiles
+from app.api import attributes, geometries, ingest, layers, tiles, toolbox
 from app.core import config
 from app.db.database import create_pool
 from app.services.ingestion_job import IngestionJobService
+from app.services.toolbox.runner import ToolRunner
 from app.services.upload_storage import UploadStorage
 
 logger = logging.getLogger(__name__)
@@ -39,13 +41,24 @@ async def _housekeeping(jobs: IngestionJobService, retention_hours: float) -> No
         await asyncio.sleep(HOUSEKEEPING_INTERVAL_SECONDS)
 
 
+async def _tool_housekeeping(runner: ToolRunner, pool: ConnectionPool) -> None:
+    """Clean up after tools now and then every hour until cancelled."""
+    while True:
+        try:
+            await asyncio.to_thread(runner.housekeeping, pool)
+        except Exception:
+            logger.exception("Tool housekeeping failed")
+        await asyncio.sleep(HOUSEKEEPING_INTERVAL_SECONDS)
+
+
 @contextlib.asynccontextmanager
 async def lifespan(app: fastapi.FastAPI) -> AsyncGenerator[None]:
     """Prepare storage and the DB pool; recover and clean up after crashes.
 
     Jobs left active by a previous process are failed and their uploads
     removed. Finished jobs older than ``job_retention_hours`` are purged at
-    startup and then hourly.
+    startup and then hourly. The same goes for runs of tools; the ones that are
+    still active at shutdown are stopped.
     """
     settings = config.get_settings()
     settings.ensure_directories()
@@ -56,18 +69,27 @@ async def lifespan(app: fastapi.FastAPI) -> AsyncGenerator[None]:
     orphans = UploadStorage(settings).remove_all()
     if orphans:
         logger.warning("Removed %d orphaned upload(s)", orphans)
-    housekeeping = asyncio.create_task(
-        _housekeeping(jobs, settings.job_retention_hours)
-    )
+    runner = ToolRunner(settings)
+    stale = runner.store.fail_stale()
+    if stale:
+        logger.warning("Marked %d interrupted tool run(s) as failed", stale)
     pool = create_pool(settings)
     pool.open(wait=False)
     app.state.pool = pool
+    app.state.tool_runner = runner
+    housekeeping = [
+        asyncio.create_task(_housekeeping(jobs, settings.job_retention_hours)),
+        asyncio.create_task(_tool_housekeeping(runner, pool)),
+    ]
     try:
         yield
     finally:
-        housekeeping.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await housekeeping
+        for task in housekeeping:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+        await asyncio.to_thread(runner.shutdown)
+        app.state.tool_runner = None
         app.state.pool = None
         pool.close()
 
@@ -82,6 +104,8 @@ def create_app() -> fastapi.FastAPI:
     app.include_router(attributes.router)
     app.include_router(geometries.router)
     app.include_router(geometries.tools_router)
+    app.include_router(toolbox.router)
+    app.include_router(toolbox.pipelines_router)
     app.include_router(tiles.router)
 
     app.add_middleware(

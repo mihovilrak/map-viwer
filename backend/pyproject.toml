@@ -15,6 +15,11 @@ dependencies = [
     "rio-tiler>=9.6,<10",
     "sqlalchemy>=2.1",
     "uvicorn[standard]>=0.58",
+    "scipy>=1.18",
+    "scikit-learn>=1.10",
+    "opencv-contrib-python-headless>=5.1",
+    "laspy>=2.7",
+    "lazrs>=0.9",
 ]
 
 [dependency-groups]
@@ -26,6 +31,7 @@ test = [
     "httpx>=0.28",
     "pytest>=9.0",
     "pytest-cov>=7.0",
+    "pytest-xdist>=3.9.0",
     "testcontainers[postgres]>=4.15",
 ]
 docs = [
@@ -49,18 +55,24 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["app"]
+# The mapviewer package has no dependencies of its own that are not listed
+# above, so it is shipped in the same wheel.
+packages = ["app", "packages/mapviewer/src/mapviewer"]
+
+[tool.hatch.build]
+dev-mode-dirs = [".", "packages/mapviewer/src"]
 
 # --------------------------------------------------------------------------
 # pytest / coverage
 # --------------------------------------------------------------------------
 [tool.pytest.ini_options]
 minversion = "8.0"
-addopts = "-ra --strict-markers --cov=app --cov-report=term-missing"
-testpaths = ["tests"]
-pythonpath = ["."]
+addopts = "-ra --strict-markers --cov=app --cov=mapviewer --cov-report=term-missing"
+testpaths = ["tests", "packages/mapviewer/tests"]
+pythonpath = [".", "packages/mapviewer/src"]
 markers = [
     "integration: requires Docker (testcontainers PostGIS)",
+    "slow: runs all tools with difficult data; leave out with -m 'not slow'",
 ]
 filterwarnings = [
     "ignore::DeprecationWarning:testcontainers.*",
@@ -70,7 +82,7 @@ filterwarnings = [
 
 [tool.coverage.run]
 branch = true
-source = ["app"]
+source = ["app", "mapviewer"]
 
 [tool.coverage.report]
 fail_under = 70

@@ -40,7 +40,21 @@ def test_missing_and_raster_layers(
     repo.add(make_layer(provider="cog", table_name=None))
     resp = client.post(BASE + path, json=body)
     assert resp.status_code == 400
-    assert resp.json() == {"detail": "Only available for vector layers"}
+    assert resp.json()["detail"].startswith("Only available for vector layers")
+
+
+def test_tables_have_no_extent(
+    client: TestClient,
+    repo: InMemoryLayerRepository,
+    make_layer: Callable[..., LayerMetadata],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    repo.add(make_layer(provider="table", geom_type=None, srid=None, bbox=None))
+    monkeypatch.setattr(attributes, "select_fids", lambda *_a, **_k: [1])
+    assert client.post(f"{BASE}/select", json={}).json() == {"fids": [1]}
+    resp = client.post(f"{BASE}/selection/bbox", json={"fids": [1]})
+    assert resp.status_code == 400
+    assert client.get("/tiles/vector/layer1/0/0/0.pbf").status_code == 404
 
 
 @pytest.mark.parametrize(

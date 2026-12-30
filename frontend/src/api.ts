@@ -24,11 +24,14 @@ export type LayerMetadata = {
   name: string;
   /** Original upload filename. */
   source?: string;
-  /** `postgis` = vector tiles (MVT), `cog` = raster tiles (PNG). */
-  provider: "postgis" | "cog";
+  /**
+   * `postgis` = vector tiles (MVT), `cog` = raster tiles (PNG), `table` =
+   * rows without geometry, which are not on the map.
+   */
+  provider: "postgis" | "cog" | "table";
   /** Geometry type of vector layers, e.g. `MultiPolygon`. */
   geom_type?: string | null;
-  /** Always 3857 after ingestion. */
+  /** EPSG code the data is stored in; `null` if it has none. */
   srid?: number | null;
   /** Extent in Web Mercator (EPSG:3857). */
   bbox?: BBox | null;
@@ -36,7 +39,7 @@ export type LayerMetadata = {
   bbox_lonlat?: BBox | null;
   /** ISO 8601 creation timestamp. */
   created_at?: string;
-  /** Goes up whenever the layer's attributes change; part of tile URLs. */
+  /** Goes up whenever the layer's data changes; part of tile URLs. */
   data_version: number;
 };
 
@@ -89,7 +92,6 @@ export type RasterLegend = {
   max?: number | null;
 };
 
-/** Response of `POST /api/layers/upload` (HTTP 202). */
 /** The value of one raster band at a point. */
 export type PixelValue = {
   /** 1-based band index. */
@@ -100,6 +102,7 @@ export type PixelValue = {
   label: string | null;
 };
 
+/** Response of `POST /api/layers/upload` (HTTP 202). */
 export type UploadAccepted = {
   job_id: string;
   upload_id: string;
@@ -112,7 +115,7 @@ export type Job = {
   job_id: string;
   status: "pending" | "processing" | "completed" | "failed";
   filename: string;
-  kind: "vector" | "raster";
+  kind: "vector" | "raster" | "table";
   layer_name: string;
   error?: string | null;
   layer?: LayerMetadata | null;
@@ -146,13 +149,23 @@ export const vectorTileUrl = (id: string, version: number): string =>
  * XYZ template for a raster layer's tiles.
  *
  * @param colormap - Colour ramp for single-band rasters without a palette.
+ * @param version - The layer's `data_version`, if it can have changed. Like
+ *   for vector layers, it keeps cached tiles fresh.
  */
 export const rasterTileUrl = (
   id: string,
   colormap?: ColorRamp | null,
-): string =>
-  `${apiBase}/tiles/raster/${encodeURIComponent(id)}/{z}/{x}/{y}.png` +
-  (colormap ? `?colormap=${colormap}` : "");
+  version = 1,
+): string => {
+  const query = [
+    colormap && `colormap=${colormap}`,
+    version > 1 && `v=${version}`,
+  ].filter(Boolean);
+  return (
+    `${apiBase}/tiles/raster/${encodeURIComponent(id)}/{z}/{x}/{y}.png` +
+    (query.length > 0 ? `?${query.join("&")}` : "")
+  );
+};
 
 /** Fetch all layers, oldest first. */
 export async function listLayers(): Promise<LayerMetadata[]> {

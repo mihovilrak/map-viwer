@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from mapviewer.postgis import web_geometry
 
 from app.core.config import Settings
 from app.services import ingest_vector
@@ -19,6 +20,12 @@ from conftest import TESTDATA_DIR, requires_gdal
 
 def test_table_name_for() -> None:
     assert table_name_for("abc123") == "vec_abc123"
+
+
+def test_web_geometry_uses_the_plain_index_when_possible() -> None:
+    assert web_geometry(3857).as_string(None) == "geom"
+    assert web_geometry(3765).as_string(None) == "ST_Transform(geom, 3857)"
+    assert web_geometry(None).as_string(None) == "ST_Transform(geom, 3857)"
 
 
 def test_ogr_pg_target_hides_password() -> None:
@@ -99,7 +106,9 @@ def test_ingest_vector_empty_dataset(
 
     monkeypatch.setattr(ingest_vector, "run_command", _run)
     monkeypatch.setattr(
-        ingest_vector, "fetch_table_metadata", lambda *_a: ("MultiPoint", None)
+        ingest_vector,
+        "fetch_table_metadata",
+        lambda *_a, **_k: ("MultiPoint", 3857, None),
     )
     monkeypatch.setattr(ingest_vector, "drop_table", lambda _p, t: dropped.append(t))
     with pytest.raises(ValueError, match="no features"):
@@ -114,6 +123,6 @@ def test_ingest_vector_empty_dataset(
     assert dropped == ["vec_abc"]
     cmd = captured["cmd"]
     assert cmd[cmd.index("-nln") + 1] == "layer_data.vec_abc"
-    assert cmd[cmd.index("-t_srs") + 1] == "EPSG:3857"
+    assert "-t_srs" not in cmd  # the source keeps its coordinate system
     assert "PROMOTE_TO_MULTI" in cmd
     assert all("password" not in part.lower() for part in cmd)

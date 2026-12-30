@@ -17,7 +17,7 @@ import ScaleLine from "ol/control/ScaleLine";
 import Zoom from "ol/control/Zoom";
 import ZoomToExtent from "ol/control/ZoomToExtent";
 import { always } from "ol/events/condition";
-import { type Extent, isEmpty } from "ol/extent";
+import { buffer, type Extent, isEmpty } from "ol/extent";
 import type Geometry from "ol/geom/Geometry";
 import LineString from "ol/geom/LineString";
 import Polygon from "ol/geom/Polygon";
@@ -47,6 +47,7 @@ import Style from "ol/style/Style";
 import type VectorTile from "ol/VectorTile";
 
 import {
+  type BBox,
   type LayerMetadata,
   MVT_SOURCE_LAYER,
   rasterTileUrl,
@@ -132,6 +133,8 @@ type ManagedLayer = {
 const NO_SELECTION: ReadonlySet<number> = new Set();
 /** Smallest extent (metres in EPSG:3857) to zoom to, so points work too. */
 const MIN_ZOOM_EXTENT = 200;
+/** Pixels around the extent of a vector layer, for the symbols at its edge. */
+const SYMBOL_MARGIN = 48;
 
 type HistoryEntry = { center: number[]; resolution: number };
 
@@ -299,6 +302,11 @@ export class MapController {
         }
       }),
       this.map.on("moveend", () => this.onMoveEnd()),
+      this.map.getView().on("change:resolution", () => {
+        for (const managed of this.layers.values()) {
+          this.updateExtent(managed);
+        }
+      }),
       this.map.on("singleclick", (event) => {
         if (this.tool === "identify") {
           this.identify(event.pixel, event.coordinate);
@@ -357,7 +365,8 @@ export class MapController {
   // ----------------------------------------------------------------- layers
 
   /**
-   * Bring the map in line with the app state.
+   * Bring the map in line with the app state. Tables have nothing to draw
+   * and are skipped.
    *
    * @param layers - All layers.
    * @param order - Layer ids, top first.
@@ -368,13 +377,14 @@ export class MapController {
     order: string[],
     styles: Record<string, LayerStyle>,
   ): void {
-    const wanted = new Set(layers.map((l) => l.id));
+    const drawn = layers.filter((l) => l.provider !== "table");
+    const wanted = new Set(drawn.map((l) => l.id));
     for (const [id, managed] of this.layers) {
       if (!wanted.has(id)) {
         this.removeLayer(id, managed);
       }
     }
-    for (const meta of layers) {
+    for (const meta of drawn) {
       const style = styles[meta.id];
       if (!style) {
         continue;
@@ -449,17 +459,40 @@ export class MapController {
     }
   }
 
+  /**
+   * Limit a layer to its data, which saves requests for empty tiles. Symbols are
+   * larger than their points, so vector layers get a margin.
+   */
+  private updateExtent({ layer, meta }: ManagedLayer): void {
+    const extent = layerExtent(meta);
+    const resolution = this.map.getView().getResolution() ?? 0;
+    layer.setExtent(
+      extent && layer instanceof VectorTileLayer
+        ? buffer(extent, SYMBOL_MARGIN * resolution)
+        : extent,
+    );
+  }
+
   /** Load fresh tiles when the layer's data has changed. */
   private updateData(managed: ManagedLayer, meta: LayerMetadata): void {
     const changed = managed.meta.data_version !== meta.data_version;
     managed.meta = meta;
-    if (changed && managed.layer instanceof VectorTileLayer) {
+    if (!changed) {
+      return;
+    }
+    // Changed data can be outside the old extent.
+    this.updateExtent(managed);
+    if (managed.layer instanceof VectorTileLayer) {
       managed.fields.clear();
-      // Edited features can be outside the old extent.
-      managed.layer.setExtent(layerExtent(meta));
       managed.layer
         .getSource()
         ?.setUrl(vectorTileUrl(meta.id, meta.data_version));
+    } else {
+      managed.layer
+        .getSource()
+        ?.setUrl(
+          rasterTileUrl(meta.id, managed.style?.colormap, meta.data_version),
+        );
     }
   }
 
@@ -469,7 +502,7 @@ export class MapController {
       const layer = new TileLayer({
         extent,
         source: new XYZ({
-          url: rasterTileUrl(meta.id),
+          url: rasterTileUrl(meta.id, null, meta.data_version),
           maxZoom: 22,
           wrapX: false,
           transition: 0,
@@ -496,7 +529,6 @@ export class MapController {
       wrapX: false,
     });
     const layer = new VectorTileLayer({
-      extent,
       source,
       declutter: true,
       renderBuffer: 64,
@@ -511,6 +543,7 @@ export class MapController {
       hidden: NO_SELECTION,
       key: null,
     };
+    this.updateExtent(managed);
     managed.key = source.on("tileloadend", (event) => {
       const tile = event.tile as unknown as VectorTile<RenderFeature>;
       const features = tile.getFeatures?.() ?? [];
@@ -561,7 +594,11 @@ export class MapController {
       }
     } else if (!previous || previous.colormap !== style.colormap) {
       (layer.getSource() as XYZ).setUrl(
-        rasterTileUrl(managed.meta.id, style.colormap),
+        rasterTileUrl(
+          managed.meta.id,
+          style.colormap,
+          managed.meta.data_version,
+        ),
       );
     }
   }
@@ -609,6 +646,13 @@ export class MapController {
     const padX = Math.max(0, (MIN_ZOOM_EXTENT - (maxX - minX)) / 2);
     const padY = Math.max(0, (MIN_ZOOM_EXTENT - (maxY - minY)) / 2);
     this.zoomToExtent([minX - padX, minY - padY, maxX + padX, maxY + padY]);
+  }
+
+  /** Extent of the current view in EPSG:3857. */
+  getExtent(): BBox {
+    return this.map
+      .getView()
+      .calculateExtent(this.map.getSize() ?? [1, 1]) as BBox;
   }
 
   /** Zoom out to the whole world. */

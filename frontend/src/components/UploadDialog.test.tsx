@@ -86,6 +86,8 @@ describe("validateFileType", () => {
     ["dem.tif", "raster"],
     ["dem.TIFF", "raster"],
     ["x.jp2", "raster"],
+    ["people.csv", "table"],
+    ["people.XLSX", "table"],
     ["photo.png", null],
     ["noext", null],
   ])("%s -> %s", (name, kind) => {
@@ -94,7 +96,7 @@ describe("validateFileType", () => {
 });
 
 describe("layerNameError", () => {
-  it.each(["", "   ", "roads", "Roads 2024 (v1.2)", "a-b_c"])(
+  it.each(["", "   ", "roads", "općine", "Roads 2024 (v1.2)", "a-b_c"])(
     "accepts %j",
     (name) => {
       expect(layerNameError(name)).toBeNull();

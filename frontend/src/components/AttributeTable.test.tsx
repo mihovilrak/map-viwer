@@ -16,6 +16,7 @@ import {
   resetMocks,
   rowsPage,
   servePosts,
+  tableLayer,
 } from "../test/mocks";
 import { toast } from "../toast";
 import { AttributeTable, type AttributeTableProps } from "./AttributeTable";
@@ -84,6 +85,16 @@ describe("AttributeTable", () => {
     expect(
       screen.getByRole("grid", { name: "Attributes of cities" }),
     ).toBeInTheDocument();
+  });
+
+  it("has no map tools for a table without geometry", async () => {
+    await open({ layer: tableLayer });
+    expect(
+      screen.queryByRole("button", { name: "Zoom to selection" }),
+    ).toBeNull();
+    fireEvent.click(button("Select by expression…"));
+    expect(screen.queryByRole("button", { name: "$area" })).toBeNull();
+    expect(button("$id")).toBeInTheDocument();
   });
 
   it("sorts ascending, descending and not at all", async () => {

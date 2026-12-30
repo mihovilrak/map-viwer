@@ -119,11 +119,21 @@ export type ExpressionEditorProps = {
   placeholder: string;
   /** Problem with the expression, from the server. */
   error?: string | null;
+  /** Name of the text area. */
+  label?: string;
+  /** Explanation under the text area. */
+  help?: string;
+  /** Whether the rows have geometries; without, there is no `$area`. */
+  geometry?: boolean;
 };
+
+/** Functions that need a geometry. */
+const GEOMETRY_FUNCTIONS = ["$area", "$length", "$x", "$y"];
 
 /** Expression text area with clickable fields, operators and functions. */
 export function ExpressionEditor(props: ExpressionEditorProps) {
   const { value, onChange, fields, placeholder, error } = props;
+  const { label = "Expression", help, geometry = true } = props;
   const id = useId();
   const ref = useRef<HTMLTextAreaElement>(null);
 
@@ -164,7 +174,7 @@ export function ExpressionEditor(props: ExpressionEditorProps) {
 
   return (
     <div class="expression-editor">
-      <label for={id}>Expression</label>
+      <label for={id}>{label}</label>
       <textarea
         id={id}
         ref={ref}
@@ -173,12 +183,19 @@ export function ExpressionEditor(props: ExpressionEditorProps) {
         placeholder={placeholder}
         value={value}
         aria-invalid={!!error}
-        aria-describedby={error ? `${id}-error` : undefined}
+        aria-describedby={
+          error ? `${id}-error` : help ? `${id}-help` : undefined
+        }
         onInput={(e) => onChange(e.currentTarget.value)}
       />
       {error && (
         <p id={`${id}-error`} class="form-error" role="alert">
           {error}
+        </p>
+      )}
+      {help && (
+        <p id={`${id}-help`} class="hint">
+          {help}
         </p>
       )}
       <div class="snippets">
@@ -191,7 +208,12 @@ export function ExpressionEditor(props: ExpressionEditorProps) {
           })),
         )}
         {list("Operators", OPERATORS)}
-        {list("Functions", FUNCTIONS)}
+        {list(
+          "Functions",
+          geometry
+            ? FUNCTIONS
+            : FUNCTIONS.filter((f) => !GEOMETRY_FUNCTIONS.includes(f.text)),
+        )}
       </div>
     </div>
   );
@@ -283,6 +305,7 @@ export function SelectDialog(props: SelectDialogProps) {
         fields={fields}
         placeholder={`"population" > 100000 AND "name" LIKE 'Z%'`}
         error={error}
+        geometry={layer.provider !== "table"}
       />
       <div class="form-grid">
         <label for={id}>Selection</label>
@@ -358,6 +381,7 @@ export function FilterDialog(props: FilterDialogProps) {
         fields={fields}
         placeholder={`"population" > 100000`}
         error={error}
+        geometry={layer.provider !== "table"}
       />
       <p class="hint">
         Hides rows in the table only; the map keeps showing every feature. Leave

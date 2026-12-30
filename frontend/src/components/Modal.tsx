@@ -4,10 +4,70 @@
  * @module
  */
 
-import type { ComponentChildren } from "preact";
+import type { ComponentChildren, RefObject } from "preact";
 import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks";
 
 import { Icon, type IconName } from "./Icons";
+
+const FOCUSABLE =
+  ":is(a[href], button, input, select, textarea, [tabindex='0']):not(:disabled, [hidden], [tabindex='-1'])";
+
+/**
+ * Keyboard behaviour of a modal dialog: Escape closes it, Tab stays inside,
+ * and the focus goes back to where it was.
+ *
+ * @param dialogRef - The dialog element.
+ * @param onClose - Close the dialog.
+ */
+export function useModal(
+  dialogRef: RefObject<HTMLElement | null>,
+  onClose: () => void,
+): void {
+  const closeRef = useRef(onClose);
+  useLayoutEffect(() => {
+    closeRef.current = onClose;
+  });
+
+  useEffect(() => {
+    const previous = document.activeElement;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeRef.current();
+        return;
+      }
+      const dialog = dialogRef.current;
+      if (e.key !== "Tab" || !dialog) {
+        return;
+      }
+      const items = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)];
+      const active = document.activeElement;
+      const edge = e.shiftKey ? items[0] : items.at(-1);
+      if (
+        active === edge ||
+        active === dialog ||
+        !dialog.contains(active ?? null)
+      ) {
+        const target = e.shiftKey ? items.at(-1) : items[0];
+        if (target) {
+          e.preventDefault();
+          target.focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    const first = dialogRef.current?.querySelector<HTMLElement>(
+      ".modal-body :is(input, select, textarea)",
+    );
+    (first ?? dialogRef.current)?.focus();
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      if (previous instanceof HTMLElement) {
+        previous.focus();
+      }
+    };
+  }, [dialogRef]);
+}
 
 /** Props of {@link Modal}. */
 export type ModalProps = {
@@ -36,31 +96,7 @@ export function Modal(props: ModalProps) {
   const { extra, onSubmit, onClose, children } = props;
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
-  const closeRef = useRef(onClose);
-  useLayoutEffect(() => {
-    closeRef.current = onClose;
-  });
-
-  useEffect(() => {
-    const previous = document.activeElement;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        closeRef.current();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    const first = dialogRef.current?.querySelector<HTMLElement>(
-      ".modal-body :is(input, select, textarea)",
-    );
-    (first ?? dialogRef.current)?.focus();
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      if (previous instanceof HTMLElement) {
-        previous.focus();
-      }
-    };
-  }, []);
+  useModal(dialogRef, onClose);
 
   return (
     <div

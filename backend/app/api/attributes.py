@@ -1,4 +1,4 @@
-"""Attribute table of vector layers."""
+"""Attribute table of vector layers and plain tables."""
 
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ from app.api.layer_data import (
     CHANGE_RESPONSES,
     RESPONSES,
     Fid,
+    attribute_layer,
     changed,
     http_errors,
     vector_layer,
@@ -170,7 +171,7 @@ def list_fields(
     layer_id: str, repo: deps.RepoDep, pool: deps.PoolDep
 ) -> list[FieldOut]:
     """List the attribute fields, without feature id and geometry."""
-    _, table = vector_layer(repo, layer_id)
+    _, table = attribute_layer(repo, layer_id)
     with http_errors():
         fields = attributes.list_fields(pool, table)
     return [FieldOut(**dataclasses.asdict(f)) for f in fields]
@@ -185,7 +186,7 @@ def query_rows(
     settings: deps.SettingsDep,
 ) -> RowsOut:
     """Return one page of the attribute table, filtered and sorted."""
-    _, table = vector_layer(repo, layer_id)
+    _, table = attribute_layer(repo, layer_id)
     _check_selection(settings, body.selected)
     if body.limit > settings.max_table_page_size:
         raise fastapi.HTTPException(
@@ -213,7 +214,7 @@ def select_features(
     settings: deps.SettingsDep,
 ) -> FidsOut:
     """Return the ids of all features that match the conditions."""
-    _, table = vector_layer(repo, layer_id)
+    _, table = attribute_layer(repo, layer_id)
     _check_selection(settings, body.invert)
     with http_errors():
         fids = attributes.select_fids(
@@ -249,7 +250,7 @@ def add_field(
     layer_id: str, body: FieldIn, repo: deps.RepoDep, pool: deps.PoolDep
 ) -> LayerOut:
     """Add an empty field."""
-    layer, table = vector_layer(repo, layer_id)
+    layer, table = attribute_layer(repo, layer_id)
     with http_errors():
         version = attributes.add_field(pool, layer.id, table, body.name, body.type)
     return changed(layer, version)
@@ -260,7 +261,7 @@ def delete_fields(
     layer_id: str, body: FieldNamesIn, repo: deps.RepoDep, pool: deps.PoolDep
 ) -> LayerOut:
     """Delete fields and their values permanently."""
-    layer, table = vector_layer(repo, layer_id)
+    layer, table = attribute_layer(repo, layer_id)
     with http_errors():
         version = attributes.delete_fields(pool, layer.id, table, body.names)
     return changed(layer, version)
@@ -271,7 +272,7 @@ def rename_field(
     layer_id: str, body: RenameIn, repo: deps.RepoDep, pool: deps.PoolDep
 ) -> LayerOut:
     """Rename a field."""
-    layer, table = vector_layer(repo, layer_id)
+    layer, table = attribute_layer(repo, layer_id)
     with http_errors():
         version = attributes.rename_field(
             pool, layer.id, table, body.name, body.new_name
@@ -284,7 +285,7 @@ def set_value(
     layer_id: str, body: CellIn, repo: deps.RepoDep, pool: deps.PoolDep
 ) -> CellOut:
     """Write a single value of one feature."""
-    layer, table = vector_layer(repo, layer_id)
+    layer, table = attribute_layer(repo, layer_id)
     with http_errors():
         version, value = attributes.set_value(
             pool, layer.id, table, fid=body.fid, field=body.field, value=body.value
@@ -319,7 +320,7 @@ def export_csv(
     settings: deps.SettingsDep,
 ) -> StreamingResponse:
     """Download the attribute table as CSV, without geometry."""
-    layer, table = vector_layer(repo, layer_id)
+    layer, table = attribute_layer(repo, layer_id)
     _check_selection(settings, body.selected)
     with http_errors():
         file = attributes.export_csv(
@@ -346,7 +347,7 @@ def calculate(
     settings: deps.SettingsDep,
 ) -> CalculateOut:
     """Write an expression's result to a new or existing field, or preview it."""
-    layer, table = vector_layer(repo, layer_id)
+    layer, table = attribute_layer(repo, layer_id)
     _check_selection(settings, body.fids)
     with http_errors():
         if body.preview:

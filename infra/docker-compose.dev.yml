@@ -37,7 +37,7 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-gis}:${POSTGRES_PASSWORD:-gis}@postgres:5432/${POSTGRES_DB:-gis}
       ALLOW_ORIGINS: ${ALLOW_ORIGINS:-http://localhost:5173}
     # Source is mounted over the installed package so --reload picks up edits.
-    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "/app/app"]
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "/app/app", "--reload-dir", "/app/mapviewer"]
     depends_on:
       postgres:
         condition: service_healthy
@@ -45,6 +45,7 @@ services:
       - "127.0.0.1:8000:8000"
     volumes:
       - ../backend/app:/app/app:ro
+      - ../backend/packages/mapviewer/src/mapviewer:/app/mapviewer:ro
       - ../backend/alembic:/app/alembic:ro
       - backend_data:/data
     restart: unless-stopped

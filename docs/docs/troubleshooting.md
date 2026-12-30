@@ -55,8 +55,9 @@ $DC exec backend gdalinfo /data/uploads/<upload_id>/<file>
 
 ## Features are in the wrong place
 
-Everything is reprojected to EPSG:3857 at ingest time, so this usually means
-the source file has no or a wrong coordinate system. Check with
+Layers are transformed from their own coordinate system for the map, so this
+usually means the source file names a wrong one. Files without a coordinate
+system are rejected. Check with
 `ogrinfo -so` / `gdalinfo` (look for the CRS), fix the source, and upload it
 again. To inspect stored data:
 

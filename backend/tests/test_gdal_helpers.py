@@ -2,7 +2,12 @@ import sys
 
 import pytest
 
-from app.utils.gdal_helpers import CommandError, run_command
+from app.utils.gdal_helpers import (
+    CommandError,
+    input_options,
+    run_command,
+    run_process,
+)
 
 
 def test_returns_stdout() -> None:
@@ -35,6 +40,25 @@ def test_missing_executable() -> None:
 def test_timeout() -> None:
     with pytest.raises(CommandError, match="timed out"):
         run_command([sys.executable, "-c", "import time; time.sleep(5)"], timeout=0.2)
+
+
+def test_stopped() -> None:
+    with pytest.raises(CommandError, match="cancelled"):
+        run_process(
+            [sys.executable, "-c", "import time; time.sleep(30)"], stopped=lambda: True
+        )
+
+
+def test_warnings_are_returned() -> None:
+    code = "import sys; print('out'); sys.stderr.write('careful')"
+    out, err = run_process([sys.executable, "-c", code])
+    assert (out.strip(), err) == ("out", "careful")
+
+
+def test_input_options() -> None:
+    assert input_options("/vsizip//a.zip/b.SHP") == ["-if", "ESRI Shapefile"]
+    assert input_options("a.kml") == ["-if", "LIBKML", "-if", "KML"]
+    assert input_options("a.vrt") == []
 
 
 def test_summary_without_stderr() -> None:

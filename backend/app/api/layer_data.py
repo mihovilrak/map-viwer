@@ -1,4 +1,4 @@
-"""Helpers shared by the routers that work on the data of vector layers."""
+"""Helpers shared by the routers that work on the data of layers and tables."""
 
 from __future__ import annotations
 
@@ -24,13 +24,27 @@ Fid = Annotated[int, pydantic.Field(ge=-(2**63), lt=2**63)]
 
 def vector_layer(repo: LayerRepository, layer_id: str) -> tuple[LayerMetadata, str]:
     """Return a vector layer and its table name, or raise 400/404."""
+    return _layer(repo, layer_id, ("postgis",), "Only available for vector layers")
+
+
+def attribute_layer(repo: LayerRepository, layer_id: str) -> tuple[LayerMetadata, str]:
+    """Return a vector layer or plain table and its table name, or raise 400/404."""
+    return _layer(
+        repo,
+        layer_id,
+        ("postgis", "table"),
+        "Only available for vector layers and tables",
+    )
+
+
+def _layer(
+    repo: LayerRepository, layer_id: str, providers: tuple[str, ...], message: str
+) -> tuple[LayerMetadata, str]:
     layer = repo.get(layer_id)
     if layer is None:
         raise fastapi.HTTPException(status_code=404, detail="Layer not found")
-    if layer.provider != "postgis":
-        raise fastapi.HTTPException(
-            status_code=400, detail="Only available for vector layers"
-        )
+    if layer.provider not in providers:
+        raise fastapi.HTTPException(status_code=400, detail=message)
     if not layer.table_name:
         raise fastapi.HTTPException(status_code=404, detail="Layer data not found")
     return layer, layer.table_name

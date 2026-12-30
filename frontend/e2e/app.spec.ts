@@ -28,7 +28,12 @@ test.describe("Map Viewer", () => {
 
   test("shows the layer panel, map tools and basemaps", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("tree", { name: "Map layers" })).toBeVisible();
+    // Without layers, a hint takes the place of the tree.
+    await expect(
+      page
+        .getByRole("tree", { name: "Map layers" })
+        .or(page.locator(".tree-empty")),
+    ).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Identify features" }),
     ).toBeVisible();

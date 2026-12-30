@@ -84,7 +84,7 @@ See the [HTTP API reference](../../../docs/docs/backend/api.md#supported-formats
 
 ## Notes
 
-- All vector data is automatically transformed to EPSG:3857 (Web Mercator) during ingestion
+- Data keeps its coordinate system; it is transformed to EPSG:3857 only for the map
 - All raster data is automatically converted to Cloud Optimized GeoTIFF (COG) format during ingestion
 - Shapefiles must be uploaded as a ZIP file containing all required component files (.shp, .shx, .dbf, optionally .prj)
 - Each upload returns `202` with a `job_id`; poll `GET /api/layers/jobs/{job_id}` until it is `completed`.
