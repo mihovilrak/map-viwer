@@ -10,7 +10,6 @@ from psycopg import sql
 from mapviewer.context import RunContext
 from mapviewer.data import Vector
 from mapviewer.errors import ToolError
-from mapviewer.library._relations import fetch
 from mapviewer.library._shapes import (
     LAYER,
     POINTS,
@@ -28,7 +27,7 @@ from mapviewer.library._shapes import (
     total,
     transformed,
 )
-from mapviewer.library._vertices import Paths, reshape_vertices
+from mapviewer.library._vertices import Paths, reshape_vertices, unless_invalid
 from mapviewer.library.vector_lines import points_to_path
 from mapviewer.postgis import Workspace
 from mapviewer.tools import Param, Port, tools
@@ -519,24 +518,5 @@ def orthogonalize(context: RunContext, layer: Vector, tolerance: float) -> Vecto
     def change(kind: Kind, paths: Paths) -> Paths:
         return paths if kind == "point" else right_angles(paths, tolerance)
 
-    ws = Workspace.of(context)
-    changed = reshape_vertices(context, layer, "orthogonal", change, metric=True)
-    join = sql.SQL("{} AS b JOIN {} AS a ON a.fid = b.fid").format(
-        ws.relation(layer), ws.relation(changed)
-    )
-    broken = sql.SQL("(ST_IsValid(b.geom) AND NOT ST_IsValid(a.geom))")
-    [(count,)] = fetch(
-        ws, sql.SQL("SELECT count(*) FROM {} WHERE {}").format(join, broken)
-    )
-    if not count:
-        return changed
-    context.log(f"{count} features would become invalid and were not changed")
-    attributes, _ = ws.attributes(changed, "a")
-    return ws.create_vector(
-        sql.SQL(
-            "SELECT a.fid, CASE WHEN {} THEN b.geom ELSE a.geom END AS geom {} FROM {}"
-        ).format(broken, attributes, join),
-        srid=layer.srid,
-        name=changed.name,
-        context=context,
-    )
+    result = reshape_vertices(context, layer, "orthogonal", change, metric=True)
+    return unless_invalid(context, layer, result)

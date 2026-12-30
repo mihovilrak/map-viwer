@@ -246,3 +246,34 @@ def reshape_vertices(
         name=f"{layer.name} {name}",
         context=context,
     )
+
+
+def unless_invalid(context: RunContext, layer: Vector, result: Vector) -> Vector:
+    """Return a result in which features that became invalid are as they were.
+
+    Args:
+        context: Context of the run; its log gets their number.
+        layer: The layer before the change.
+        result: The layer after it, with the same ids.
+    """
+    ws = Workspace.of(context)
+    join = sql.SQL("{} AS b JOIN {} AS a ON a.fid = b.fid").format(
+        ws.relation(layer), ws.relation(result)
+    )
+    broken = sql.SQL("(ST_IsValid(b.geom) AND NOT ST_IsValid(a.geom))")
+    with ws.connection() as conn:
+        row = conn.execute(
+            sql.SQL("SELECT count(*) FROM {} WHERE {}").format(join, broken)
+        ).fetchone()
+    if row is None or not row[0]:
+        return result
+    context.log(f"{row[0]} features would become invalid and were not changed")
+    attributes, _ = ws.attributes(result, "a")
+    return ws.create_vector(
+        sql.SQL(
+            "SELECT a.fid, CASE WHEN {} THEN b.geom ELSE a.geom END AS geom {} FROM {}"
+        ).format(broken, attributes, join),
+        srid=layer.srid,
+        name=result.name,
+        context=context,
+    )

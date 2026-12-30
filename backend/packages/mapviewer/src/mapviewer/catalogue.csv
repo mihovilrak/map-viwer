@@ -325,35 +325,35 @@ check_line_crossings_without_node,Check line crossings without node,Geometry che
 check_sliver_polygons,Check sliver polygons,Geometry checks and repair,Check,postgis,ST_Area|ST_Perimeter,vector,vector,new|export,1,"Long, thin polygons"
 check_small_polygons,Check small polygons,Geometry checks and repair,Check,postgis,ST_Area,vector,vector,new|export,1,Polygons below an area
 check_small_segments,Check small segments,Geometry checks and repair,Check,postgis,ST_DumpSegments|ST_Length,vector,vector,new|export,2,Segments below a length
-check_small_angles,Check small angles,Geometry checks and repair,Check,postgis,ST_Angle,vector,vector,new|export,2,Spikes and sharp corners
+check_small_angles,Check small angles,Geometry checks and repair,Check,postgis,ST_Azimuth|ST_DumpPoints,vector,vector,new|export,2,Spikes and sharp corners
 check_holes,Check holes,Geometry checks and repair,Check,postgis,ST_NumInteriorRings,vector,vector,new|export,2,Polygons with holes
-check_degenerate_polygons,Check degenerate polygons,Geometry checks and repair,Check,postgis,ST_Area|ST_NPoints,vector,vector,new|export,3,Polygons without area
-check_multipart_features,Check multipart features,Geometry checks and repair,Check,postgis,ST_NumGeometries,vector,vector,new|export,3,Features with more than one part
+check_degenerate_polygons,Check degenerate polygons,Geometry checks and repair,Check,postgis,ST_Area|ST_DumpRings,vector,vector,new|export,3,Polygons without area
+check_multipart_features,Check multipart features,Geometry checks and repair,Check,postgis,ST_Dump,vector,vector,new|export,3,Features with more than one part
 check_points_outside_polygons,Check points outside polygons,Geometry checks and repair,Check,postgis,ST_Within,vector|vector,vector,new|export,1,Points not covered by a polygon
 check_points_outside_lines,Check points outside lines,Geometry checks and repair,Check,postgis,ST_DWithin,vector|vector,vector,new|export,2,Points not on a line
 check_features_not_inside,Check features not inside,Geometry checks and repair,Check,postgis,ST_Within,vector|vector,vector,new|export,1,Features that cross their boundary layer
 check_empty_geometries,Check empty geometries,Geometry checks and repair,Check,postgis,ST_IsEmpty,vector,vector,new|export,1,Features with no geometry
 check_polygon_coverage,Check polygon coverage,Geometry checks and repair,Check,postgis,ST_CoverageInvalidEdges,vector,vector,new|export,1,Edges that do not match between neighbours
-check_missing_border_vertices,Check missing border vertices,Geometry checks and repair,Check,postgis,ST_CoverageInvalidEdges,vector,vector,new|export,2,Neighbours without shared vertices
-check_polygon_has_one_label_point,Check polygon has one label point,Geometry checks and repair,Check,postgis,ST_Contains,vector|vector,vector,new|export,3,Polygons with none or several points
-check_coordinates_in_range,Check coordinates in range,Geometry checks and repair,Check,postgis,ST_XMin|ST_XMax|ST_YMin|ST_YMax,vector,vector,new|export,2,Coordinates outside the expected area
+check_missing_border_vertices,Check missing border vertices,Geometry checks and repair,Check,postgis,ST_DumpSegments|ST_DWithin,vector,vector,new|export,2,Neighbours without shared vertices
+check_polygon_has_one_label_point,Check polygon has one label point,Geometry checks and repair,Check,postgis,ST_Intersects,vector|vector,vector,new|export,3,Polygons with none or several points
+check_coordinates_in_range,Check coordinates in range,Geometry checks and repair,Check,postgis,ST_XMin|pyproj.CRS.area_of_use,vector,vector,new|export,2,Coordinates outside the expected area
 fix_geometries,Fix geometries,Geometry checks and repair,Repair,postgis,ST_MakeValid,vector,vector,new|in_place|export,1,Repairs invalid features
 make_lines_simple,Make lines simple,Geometry checks and repair,Repair,postgis,ST_MakeSimple,vector,vector,new|in_place|export,2,Splits lines that cross themselves
 delete_duplicate_geometries,Delete duplicate geometries,Geometry checks and repair,Repair,postgis,ST_Equals,vector,vector,new|in_place|export,1,Keeps one of each shape
 delete_overlaps,Delete overlaps,Geometry checks and repair,Repair,postgis,ST_Difference,vector,vector,new|in_place|export,2,Removes overlap from one of the features
 fill_gaps,Fill gaps,Geometry checks and repair,Repair,postgis,ST_Union|ST_DumpRings,vector,vector,new|in_place|export,2,Adds gaps to a neighbour
-remove_spikes,Remove spikes,Geometry checks and repair,Repair,postgis,ST_Angle|ST_RemovePoint,vector,vector,new|in_place|export,2,Removes narrow spikes
+remove_spikes,Remove spikes,Geometry checks and repair,Repair,numpy,numpy.delete,vector,vector,new|in_place|export,2,Removes narrow spikes
 delete_short_line_ends,Delete short line ends,Geometry checks and repair,Repair,postgis,ST_Length|ST_DWithin,vector,vector,new|in_place|export,2,Removes dangles below a length
 extend_to_nearest_line,Extend to nearest line,Geometry checks and repair,Repair,postgis,ST_Azimuth|ST_AddPoint,vector,vector,new|in_place|export,2,Closes undershoots
 trim_overshoots,Trim overshoots,Geometry checks and repair,Repair,postgis,ST_LineLocatePoint|ST_LineSubstring,vector,vector,new|in_place|export,2,Cuts ends past a crossing
 snap_line_ends_together,Snap line ends together,Geometry checks and repair,Repair,postgis,ST_Snap|ST_ClusterWithinWin,vector,vector,new|in_place|export,1,Closes small gaps in networks
 dissolve_pseudo_nodes,Dissolve pseudo nodes,Geometry checks and repair,Repair,postgis,ST_LineMerge,vector,vector,new|export,2,Joins lines at two-way nodes
-add_missing_border_vertices,Add missing border vertices,Geometry checks and repair,Repair,postgis,ST_Snap,vector,vector,new|in_place|export,2,Adds vertices shared by neighbours
+add_missing_border_vertices,Add missing border vertices,Geometry checks and repair,Repair,numpy,ST_DWithin|numpy.insert,vector,vector,new|in_place|export,2,Adds vertices shared by neighbours
 force_right_hand_rule,Force right-hand rule,Geometry checks and repair,Repair,postgis,ST_ForceRHR,vector,vector,new|in_place|export,2,Orients rings consistently
 clean_coverage,Clean coverage,Geometry checks and repair,Polygon coverage,postgis,ST_CoverageClean,vector,vector,new|in_place|export,1,Removes gaps and overlaps between neighbours
 simplify_coverage,Simplify coverage,Geometry checks and repair,Polygon coverage,postgis,ST_CoverageSimplify,vector,vector,new|in_place|export,1,Simplifies shared borders once
 dissolve_coverage,Dissolve coverage,Geometry checks and repair,Polygon coverage,postgis,ST_CoverageUnion,vector,vector,new|export,1,Fast dissolve of clean coverages
-coverage_edges,Coverage edges,Geometry checks and repair,Polygon coverage,postgis,ST_CoverageEdges,vector,vector,new|export,2,Shared borders as single lines
+coverage_edges,Coverage edges,Geometry checks and repair,Polygon coverage,numpy,numpy.unique,vector,vector,new|export,2,Shared borders as single lines
 topological_colouring,Topological colouring,Geometry checks and repair,Polygon coverage,numpy,numpy.unique,vector,vector,new|in_place|export,2,Few colours with no equal neighbours
 field_calculator,Field calculator,Attribute table,Fields,postgresql,UPDATE,table,table,new|in_place|export,1,Values from an expression
 add_field,Add field,Attribute table,Fields,postgresql,ALTER TABLE ADD COLUMN,table,table,in_place,1,New empty field

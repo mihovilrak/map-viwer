@@ -178,6 +178,11 @@ SHAPES: dict[str, list[str]] = {
         for i in range(9)
         if i != 4
     ],
+    "borders": [
+        f"POLYGON({_box(100.0 * (i // 2), 70.0 * (i % 2), 100, 70 * (1 + i // 6))})"
+        for i in range(8)
+        if i != 7
+    ],
     "strips": [f"POLYGON({_box(0, 20.0 * i, 300, 1 + i)})" for i in range(8)],
     "routes": [
         f"LINESTRING{_path((0, 40 * i), (100, 40 * i), (200 + i, 40 * i + 9))}"
@@ -185,8 +190,9 @@ SHAPES: dict[str, list[str]] = {
     ],
 }
 """Ordinary layers of eight features. "coverage" are polygons without overlaps,
-"ring" are eight squares around a gap, "strips" are long and thin, and "routes" are
-lines with one part that do not touch each other."""
+"ring" are eight squares around a gap, "borders" have neighbours that lack vertices,
+"strips" are long and thin, and "routes" are lines with one part that do not touch each
+other."""
 
 SHAPES["streets"] = [
     f"LINESTRING{_path(start, end)}"
@@ -240,6 +246,7 @@ _EMPTY = {
 _LIKE = {
     "coverage": "polygons",
     "ring": "polygons",
+    "borders": "polygons",
     "strips": "polygons",
     "routes": "lines",
     "streets": "lines",
@@ -472,6 +479,9 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "point_from_coordinates": {"x": 16.5, "y": 45.0},
     "polygon_from_extent": {"extent": (16.0, 45.0, 17.0, 46.0)},
     "check_undershoots": {"distance": 10},
+    "check_coordinates_in_range": {"extent": EXTENT},
+    "check_small_angles": {"angle": 50},
+    "remove_spikes": {"angle": 50},
     "check_overshoots": {"distance": 30},
     "trim_overshoots": {"distance": 30},
     "extend_to_nearest_line": {"distance": 10},
@@ -666,6 +676,13 @@ INPUTS: dict[str, dict[str, str]] = {
     "shift_longitude": {"layer": "polygons:degrees"},
     "orthogonalize": {"layer": "lines"},
     "polygon_centerlines": {"layer": "strips"},
+    "coverage_edges": {"layer": "coverage"},
+    "check_degenerate_polygons": {"layer": "polygons:invalid"},
+    "check_small_angles": {"layer": "lines"},
+    "remove_spikes": {"layer": "lines"},
+    "check_missing_border_vertices": {"layer": "borders"},
+    "add_missing_border_vertices": {"layer": "borders"},
+    "check_polygon_has_one_label_point": {"points": "points"},
     "frechet_distance": {"layer": "routes", "other": "lines"},
     "3d_slope_of_lines": {"layer": "lines:z"},
     "extract_m_values": {"layer": "routes:m"},
@@ -969,6 +986,7 @@ UNITS_OF_THE_LAYER: dict[str, str] = {
     "assign_vector_projection": "gives the coordinates another meaning",
     "swap_x_and_y": "swaps other coordinates",
     "feature_extent_fields": "writes the coordinates of the layer",
+    "check_coordinates_in_range": "writes the coordinates of the layer",
     "reduce_precision": "rounds the coordinates of the layer",
     "quantize_coordinates": "rounds the coordinates of the layer",
     **dict.fromkeys(
