@@ -10,9 +10,9 @@ import numpy as np
 import pytest
 from mapviewer import RunContext, ToolError, Vector, library, tools
 from mapviewer.library.vector_centerlines import (
-    _inside,
     _spaced,
     default_spacing,
+    inside,
     longest_way,
     middle_line,
 )
@@ -106,7 +106,7 @@ def approx_places(places: list[tuple[float, float]]) -> Any:
 def test_inside() -> None:
     hole = ring((40, 2), (40, 8), (60, 8), (60, 2))
     places = np.array([[5, 5], [50, 5], [50, 1], [50, 11], [-1, 5]], float)
-    assert _inside(places, [STRIP, hole]).tolist() == [True, False, True, False, False]
+    assert inside(places, [STRIP, hole]).tolist() == [True, False, True, False, False]
 
 
 def test_longest_way() -> None:

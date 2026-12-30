@@ -50,7 +50,7 @@ def _spaced(ring: np.ndarray, spacing: float) -> np.ndarray:
     return ring[starts] + steps[starts] * share[:, None]
 
 
-def _inside(places: np.ndarray, rings: list[np.ndarray]) -> np.ndarray:
+def inside(places: np.ndarray, rings: list[np.ndarray]) -> np.ndarray:
     """Return which places are in a polygon, by counting borders to their right."""
     starts = np.concatenate([ring[:-1] for ring in rings])
     ends = np.concatenate([ring[1:] for ring in rings])
@@ -114,7 +114,7 @@ def middle_edges(
     except QhullError:
         return nothing
     pairs = np.array(cells.ridge_vertices).reshape(-1, 2)
-    good = np.append(_inside(cells.vertices, rings), False)  # -1 is infinity
+    good = np.append(inside(cells.vertices, rings), False)  # -1 is infinity
     pairs = pairs[good[pairs].all(axis=1)]
     used, numbers = np.unique(pairs, return_inverse=True)
     if not len(used):

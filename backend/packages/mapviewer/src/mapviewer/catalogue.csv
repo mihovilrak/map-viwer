@@ -263,12 +263,12 @@ rectangles_ovals_and_diamonds,"Rectangles, ovals and diamonds",Vector creation a
 random_points_in_polygons,Random points in polygons,Vector creation and sampling,Sampling,postgis,ST_GeneratePoints,vector,vector,new|export,1,Random points per polygon
 random_points_in_extent,Random points in extent,Vector creation and sampling,Sampling,postgis,ST_GeneratePoints,vector,vector,new|export,1,Random points in a rectangle
 random_points_along_lines,Random points along lines,Vector creation and sampling,Sampling,postgis,ST_LineInterpolatePoint,vector,vector,new|export,2,Random points on lines
-stratified_random_points,Stratified random points,Vector creation and sampling,Sampling,postgis,ST_GeneratePoints,vector,vector,new|export,2,"Points per class, by area share"
-random_points_with_minimum_spacing,Random points with minimum spacing,Vector creation and sampling,Sampling,scipy,scipy.stats.qmc.PoissonDisk,vector,vector,new|export,2,Evenly spread random points
+stratified_random_points,Stratified random points,Vector creation and sampling,Sampling,postgis,ST_Union|ST_GeneratePoints,vector,vector,new|export,2,"Points per class, by area share"
+random_points_with_minimum_spacing,Random points with minimum spacing,Vector creation and sampling,Sampling,numpy,ST_GeneratePoints|numpy.random.default_rng,vector,vector,new|export,2,Evenly spread random points
 regular_points,Regular points,Vector creation and sampling,Sampling,postgis,ST_SquareGrid,vector,vector,new|export,1,Points at a fixed spacing
 regular_points_in_polygons,Regular points in polygons,Vector creation and sampling,Sampling,postgis,ST_SquareGrid|ST_Contains,vector,vector,new|export,2,Fixed spacing inside polygons
 sobol_points,Sobol points,Vector creation and sampling,Sampling,scipy,scipy.stats.qmc.Sobol,vector,vector,new|export,3,Low-discrepancy sampling points
-transect_sampling_points,Transect sampling points,Vector creation and sampling,Sampling,postgis,ST_LineInterpolatePoints,vector,vector,new|export,2,Points along random transects
+transect_sampling_points,Transect sampling points,Vector creation and sampling,Sampling,postgis,ST_GeneratePoints|ST_Intersects,vector,vector,new|export,2,Points along random transects
 dot_density,Dot density,Vector creation and sampling,Sampling,postgis,ST_GeneratePoints,vector,vector,new|export,2,Dots for amounts stored in polygons
 mean_centre,Mean centre,Spatial statistics,Distribution,postgis,ST_Centroid|ST_MakePoint,vector,vector,new|export,1,"Average location, optionally weighted"
 median_centre,Median centre,Spatial statistics,Distribution,postgis,ST_GeometricMedian,vector,vector,new|export,2,Location with the least total distance
