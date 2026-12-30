@@ -27,6 +27,7 @@ from typing import Any
 import numpy as np
 import rasterio
 import rasterio.warp
+from cloud_files import save_cloud
 from mapviewer import File, Param, Port, Raster, RunContext, Table, Tool, Vector, tools
 from mapviewer.expressions import identifier
 from mapviewer.library._fields import STATISTICS
@@ -333,6 +334,32 @@ def _bands(base: np.ndarray, dtype: str = "float32") -> np.ndarray:
     )
 
 
+# --- point clouds
+
+CLOUD_VARIANTS = (
+    *("empty", "one", "same place", "no system", "degrees", "feet", "old format"),
+    *("noise", "damaged", "cut off"),
+)
+
+
+def _landscape() -> tuple[np.ndarray, np.ndarray]:
+    """Return points on 150 by 100 m of made-up land, and their classes."""
+    rng = np.random.default_rng(4)
+    x, y = (a.ravel() * 2.5 + 0.4 for a in np.mgrid[0:60.0, 0:40.0])
+    x, y = x + rng.uniform(0, 1, x.size), y + rng.uniform(0, 1, x.size)
+    z = 100 + 0.02 * x + rng.normal(0, 0.02, x.size)
+    classes = np.where(np.arange(x.size) % 50, 2, 1)
+    roof = (x > 40) & (x < 65) & (y > 30) & (y < 55)
+    tree = np.hypot(x - 105, y - 50) < 11
+    z[roof] += 8
+    z[tree] += 12 - np.hypot(x - 105, y - 50)[tree]
+    classes[roof], classes[tree] = 6, 5
+    # A bird, and points that a wrong echo put below the ground.
+    z[[5, 1200, 1201]] += (60, -40, -50)
+    classes[[5, 1200, 1201]] = 1, 7, 1
+    return np.column_stack([x + X, y + Y, z]), classes
+
+
 # --- which data and settings a tool gets
 
 FIELDS: dict[str, str] = {
@@ -413,6 +440,29 @@ ONE_WAY = {"direction_field": "{oneway}"}
 NAMES = {"field": "{name}", "other_field": "{name}"}
 
 SETTINGS: dict[str, dict[str, Any]] = {
+    "reproject_point_cloud": {"crs": 4326},
+    "filter_by_expression": {"condition": '"classification" = 2 AND "z" > 101'},
+    "assign_point_values": {"value": "9"},
+    "tile_point_cloud": {"size": 60},
+    "split_by_point_count": {"most": 700},
+    "farthest_point_sampling": {"count": 60},
+    "align_point_clouds_cpd": {"points": 60, "iterations": 10},
+    "cluster_points": {"distance": 3},
+    "cluster_points_dbscan": {"distance": 4, "minimum_points": 5},
+    "point_density_field": {"radius": 5},
+    "neighbour_distance": {"neighbours": 4},
+    "convert_gps_time": {"date": "2026-05-01"},
+    "point_density_raster": {"cell_size": 6},
+    "point_cloud_profile": {"width": 5},
+    **{
+        name: {"cell_size": 5}
+        for name in (
+            *("classify_ground_smrf", "classify_ground_pmf", "classify_ground_cloth"),
+            *("terrain_model_from_points", "surface_model_from_points"),
+            *("intensity_image", "triangulated_terrain_model", "contours_from_points"),
+            *("building_footprints_from_points", "thin_by_grid", "segment_trees"),
+        )
+    },
     "fill_empty_values": {"fill_with": "mean", "value": "5"},
     "fill_from_previous_row": {"field": "{num}"},
     "delete_duplicate_rows": {"fields": "{grp:q}"},
@@ -917,6 +967,8 @@ PORTS: dict[tuple[str, str], str] = {
     ("file", "file"): "towns.geojson",
     ("model", "model"): "classifier",
     ("raster", "rasters"): "heights",
+    ("point_cloud", "clouds"): "cloud",
+    ("vector", "line"): "lines:one",
 }
 """Test data by the type and name of an input."""
 
@@ -1158,6 +1210,17 @@ NO_EFFECT: dict[tuple[str, str], str] = {
     ("split_raster_by_polygons", "name_field"): "it changes only the names",
     ("clean_near_black_collar", "colour"): "the picture has no border",
     ("attach_colour_table", "blend"): "it changes only the colours",
+    ("classify_ground_cloth", "terrain"): "the ground is flat",
+    ("classify_ground_cloth", "steep_edges"): "the ground is flat",
+    ("classify_ground_skewness", "clear_classes"): "a low point makes all ground",
+    **{
+        (tool, name): "the second cloud is the same, only at another place"
+        for tool, name in (
+            *(("align_point_clouds_icp", n) for n in ("compare", "start")),
+            ("align_point_clouds_icp", "only_shift"),
+            ("align_point_clouds_cpd", "change"),
+        )
+    },
 }
 """Settings that change nothing with the test data, and why. The tests of the tool have
 to show what they do."""
@@ -1314,6 +1377,8 @@ def sources_for(tool: Tool, first: str = "polygons") -> dict[str, Source]:
                     text = "heights"
                 case "table":
                     text = "rows"
+                case "point_cloud":
+                    text = "cloud"
                 case _:
                     raise KeyError(
                         f'say which data "{port.name}" gets in INPUTS["{tool.id}"] in'
@@ -1385,6 +1450,9 @@ class Data:
             one = self.raster(kind, variant, moved=number > 0 and not port.many)
             other = self.raster(second or kind, moved=True) if port.many else None
             return [one, other] if port.many else one
+        if port.type == "point_cloud":
+            one = self.cloud(variant, moved=number > 0)
+            return [one, self.cloud(moved=True)] if port.many else one
         if port.type == "model":
             if kind == "classifiers":
                 kinds = ("classifier", "decision tree")
@@ -1745,6 +1813,66 @@ class Data:
             return Raster(path, "Bands")
 
         return self._cached(("bands", str(raster.path), number), make)
+
+    # --- point clouds
+
+    def cloud(self, variant: str = "", *, moved: bool = False) -> File:
+        """Return a point cloud over the layers; ``moved`` shifts it a little."""
+        return self._cached(
+            ("cloud", variant, moved), lambda: self._cloud(variant, moved)
+        )
+
+    def _cloud(self, variant: str, moved: bool) -> File:
+        xyz, classes = _landscape()
+        if moved:
+            xyz += (0.4, -0.3, 0.5)
+        count = {"empty": 0, "one": 1}.get(variant, len(xyz))
+        xyz, classes = xyz[:count], classes[:count]
+        number = np.arange(count)
+        settings: dict[str, Any] = {"crs": SRID, "point_format": 7}
+        if variant == "same place":
+            xyz[:] = xyz[0]
+        elif variant == "no system":
+            settings["crs"] = None
+        elif variant == "degrees":
+            xs, ys = rasterio.warp.transform(
+                CRS.from_epsg(SRID), CRS.from_epsg(4326), xyz[:, 0], xyz[:, 1]
+            )
+            xyz = np.column_stack([xs, ys, xyz[:, 2]])
+            settings |= {"crs": 4326, "scales": (1e-8, 1e-8, 0.01)}
+            settings["offsets"] = (16, 45, 0)
+        elif variant == "feet":
+            xyz = (xyz - (X, Y, 0)) * 3937 / 1200 + (2_000_000, 300_000, 0)
+            settings["crs"] = 2272
+        elif variant == "old format":
+            settings["point_format"] = 3
+        elif variant == "noise":
+            classes[:] = 7
+        name = f"{'second ' if moved else ''}cloud{len(self.made)}.laz"
+        file = save_cloud(
+            self.folder / name,
+            xyz,
+            classification=classes,
+            intensity=number * 13 % 700,
+            return_number=1 + number % 2,
+            number_of_returns=1 + (number % 4 > 0),
+            point_source_id=1 + number // 1000,
+            gps_time=1000 + number * 7 % 501,
+            red=number % 256 * 256,
+            extra={
+                "num": np.where(number == 3, NAN, number % 17 / 2).astype("f4"),
+                "whole": (number % 11).astype("i2"),
+            },
+            **settings,
+        )
+        content = bytearray(file.path.read_bytes())
+        if variant == "damaged":
+            # LAZ files have no checksums, so this can also give wrong points.
+            content[-3000:-2000] = bytes(1000)
+        elif variant == "cut off":
+            del content[-3000:]
+        file.path.write_bytes(content)
+        return dataclasses.replace(file, name="Oblak.laz")
 
     # --- files and web addresses
 

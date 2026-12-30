@@ -24,6 +24,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+import laspy
 import numpy as np
 import psycopg
 import pytest
@@ -43,6 +44,7 @@ from mapviewer import (
     library,
     tools,
 )
+from mapviewer.files import POINT_CLOUD_SUFFIXES
 from mapviewer.library import _models
 from mapviewer.postgis import Workspace
 from mapviewer.tools import REQUIRED
@@ -68,6 +70,11 @@ WITH_RASTERS = [
     pytest.param(tool, id=tool.id)
     for tool in tools.values()
     if any(p.type == "raster" for p in tool.inputs)
+]
+WITH_CLOUDS = [
+    pytest.param(tool, id=tool.id)
+    for tool in tools.values()
+    if any(p.type == "point_cloud" for p in tool.inputs)
 ]
 MOVING = {
     "assign_vector_projection": "the coordinates get another meaning",
@@ -247,6 +254,7 @@ class Lab:
             "model": File,
             "raster": Raster,
             "file": File,
+            "point_cloud": File,
             "report": Report,
             "selection": Selection,
         }[kind]
@@ -260,7 +268,9 @@ class Lab:
             case File():
                 inside = value.path.is_relative_to(self.ws.directory)
                 good = inside and value.path.is_file() and value.path.stat().st_size
-                return [] if good else ["no file, or in the wrong place"]
+                if not good:
+                    return ["no file, or in the wrong place"]
+                return self._check_cloud(value) if kind == "point_cloud" else []
             case Report():
                 return _check_report(value)
             case _:
@@ -329,6 +339,23 @@ class Lab:
         if cells.dtype.kind == "f" and np.isinf(cells.compressed()).any():
             return ["infinite values in the raster"]
         return []
+
+    def _check_cloud(self, file: File) -> list[str]:
+        if file.path.suffix == ".csv":
+            return []
+        points = laspy.read(file.path)
+        problems = []
+        if file.path.suffix != Path(file.name).suffix:
+            problems.append("the name has another ending than the file")
+        if points.header.point_count != len(points):
+            problems.append("the header has another number of points")
+        for axis, low, high in zip(
+            "xyz", points.header.mins, points.header.maxs, strict=True
+        ):
+            values = np.asarray(points[axis])
+            if len(values) and (values.min(), values.max()) != (low, high):
+                problems.append(f"the header has another extent of {axis}")
+        return problems
 
     def box(self, value: Any) -> tuple[float, float, float, float] | None:
         """Return the extent of a layer or raster in degrees."""
@@ -620,6 +647,7 @@ def _content(lab: Lab, value: Any, files: bool) -> Any:
             with rasterio.open(value.path) as file:
                 return str(file.profile), file.read().tobytes()
         case File():
+            files = files or value.path.suffix in POINT_CLOUD_SUFFIXES
             return value.name, value.path.read_bytes() if files else None
         case _:
             return repr(value)
@@ -829,6 +857,43 @@ def test_difficult_rasters(tool: Tool, lab: Lab) -> None:
             given = given_to(lab.data, tool, kind)
             given[port.name] = lab.data.raster("heights")
             lab.note(f"{port.name}, heights", lab.run(tool, given, settings))
+    lab.finish(tool)
+
+
+CLOUDS_REFUSED = {
+    (tool, "degrees"): "moves the points by metres"
+    for tool in (
+        *("transform_point_cloud", "align_point_clouds_icp", "align_point_clouds_cpd"),
+    )
+}
+"""Harmless point clouds that a tool refuses all the same, and why."""
+
+
+@pytest.mark.parametrize("tool", WITH_CLOUDS)
+def test_difficult_point_clouds(tool: Tool, lab: Lab) -> None:
+    """Clouds with few points, other units, old formats and damage."""
+    kind = kind_for(lab, tool)
+    settings = settings_of(tool)
+    for port in tool.inputs:
+        if port.type != "point_cloud":
+            continue
+        for variant in inputs.CLOUD_VARIANTS:
+            given = given_to(lab.data, tool, kind, {port.name: variant})
+            outcome = lab.run(tool, given, settings)
+            # The cloud in feet is far from the other data.
+            harmless = variant in ("degrees", "old format") or (
+                variant == "feet" and len(tool.inputs) == 1
+            )
+            if (
+                harmless
+                and outcome.error
+                and not outcome.problems
+                and (tool.id, variant) not in CLOUDS_REFUSED
+            ):
+                outcome.problems.append(f"fails: {outcome.error}")
+            if variant == "cut off" and not outcome.error:
+                outcome.problems.append("a file without its end is used")
+            lab.note(f"{port.name}, {variant}", outcome)
     lab.finish(tool)
 
 
