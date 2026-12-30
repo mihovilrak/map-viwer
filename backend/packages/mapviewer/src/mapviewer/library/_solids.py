@@ -18,6 +18,8 @@ from typing import Any, LiteralString
 import numpy as np
 from psycopg import sql
 from rasterio.crs import CRS
+from scipy.sparse import coo_matrix, csgraph
+from scipy.spatial import cKDTree
 
 from mapviewer.context import RunContext
 from mapviewer.data import Vector
@@ -154,13 +156,36 @@ def deviation(face: Face) -> float:
 # --- closed surfaces
 
 
-def _edges(faces: Sequence[Face]) -> list[list[tuple[Any, Any]]]:
+def _corner_numbers(points: Points) -> Any:
+    """Number points; those that are very close to each other get the same number."""
+    pairs = cKDTree(points).query_pairs(_SNAP, output_type="ndarray")
+    count = len(points)
+    graph = coo_matrix(
+        (np.ones(len(pairs)), (pairs[:, 0], pairs[:, 1])), (count, count)
+    )
+    return csgraph.connected_components(graph, directed=False)[1]
+
+
+def near_each_other(one: Points, two: Points) -> bool:
+    """Whether two sets of points have a common one."""
+    return any(cKDTree(one).query_ball_tree(cKDTree(two), _SNAP))
+
+
+def _edges(faces: Sequence[Face]) -> list[list[tuple[int, int]]]:
     """Return the edges of each face, between corners that are the same if close."""
+    rings = [[*directed(face)] for face in faces]
+    every = [ring for face in rings for ring in face]
+    if not every:
+        return []
+    places, first = np.unique(np.concatenate(every), axis=0, return_inverse=True)
+    numbers = _corner_numbers(places)[first.ravel()].tolist()
+    at = 0
     found = []
-    for face in faces:
+    for face in rings:
         edges = []
-        for ring in directed(face):
-            keys = [tuple(p) for p in np.rint(ring / _SNAP).astype(np.int64).tolist()]
+        for ring in face:
+            keys = numbers[at : at + len(ring)]
+            at += len(ring)
             edges += [(a, b) for a, b in itertools.pairwise(keys) if a != b]
         found.append(edges)
     return found
@@ -171,7 +196,7 @@ def open_edges(faces: Sequence[Face]) -> int:
 
     Every edge must be used in both directions equally often.
     """
-    balance: Counter[tuple[Any, Any]] = Counter()
+    balance: Counter[tuple[int, int]] = Counter()
     for edges in _edges(faces):
         for a, b in edges:
             if a < b:
@@ -196,7 +221,7 @@ def outwards(faces: Sequence[Face]) -> list[Face]:
     connected group is turned inside out if its volume is below 0.
     """
     edges = _edges(faces)
-    users: dict[tuple[Any, Any], list[tuple[int, bool]]] = defaultdict(list)
+    users: dict[tuple[int, int], list[tuple[int, bool]]] = defaultdict(list)
     for number, own in enumerate(edges):
         for a, b in own:
             users[(a, b) if a < b else (b, a)].append((number, a < b))

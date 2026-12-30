@@ -902,6 +902,10 @@ INPUTS: dict[str, dict[str, str]] = {
     "linear_directional_mean": {"layer": "lines"},
     "directional_histogram": {"layer": "lines"},
     "huff_model": {"customers": "polygons", "stores": "points"},
+    **{
+        tool: {"layer": "solids", "overlay": "solids"}
+        for tool in ("3d_intersection", "3d_difference", "3d_union")
+    },
 }
 
 PORTS: dict[tuple[str, str], str] = {
