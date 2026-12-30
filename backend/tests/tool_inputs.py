@@ -361,6 +361,7 @@ FIELDS: dict[str, str] = {
     "key_field": "id",
     "layer_key": "id",
     "updates_key": "id",
+    "other_key": "id",
     "layer_field": "id",
     "hub_field": "parent",
     "line_field": "id",
@@ -644,6 +645,7 @@ INPUTS: dict[str, dict[str, str]] = {
     "shift_longitude": {"layer": "polygons:degrees"},
     "orthogonalize": {"layer": "lines"},
     "polygon_centerlines": {"layer": "strips"},
+    "frechet_distance": {"layer": "routes", "other": "lines"},
     "3d_slope_of_lines": {"layer": "lines:z"},
     "extract_m_values": {"layer": "routes:m"},
     "check_trajectories": {"layer": "routes:zm"},
@@ -771,6 +773,10 @@ PORTS: dict[tuple[str, str], str] = {
 """Test data by the type and name of an input."""
 
 TOGETHER: dict[tuple[str | None, str, Any], dict[str, Any]] = {
+    ("hausdorff_distance", "layer_key", "id"): {"other_key": "{parent}"},
+    ("hausdorff_distance", "other_key", "id"): {"layer_key": "{parent}"},
+    ("frechet_distance", "layer_key", "id"): {"other_key": "{parent}"},
+    ("frechet_distance", "other_key", "id"): {"layer_key": "{parent}"},
     ("calibrate_measures", "line_field", "id"): {"point_line_field": "{parent}"},
     ("calibrate_measures", "point_line_field", "id"): {"line_field": "{id}"},
     # For all tools with these settings.

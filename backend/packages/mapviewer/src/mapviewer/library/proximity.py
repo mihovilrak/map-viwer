@@ -49,7 +49,7 @@ KEEP = Param(
 _A: LiteralString = "a.geom"
 
 
-def _nearest(
+def nearest_pairs(
     context: RunContext,
     layer: Vector,
     near: Vector,
@@ -115,7 +115,7 @@ def distance_to_nearest_feature(
     feature is compared with all others. Both fields are empty if there is
     nothing within the maximum distance.
     """
-    ws, _, _, source = _nearest(
+    ws, _, _, source = nearest_pairs(
         context, layer, near, maximum=maximum_distance, keep=True
     )
     attributes, names = ws.attributes(layer, "a")
@@ -146,7 +146,7 @@ def bearing_to_nearest_feature(
     The bearing is in degrees, clockwise from true north, along the shortest
     line between both features. It is empty where they touch.
     """
-    ws, space, _, source = _nearest(
+    ws, space, _, source = nearest_pairs(
         context, layer, near, maximum=maximum_distance, keep=True
     )
     attributes, names = ws.attributes(layer, "a")
@@ -203,7 +203,7 @@ def k_nearest_neighbours(
     metres. If both inputs are the same layer, a feature is not its own
     neighbour.
     """
-    ws, _, _, source = _nearest(
+    ws, _, _, source = nearest_pairs(
         context, layer, near, neighbours=neighbours, maximum=maximum_distance
     )
     return ws.create_table(
@@ -297,7 +297,7 @@ def _connections(
     points: bool = False,
     name: str,
 ) -> Vector:
-    ws, space, near, source = _nearest(
+    ws, space, near, source = nearest_pairs(
         context, layer, near, neighbours=neighbours, maximum=maximum
     )
     if all_fields:
@@ -816,7 +816,7 @@ def join_by_nearest(
     With more than one neighbour the result has a copy of the feature for each.
     If both inputs are the same layer, a feature is not its own neighbour.
     """
-    ws, _, other, source = _nearest(
+    ws, _, other, source = nearest_pairs(
         context,
         layer,
         join,

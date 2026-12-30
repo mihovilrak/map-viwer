@@ -188,9 +188,9 @@ lines_to_nearest_hub,Lines to nearest hub,Vector overlay and proximity,Distance 
 shortest_lines_between_features,Shortest lines between features,Vector overlay and proximity,Distance and nearest,postgis,ST_ShortestLine,vector|vector,vector,new|export,1,Shortest connection to the nearest feature
 longest_lines_between_features,Longest lines between features,Vector overlay and proximity,Distance and nearest,postgis,ST_LongestLine,vector|vector,vector,new|export,3,Farthest connection between features
 closest_points,Closest points,Vector overlay and proximity,Distance and nearest,postgis,ST_ClosestPoint,vector|vector,vector,new|export,2,Point on the other layer closest to each feature
-maximum_distance,Maximum distance,Vector overlay and proximity,Distance and nearest,postgis,ST_MaxDistance,vector|vector,vector,new|in_place|export,3,Farthest distance to another feature
-hausdorff_distance,Hausdorff distance,Vector overlay and proximity,Distance and nearest,postgis,ST_HausdorffDistance,vector|vector,table,new|export,3,How different two shapes are
-frechet_distance,Frechet distance,Vector overlay and proximity,Distance and nearest,postgis,ST_FrechetDistance,vector|vector,table,new|export,3,How different two lines are
+maximum_distance,Maximum distance,Vector overlay and proximity,Distance and nearest,postgis,ST_LongestLine,vector|vector,vector,new|in_place|export,3,Farthest distance to another feature
+hausdorff_distance,Hausdorff distance,Vector overlay and proximity,Distance and nearest,postgis,ST_HausdorffDistance|ST_Segmentize,vector|vector,table,new|export,3,How different two shapes are
+frechet_distance,Fréchet distance,Vector overlay and proximity,Distance and nearest,postgis,ST_FrechetDistance,vector|vector,table,new|export,3,How different two lines are
 bearing_to_nearest_feature,Bearing to nearest feature,Vector overlay and proximity,Distance and nearest,postgis,ST_Azimuth,vector|vector,vector,new|in_place|export,2,Direction to the nearest feature
 snap_to_layer,Snap to layer,Vector overlay and proximity,Distance and nearest,postgis,ST_Snap,vector|vector,vector,new|in_place|export,1,Moves vertices onto nearby features
 snap_points_to_lines,Snap points to lines,Vector overlay and proximity,Distance and nearest,postgis,ST_ClosestPoint,vector|vector,vector,new|in_place|export,1,Moves points onto the nearest line
@@ -204,7 +204,7 @@ count_points_in_polygons,Count points in polygons,Vector overlay and proximity,S
 sum_line_lengths_in_polygons,Sum line lengths in polygons,Vector overlay and proximity,Spatial join,postgis,ST_Intersection|ST_Length,vector|vector,vector,new|in_place|export,1,Length and count of lines per polygon
 sum_areas_in_polygons,Sum areas in polygons,Vector overlay and proximity,Spatial join,postgis,ST_Intersection|ST_Area,vector|vector,vector,new|in_place|export,2,Covered area per polygon
 collect_values_in_polygons,Collect values in polygons,Vector overlay and proximity,Spatial join,postgresql,string_agg,vector|vector,vector,new|in_place|export,2,List of values found in each polygon
-spatial_relation_matrix,Spatial relation matrix,Vector overlay and proximity,Spatial join,postgis,ST_Relate,vector|vector,table,new|export,3,DE-9IM code for each pair
+spatial_relation_matrix,Spatial relation matrix,Vector overlay and proximity,Spatial join,postgis,ST_Relate|ST_RelateMatch,vector|vector,table,new|export,3,DE-9IM code for each pair
 polygon_neighbours,Polygon neighbours,Vector overlay and proximity,Spatial join,postgis,ST_Touches|ST_Length,vector,table,new|export,1,Neighbour pairs and shared border length
 select_by_attribute,Select by attribute,Vector selection and extraction,Select features,postgresql,WHERE,vector,selection,selection,1,Selects rows by a field condition
 select_by_expression,Select by expression,Vector selection and extraction,Select features,postgresql,WHERE,vector,selection,selection,1,Selects rows by a formula
