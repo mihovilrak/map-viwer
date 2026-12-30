@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import collections
 import dataclasses
-import datetime
 import itertools
 from collections.abc import Iterator, Mapping, Sequence
 from typing import Any, LiteralString
@@ -604,7 +603,7 @@ def train_model(
         class_type=labels.type if labels else "text",
         missing=missing,
         rows=samples.rows,
-        created=datetime.datetime.now(tz=datetime.UTC).isoformat(timespec="seconds"),
+        created=m.now(),
     )
     if len("".join(samples.texts).encode()) > m.MAX_TEXT:
         raise ToolError("The texts are too long together; use fewer rows")

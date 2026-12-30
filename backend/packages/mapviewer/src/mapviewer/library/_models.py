@@ -999,6 +999,11 @@ def is_settled(estimator: Any) -> bool:
     return True
 
 
+def now() -> str:
+    """Return the time that is written into a new model."""
+    return datetime.datetime.now(tz=datetime.UTC).isoformat(timespec="seconds")
+
+
 # --- predicting
 
 
@@ -1115,8 +1120,7 @@ def to_bytes(model: Model) -> bytes:
         "quality": dict(model.quality),
         "samples": len(model.y),
         "rows": model.rows or len(model.y),
-        "created": model.created
-        or datetime.datetime.now(tz=datetime.UTC).isoformat(timespec="seconds"),
+        "created": model.created or now(),
         "scikit_learn": model.version,
     }
     encoded = [text.encode() for text in model.texts]

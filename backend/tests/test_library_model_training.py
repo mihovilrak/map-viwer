@@ -126,6 +126,21 @@ def test_the_seed_decides(tool: str, workspace: Workspace, context: RunContext) 
     assert any(other[0] != contents[0][0] for other in contents[2:])
 
 
+@pytest.mark.parametrize("tool", [*CLASSIFIERS, *REGRESSIONS])
+def test_the_share_that_is_kept_back(
+    tool: str, samples: Table, context: RunContext
+) -> None:
+    """The share decides how many samples test the model; it learns from all of them."""
+    if tool in CLASSIFIERS:
+        chosen = {"class_field": "kind"}
+    else:
+        chosen = {"target_field": "a", "fields": "b"}
+    for share, count in ((0, None), (0.1, 6), (0.5, 30)):
+        known = m.read(train(tool, samples, context, test_share=share, **chosen))
+        assert known.quality.get("Test samples") == count
+        assert len(known.y) == 60
+
+
 # --- the same as scikit-learn
 
 
