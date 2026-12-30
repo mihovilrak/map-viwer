@@ -3,9 +3,9 @@ buffer,Buffer,Vector geometry,Shape and outline,postgis,ST_Buffer,vector,vector,
 variable_buffer_by_field,Variable buffer by field,Vector geometry,Shape and outline,postgis,ST_Buffer,vector,vector,new|in_place|export,1,Buffer distance read from a field
 multi_ring_buffer,Multi-ring buffer,Vector geometry,Shape and outline,postgis,ST_Buffer|ST_Difference,vector,vector,new|export,1,Concentric rings at set distances
 single_sided_buffer,Single-sided buffer,Vector geometry,Shape and outline,postgis,ST_Buffer,vector,vector,new|in_place|export,1,Buffer on the left or right of lines
-tapered_buffer,Tapered buffer,Vector geometry,Shape and outline,postgis,ST_Buffer|ST_LineInterpolatePoint|ST_ConvexHull,vector,vector,new|export,3,Line buffer that changes width from start to end
+tapered_buffer,Tapered buffer,Vector geometry,Shape and outline,postgis,ST_Buffer|ST_ConvexHull|ST_UnaryUnion,vector,vector,new|export,3,Line buffer that changes width from start to end
 wedge_buffer,Wedge buffer,Vector geometry,Shape and outline,postgis,ST_Project|ST_MakePolygon,vector,vector,new|export,2,Pie-shaped sectors around points
-variable_width_buffer_by_m,Variable width buffer by M,Vector geometry,Shape and outline,postgis,ST_DumpPoints|ST_Buffer|ST_M,vector,vector,new|export,3,Line buffer whose width follows M values
+variable_width_buffer_by_m,Variable width buffer by M,Vector geometry,Shape and outline,postgis,ST_M|ST_Buffer|ST_ConvexHull,vector,vector,new|export,3,Line buffer whose width follows M values
 convex_hull,Convex hull,Vector geometry,Shape and outline,postgis,ST_ConvexHull,vector,vector,new|in_place|export,1,Smallest convex polygon around each feature
 convex_hull_of_layer,Convex hull of layer,Vector geometry,Shape and outline,postgis,ST_ConvexHull|ST_Collect,vector,vector,new|export,1,One convex hull for all or grouped features
 concave_hull,Concave hull,Vector geometry,Shape and outline,postgis,ST_ConcaveHull,vector,vector,new|in_place|export,1,Tighter hull that may be concave
@@ -37,7 +37,7 @@ fast_simplify,Fast simplify,Vector geometry,"Simplify, smooth and densify",postg
 smooth_chaikin,Smooth (Chaikin),Vector geometry,"Simplify, smooth and densify",postgis,ST_ChaikinSmoothing,vector,vector,new|in_place|export,1,Rounds corners by cutting them
 smooth_catmull_rom,Smooth (Catmull-Rom),Vector geometry,"Simplify, smooth and densify",postgis,ST_CatmullRomSmoothing,vector,vector,new|in_place|export,2,Smooth curve through the original vertices
 densify_by_interval,Densify by interval,Vector geometry,"Simplify, smooth and densify",postgis,ST_Segmentize,vector,vector,new|in_place|export,1,Adds vertices so no segment is too long
-densify_by_count,Densify by count,Vector geometry,"Simplify, smooth and densify",postgis,ST_DumpSegments|ST_LineInterpolatePoint,vector,vector,new|in_place|export,2,Adds a number of vertices per segment
+densify_by_count,Densify by count,Vector geometry,"Simplify, smooth and densify",numpy,numpy.arange,vector,vector,new|in_place|export,2,Adds a number of vertices per segment
 snap_points_to_grid,Snap points to grid,Vector geometry,"Simplify, smooth and densify",postgis,ST_SnapToGrid,vector,vector,new|in_place|export,1,Rounds coordinates to a grid
 reduce_precision,Reduce precision,Vector geometry,"Simplify, smooth and densify",postgis,ST_ReducePrecision,vector,vector,new|in_place|export,2,Rounds coordinates and keeps features valid
 quantize_coordinates,Quantize coordinates,Vector geometry,"Simplify, smooth and densify",postgis,ST_QuantizeCoordinates,vector,vector,new|in_place|export,3,Drops insignificant coordinate digits
@@ -57,11 +57,11 @@ project_points,Project points,Vector geometry,Transform and move,postgis,ST_Proj
 array_of_translated_features,Array of translated features,Vector geometry,Transform and move,postgis,ST_Translate,vector,vector,new|export,2,Copies each feature at a fixed step
 offset_lines,Offset lines,Vector geometry,Transform and move,postgis,ST_OffsetCurve,vector,vector,new|in_place|export,1,Parallel line at a distance
 array_of_offset_lines,Array of offset lines,Vector geometry,Transform and move,postgis,ST_OffsetCurve,vector,vector,new|export,2,Several parallel lines
-shift_longitude,Shift longitude,Vector geometry,Transform and move,postgis,ST_ShiftLongitude,vector,vector,new|in_place|export,3,Moves longitudes between -180..180 and 0..360
+shift_longitude,Shift longitude,Vector geometry,Transform and move,postgis,ST_ShiftLongitude|ST_WrapX,vector,vector,new|in_place|export,3,Moves longitudes between -180..180 and 0..360
 wrap_around_x,Wrap around X,Vector geometry,Transform and move,postgis,ST_WrapX,vector,vector,new|in_place|export,3,Wraps features around a given X
 align_points_to_features,Align points to features,Vector geometry,Transform and move,postgis,ST_Azimuth|ST_ClosestPoint,vector,vector,new|in_place|export,3,Writes the angle to the nearest feature
-points_displacement,Points displacement,Vector geometry,Transform and move,postgis,ST_SnapToGrid|ST_Project,vector,vector,new|export,3,Spreads overlapping points in a circle
-orthogonalize,Orthogonalize,Vector geometry,Transform and move,numpy,numpy.linalg.lstsq,vector,vector,new|in_place|export,2,Makes nearly right angles exactly right
+points_displacement,Points displacement,Vector geometry,Transform and move,postgis,ST_ClusterWithinWin|ST_Project,vector,vector,new|export,3,Spreads overlapping points in a circle
+orthogonalize,Orthogonalize,Vector geometry,Transform and move,numpy,numpy.unique|numpy.bincount,vector,vector,new|in_place|export,2,Makes nearly right angles exactly right
 merge_lines,Merge lines,Vector geometry,Lines,postgis,ST_LineMerge,vector,vector,new|export,1,Joins touching lines into longer ones
 explode_lines,Explode lines,Vector geometry,Lines,postgis,ST_DumpSegments,vector,vector,new|export,1,Each segment becomes its own line
 extend_lines,Extend lines,Vector geometry,Lines,postgis,ST_LineExtend,vector,vector,new|in_place|export,1,Lengthens lines at the start or end
@@ -72,12 +72,12 @@ split_lines_at_points,Split lines at points,Vector geometry,Lines,postgis,ST_Spl
 node_lines,Node lines,Vector geometry,Lines,postgis,ST_Node,vector,vector,new|export,1,Splits lines where they cross
 points_to_path,Points to path,Vector geometry,Lines,postgis,ST_MakeLine,vector,vector,new|export,1,"Connects points in order, by group"
 transects,Transects,Vector geometry,Lines,postgis,ST_LineInterpolatePoint|ST_Azimuth|ST_Project,vector,vector,new|export,1,Perpendicular lines along a line
-polygon_centerlines,Polygon centerlines,Vector geometry,Lines,sfcgal,CG_ApproximateMedialAxis,vector,vector,new|export,2,Approximate middle line of long polygons
+polygon_centerlines,Polygon centerlines,Vector geometry,Lines,scipy,scipy.spatial.Voronoi|scipy.sparse.csgraph.dijkstra,vector,vector,new|export,2,Line in the middle of long polygons
 straight_skeleton,Straight skeleton,Vector geometry,Lines,sfcgal,CG_StraightSkeleton,vector,vector,new|export,3,Skeleton lines of a polygon
 shared_paths,Shared paths,Vector geometry,Lines,postgis,ST_SharedPaths,vector|vector,vector,new|export,2,Parts two line layers have in common
 geodesic_line,Geodesic line,Vector geometry,Lines,postgis,ST_Segmentize,vector,vector,new|in_place|export,2,Densifies lines along the great circle
 connect_points_by_table,Connect points by table,Vector geometry,Lines,postgis,ST_MakeLine,vector|table,vector,new|export,2,Lines between origin and destination ids
-curve_through_points,Curve through points,Vector geometry,Lines,postgis,ST_CatmullRomSmoothing|ST_MakeLine,vector,vector,new|export,3,Smooth line through ordered points
+curve_through_points,Curve through points,Vector geometry,Lines,numpy,numpy.cumsum|ST_MakeLine,vector,vector,new|export,3,Smooth line through ordered points
 dissolve,Dissolve,Vector geometry,Polygons,postgis,ST_Union,vector,vector,new|export,1,"Merges features, optionally by field"
 fast_dissolve_of_touching_parts,Fast dissolve of touching parts,Vector geometry,Polygons,postgis,ST_UnaryUnion,vector,vector,new|in_place|export,2,Merges overlapping parts inside a feature
 lines_to_polygons,Lines to polygons,Vector geometry,Polygons,postgis,ST_MakePolygon,vector,vector,new|export,1,Closes lines into polygons
@@ -88,19 +88,19 @@ fill_holes,Fill holes,Vector geometry,Polygons,postgis,ST_RemoveHoles,vector,vec
 extract_holes,Extract holes,Vector geometry,Polygons,postgis,ST_DumpRings,vector,vector,new|export,2,Holes as separate polygons
 keep_n_biggest_parts,Keep N biggest parts,Vector geometry,Polygons,postgis,ST_Dump|ST_Area,vector,vector,new|in_place|export,2,Keeps only the largest parts
 subdivide,Subdivide,Vector geometry,Polygons,postgis,ST_Subdivide,vector,vector,new|export,1,Splits complex features by vertex count
-split_into_equal_areas,Split into equal areas,Vector geometry,Polygons,postgis,ST_GeneratePoints|ST_ClusterKMeans|ST_VoronoiPolygons,vector,vector,new|export,2,Divides polygons into similar-sized parts
+split_into_equal_areas,Split into equal areas,Vector geometry,Polygons,numpy,numpy.linalg.eigh|ST_Intersection,vector,vector,new|export,2,Divides polygons into parts of the same size
 eliminate_small_polygons,Eliminate small polygons,Vector geometry,Polygons,postgis,ST_Union|ST_Length,vector,vector,new|export,1,Merges slivers into a neighbour
 force_counter_clockwise_outer_rings,Force counter-clockwise outer rings,Vector geometry,Polygons,postgis,ST_ForcePolygonCCW,vector,vector,new|in_place|export,2,Orients polygon rings
 force_clockwise_outer_rings,Force clockwise outer rings,Vector geometry,Polygons,postgis,ST_ForcePolygonCW,vector,vector,new|in_place|export,2,Orients rings clockwise
-convex_partition,Convex partition,Vector geometry,Polygons,sfcgal,CG_OptimalConvexPartition,vector,vector,new|export,3,Splits a polygon into convex parts
-monotone_partition,Monotone partition,Vector geometry,Polygons,sfcgal,CG_YMonotonePartition,vector,vector,new|export,3,Splits a polygon into monotone parts
-alpha_shape,Alpha shape,Vector geometry,Polygons,sfcgal,CG_AlphaShape,vector,vector,new|export,2,Hull controlled by an alpha value
-optimal_alpha_shape,Optimal alpha shape,Vector geometry,Polygons,sfcgal,CG_OptimalAlphaShape,vector,vector,new|export,2,Hull with an automatic alpha value
-minkowski_sum,Minkowski sum,Vector geometry,Polygons,sfcgal,CG_MinkowskiSum,vector|vector,vector,new|export,3,Sweeps one shape along another
+convex_partition,Convex partition,Vector geometry,Polygons,numpy,ST_TriangulatePolygon|numpy.unique,vector,vector,new|export,3,Splits a polygon into convex parts
+monotone_partition,Monotone partition,Vector geometry,Polygons,numpy,ST_TriangulatePolygon|numpy.unique,vector,vector,new|export,3,Splits a polygon into monotone parts
+alpha_shape,Alpha shape,Vector geometry,Polygons,scipy,scipy.spatial.Delaunay|ST_BuildArea,vector,vector,new|export,2,Hull whose detail is a radius in metres
+optimal_alpha_shape,Optimal alpha shape,Vector geometry,Polygons,scipy,scipy.spatial.Delaunay|ST_BuildArea,vector,vector,new|export,2,Closest hull in one piece with all points
+minkowski_sum,Minkowski sum,Vector geometry,Polygons,numpy,ST_TriangulatePolygon|ST_ConvexHull|ST_UnaryUnion,vector|vector,vector,new|export,3,Sweeps one shape along another
 voronoi_polygons,Voronoi polygons,Vector geometry,Tessellation,postgis,ST_VoronoiPolygons,vector,vector,new|export,1,Area closest to each point
 voronoi_lines,Voronoi lines,Vector geometry,Tessellation,postgis,ST_VoronoiLines,vector,vector,new|export,2,Edges between Voronoi cells
 delaunay_triangulation,Delaunay triangulation,Vector geometry,Tessellation,postgis,ST_DelaunayTriangles,vector,vector,new|export,1,Triangles between points
-constrained_triangulation,Constrained triangulation,Vector geometry,Tessellation,sfcgal,CG_ConstrainedDelaunayTriangles,vector,vector,new|export,3,Triangles that keep the input edges
+constrained_triangulation,Constrained triangulation,Vector geometry,Tessellation,scipy,scipy.spatial.Delaunay|ST_UnaryUnion,vector,vector,new|export,3,Triangles that keep the input edges
 triangulate_polygons,Triangulate polygons,Vector geometry,Tessellation,postgis,ST_TriangulatePolygon,vector,vector,new|export,2,Fills polygons with triangles
 multipart_to_singleparts,Multipart to singleparts,Vector geometry,Geometry type and dimensions,postgis,ST_Dump,vector,vector,new|export,1,One feature per part
 collect_to_multipart,Collect to multipart,Vector geometry,Geometry type and dimensions,postgis,ST_Collect,vector,vector,new|export,1,Groups features into multipart features
@@ -110,14 +110,14 @@ homogenize_collections,Homogenize collections,Vector geometry,Geometry type and 
 normalize_geometries,Normalize geometries,Vector geometry,Geometry type and dimensions,postgis,ST_Normalize,vector,vector,new|in_place|export,3,Standard vertex and part order
 drop_z_and_m_values,Drop Z and M values,Vector geometry,Geometry type and dimensions,postgis,ST_Force2D,vector,vector,new|in_place|export,1,Makes features two-dimensional
 add_z_dimension,Add Z dimension,Vector geometry,Geometry type and dimensions,postgis,ST_Force3DZ,vector,vector,new|export,2,Adds a constant Z value
-add_m_dimension,Add M dimension,Vector geometry,Geometry type and dimensions,postgis,ST_Force3DM,vector,vector,new|export,3,Adds a constant M value
+add_m_dimension,Add M dimension,Vector geometry,Geometry type and dimensions,postgis,ST_Force3DM|ST_Force4D,vector,vector,new|export,3,Adds a constant M value
 set_z_from_field,Set Z from field,Vector geometry,Geometry type and dimensions,postgis,ST_Force3DZ|ST_Translate,vector,vector,new|export,2,Z values read from a field
 drape_on_raster,Drape on raster,Vector geometry,Geometry type and dimensions,rasterio,rasterio.sample.sample_gen,vector|raster,vector,new|export,1,Z values read from an elevation raster
-set_m_from_raster,Set M from raster,Vector geometry,Geometry type and dimensions,rasterio,rasterio.sample.sample_gen,vector|raster,vector,new|export,3,M values read from a raster
+set_m_from_raster,Set M from raster,Vector geometry,Geometry type and dimensions,rasterio,rasterio.io.DatasetReader.read,vector|raster,vector,new|export,3,M values read from a raster
 extract_z_values,Extract Z values,Vector geometry,Geometry type and dimensions,postgis,ST_Z|ST_ZMin|ST_ZMax,vector,vector,new|in_place|export,2,Writes Z statistics to fields
 extract_m_values,Extract M values,Vector geometry,Geometry type and dimensions,postgis,ST_M|ST_MMin|ST_MMax,vector,vector,new|in_place|export,3,Writes M statistics to fields
-filter_vertices_by_m,Filter vertices by M,Vector geometry,Geometry type and dimensions,postgis,ST_FilterByM,vector,vector,new|in_place|export,3,Removes vertices outside an M range
-filter_vertices_by_z,Filter vertices by Z,Vector geometry,Geometry type and dimensions,postgis,ST_DumpPoints|ST_MakeLine,vector,vector,new|in_place|export,3,Removes vertices outside a Z range
+filter_vertices_by_m,Filter vertices by M,Vector geometry,Geometry type and dimensions,numpy,numpy.isfinite,vector,vector,new|in_place|export,3,Removes vertices outside an M range
+filter_vertices_by_z,Filter vertices by Z,Vector geometry,Geometry type and dimensions,numpy,numpy.isfinite,vector,vector,new|in_place|export,3,Removes vertices outside a Z range
 geometry_by_expression,Geometry by expression,Vector geometry,Geometry type and dimensions,postgis,ST_GeomFromText,vector,vector,new|in_place|export,2,New geometry from an expression
 drop_geometries,Drop geometries,Vector geometry,Geometry type and dimensions,postgresql,CREATE TABLE AS,vector,table,new|export,1,"Attributes only, as a table"
 remove_null_geometries,Remove null geometries,Vector geometry,Geometry type and dimensions,postgis,ST_IsEmpty,vector,vector,new|in_place|export,1,Drops features without a geometry
@@ -134,17 +134,17 @@ main_orientation,Main orientation,Vector geometry,Measurements to fields,postgis
 line_azimuth,Line azimuth,Vector geometry,Measurements to fields,postgis,ST_Azimuth,vector,vector,new|in_place|export,1,Bearing from start to end
 line_sinuosity,Line sinuosity,Vector geometry,Measurements to fields,postgis,ST_Length|ST_Distance,vector,vector,new|in_place|export,2,Length compared to a straight line
 vertex_count,Vertex count,Vector geometry,Measurements to fields,postgis,ST_NPoints,vector,vector,new|in_place|export,2,Number of vertices per feature
-part_count,Part count,Vector geometry,Measurements to fields,postgis,ST_NumGeometries,vector,vector,new|in_place|export,3,Number of parts per feature
-hole_count,Hole count,Vector geometry,Measurements to fields,postgis,ST_NRings|ST_NumGeometries,vector,vector,new|in_place|export,3,Number of holes per feature
+part_count,Part count,Vector geometry,Measurements to fields,postgis,ST_Dump,vector,vector,new|in_place|export,3,Number of parts per feature
+hole_count,Hole count,Vector geometry,Measurements to fields,postgis,ST_NumInteriorRings,vector,vector,new|in_place|export,3,Number of holes per feature
 minimum_clearance,Minimum clearance,Vector geometry,Measurements to fields,postgis,ST_MinimumClearance,vector,vector,new|in_place|export,3,Smallest movement that breaks validity
 climb_along_line,Climb along line,Vector geometry,Measurements to fields,postgis,ST_DumpPoints|ST_Z,vector,vector,new|in_place|export,2,Total ascent and descent of 3D lines
-3d_slope_of_lines,3D slope of lines,Vector geometry,Measurements to fields,postgis,ST_3DSlope,vector,vector,new|in_place|export,3,Slope between line end points
-angle_at_vertices,Angle at vertices,Vector geometry,Measurements to fields,postgis,ST_Angle|ST_DumpPoints,vector,vector,new|export,3,Interior angle at every vertex
+3d_slope_of_lines,3D slope of lines,Vector geometry,Measurements to fields,postgis,ST_Z|ST_Distance,vector,vector,new|in_place|export,3,Slope between line end points
+angle_at_vertices,Angle at vertices,Vector geometry,Measurements to fields,postgis,ST_Azimuth|ST_DumpPoints,vector,vector,new|export,3,Interior angle at every vertex
 feature_extent_fields,Feature extent fields,Vector geometry,Measurements to fields,postgis,ST_XMin|ST_YMin|ST_XMax|ST_YMax,vector,vector,new|in_place|export,2,Bounding box coordinates as fields
 geohash_field,Geohash field,Vector geometry,Measurements to fields,postgis,ST_GeoHash,vector,vector,new|in_place|export,2,Geohash code of each feature
 wkt_field,WKT field,Vector geometry,Measurements to fields,postgis,ST_AsText,vector,vector,new|in_place|export,2,Geometry as text in a field
 add_measures,Add measures,Vector geometry,Linear referencing,postgis,ST_AddMeasure,vector,vector,new|in_place|export,2,M values along lines from start to end
-calibrate_measures,Calibrate measures,Vector geometry,Linear referencing,postgis,ST_CalibrateLine,vector|vector,vector,new|export,3,M values fitted to known points
+calibrate_measures,Calibrate measures,Vector geometry,Linear referencing,postgis,ST_LineLocatePoint|ST_AddMeasure,vector|vector,vector,new|export,3,M values fitted to known points
 locate_points_along_lines,Locate points along lines,Vector geometry,Linear referencing,postgis,ST_LineLocatePoint,vector|vector,vector,new|export,1,Distance of each point along its nearest line
 locate_by_measure,Locate by measure,Vector geometry,Linear referencing,postgis,ST_LocateAlong,vector,vector,new|export,2,Points at a measure value
 segments_by_measure_range,Segments by measure range,Vector geometry,Linear referencing,postgis,ST_LocateBetween,vector,vector,new|export,2,Line parts between two measures
@@ -154,12 +154,12 @@ events_from_table_to_lines,Events from table to lines,Vector geometry,Linear ref
 interpolate_measure_at_points,Interpolate measure at points,Vector geometry,Linear referencing,postgis,ST_InterpolatePoint,vector|vector,vector,new|in_place|export,3,M value of the nearest line location
 create_stationing,Create stationing,Vector geometry,Linear referencing,postgis,ST_LineInterpolatePoints|ST_Azimuth,vector,vector,new|export,1,Chainage points with labels and angles
 build_tracks_from_points,Build tracks from points,Vector geometry,Trajectories,postgis,ST_MakePointM|ST_MakeLine,vector,vector,new|export,2,"Lines with time as M, per object"
-check_trajectories,Check trajectories,Vector geometry,Trajectories,postgis,ST_IsValidTrajectory,vector,vector,new|in_place|export,3,Finds tracks whose time goes backwards
-closest_point_of_approach,Closest point of approach,Vector geometry,Trajectories,postgis,ST_ClosestPointOfApproach|ST_DistanceCPA,vector,vector,new|export,3,Where and when two tracks came closest
-tracks_within_distance,Tracks within distance,Vector geometry,Trajectories,postgis,ST_CPAWithin,vector|vector,vector,new|export,3,Track pairs that came within a distance
-track_speed_and_heading,Track speed and heading,Vector geometry,Trajectories,postgresql,lag,vector,vector,new|in_place|export,2,Speed and direction between fixes
-detect_stops,Detect stops,Vector geometry,Trajectories,postgis,ST_ClusterDBSCAN,vector,vector,new|export,2,Places where an object stayed
-split_tracks_at_gaps,Split tracks at gaps,Vector geometry,Trajectories,postgresql,lag,vector,vector,new|export,2,New track after a time or distance gap
+check_trajectories,Check trajectories,Vector geometry,Trajectories,postgis,ST_M,vector,vector,new|export,3,Finds tracks whose time goes backwards
+closest_point_of_approach,Closest point of approach,Vector geometry,Trajectories,numpy,numpy.interp,vector|vector,vector,new|export,3,Where and when two tracks came closest
+tracks_within_distance,Tracks within distance,Vector geometry,Trajectories,numpy,numpy.interp,vector|vector,vector,new|export,3,Track pairs that came within a distance
+track_speed_and_heading,Track speed and heading,Vector geometry,Trajectories,postgresql,lag|ST_Distance|ST_Azimuth,vector,vector,new|in_place|export,2,Speed and direction between fixes
+detect_stops,Detect stops,Vector geometry,Trajectories,numpy,numpy.hypot,vector,vector,new|export,2,Places where an object stayed
+split_tracks_at_gaps,Split tracks at gaps,Vector geometry,Trajectories,postgresql,lag|ST_MakeLine,vector,vector,new|export,2,New track after a time or distance gap
 clip,Clip,Vector overlay and proximity,Overlay,postgis,ST_Intersection,vector|vector,vector,new|in_place|export,1,Keeps parts inside the overlay layer
 clip_by_extent,Clip by extent,Vector overlay and proximity,Overlay,postgis,ST_ClipByBox2D,vector,vector,new|in_place|export,1,Keeps parts inside a rectangle
 intersection,Intersection,Vector overlay and proximity,Overlay,postgis,ST_Intersection,vector|vector,vector,new|export,1,Shared parts with attributes of both
@@ -188,9 +188,9 @@ lines_to_nearest_hub,Lines to nearest hub,Vector overlay and proximity,Distance 
 shortest_lines_between_features,Shortest lines between features,Vector overlay and proximity,Distance and nearest,postgis,ST_ShortestLine,vector|vector,vector,new|export,1,Shortest connection to the nearest feature
 longest_lines_between_features,Longest lines between features,Vector overlay and proximity,Distance and nearest,postgis,ST_LongestLine,vector|vector,vector,new|export,3,Farthest connection between features
 closest_points,Closest points,Vector overlay and proximity,Distance and nearest,postgis,ST_ClosestPoint,vector|vector,vector,new|export,2,Point on the other layer closest to each feature
-maximum_distance,Maximum distance,Vector overlay and proximity,Distance and nearest,postgis,ST_MaxDistance,vector|vector,vector,new|in_place|export,3,Farthest distance to another feature
-hausdorff_distance,Hausdorff distance,Vector overlay and proximity,Distance and nearest,postgis,ST_HausdorffDistance,vector|vector,table,new|export,3,How different two shapes are
-frechet_distance,Frechet distance,Vector overlay and proximity,Distance and nearest,postgis,ST_FrechetDistance,vector|vector,table,new|export,3,How different two lines are
+maximum_distance,Maximum distance,Vector overlay and proximity,Distance and nearest,postgis,ST_LongestLine,vector|vector,vector,new|in_place|export,3,Farthest distance to another feature
+hausdorff_distance,Hausdorff distance,Vector overlay and proximity,Distance and nearest,postgis,ST_HausdorffDistance|ST_Segmentize,vector|vector,table,new|export,3,How different two shapes are
+frechet_distance,Fréchet distance,Vector overlay and proximity,Distance and nearest,postgis,ST_FrechetDistance,vector|vector,table,new|export,3,How different two lines are
 bearing_to_nearest_feature,Bearing to nearest feature,Vector overlay and proximity,Distance and nearest,postgis,ST_Azimuth,vector|vector,vector,new|in_place|export,2,Direction to the nearest feature
 snap_to_layer,Snap to layer,Vector overlay and proximity,Distance and nearest,postgis,ST_Snap,vector|vector,vector,new|in_place|export,1,Moves vertices onto nearby features
 snap_points_to_lines,Snap points to lines,Vector overlay and proximity,Distance and nearest,postgis,ST_ClosestPoint,vector|vector,vector,new|in_place|export,1,Moves points onto the nearest line
@@ -204,7 +204,7 @@ count_points_in_polygons,Count points in polygons,Vector overlay and proximity,S
 sum_line_lengths_in_polygons,Sum line lengths in polygons,Vector overlay and proximity,Spatial join,postgis,ST_Intersection|ST_Length,vector|vector,vector,new|in_place|export,1,Length and count of lines per polygon
 sum_areas_in_polygons,Sum areas in polygons,Vector overlay and proximity,Spatial join,postgis,ST_Intersection|ST_Area,vector|vector,vector,new|in_place|export,2,Covered area per polygon
 collect_values_in_polygons,Collect values in polygons,Vector overlay and proximity,Spatial join,postgresql,string_agg,vector|vector,vector,new|in_place|export,2,List of values found in each polygon
-spatial_relation_matrix,Spatial relation matrix,Vector overlay and proximity,Spatial join,postgis,ST_Relate,vector|vector,table,new|export,3,DE-9IM code for each pair
+spatial_relation_matrix,Spatial relation matrix,Vector overlay and proximity,Spatial join,postgis,ST_Relate|ST_RelateMatch,vector|vector,table,new|export,3,DE-9IM code for each pair
 polygon_neighbours,Polygon neighbours,Vector overlay and proximity,Spatial join,postgis,ST_Touches|ST_Length,vector,table,new|export,1,Neighbour pairs and shared border length
 select_by_attribute,Select by attribute,Vector selection and extraction,Select features,postgresql,WHERE,vector,selection,selection,1,Selects rows by a field condition
 select_by_expression,Select by expression,Vector selection and extraction,Select features,postgresql,WHERE,vector,selection,selection,1,Selects rows by a formula
@@ -225,7 +225,7 @@ extract_by_geometry_type,Extract by geometry type,Vector selection and extractio
 random_extract,Random extract,Vector selection and extraction,Extract features,postgresql,random,vector,vector,new|export,2,Random sample as a layer
 random_extract_within_groups,Random extract within groups,Vector selection and extraction,Extract features,postgresql,row_number|random,vector,vector,new|export,2,Random sample per class
 split_layer_by_field,Split layer by field,Vector selection and extraction,Extract features,postgresql,CREATE TABLE AS,vector,vector+,new|export,1,One layer per value
-split_layer_by_grid,Split layer by grid,Vector selection and extraction,Extract features,postgis,ST_SquareGrid,vector,vector+,new|export,3,One layer per tile
+split_layer_by_grid,Split layer by grid,Vector selection and extraction,Extract features,postgis,ST_Intersection|ST_Intersects,vector,vector+,new|export,3,One layer per tile
 extract_first_or_last_per_group,Extract first or last per group,Vector selection and extraction,Extract features,postgresql,DISTINCT ON,vector,vector,new|export,2,One feature per group
 delete_selected_features,Delete selected features,Vector selection and extraction,Extract features,postgresql,DELETE,vector,vector,in_place,1,Removes the selection from the layer
 truncate_layer,Truncate layer,Vector selection and extraction,Extract features,postgresql,TRUNCATE,vector,vector,in_place,2,"Removes all features, keeps the fields"
@@ -234,41 +234,41 @@ append_to_layer,Append to layer,Vector selection and extraction,Combine and comp
 detect_changes,Detect changes,Vector selection and extraction,Combine and compare,postgresql,EXCEPT,vector|vector,vector,new|export,1,"Added, removed and modified features"
 update_features_from_layer,Update features from layer,Vector selection and extraction,Combine and compare,postgresql,MERGE,vector|vector,vector,in_place,2,Updates rows with matching keys
 sort_features,Sort features,Vector selection and extraction,Combine and compare,postgresql,ORDER BY,vector,vector,new|export,2,Stores features in a chosen order
-sort_features_along_hilbert_curve,Sort features along Hilbert curve,Vector selection and extraction,Combine and compare,postgresql,CLUSTER,vector,vector,in_place,3,Faster drawing and queries
+sort_features_along_hilbert_curve,Sort features along Hilbert curve,Vector selection and extraction,Combine and compare,numpy,numpy.argsort,vector,vector,new|in_place|export,3,Faster drawing and queries
 points_from_table,Points from table,Vector creation and sampling,Create layers,postgis,ST_Point|ST_Transform,table,vector,new|export,1,Points from X and Y columns
-points_from_latitude_and_longitude_text,Points from latitude and longitude text,Vector creation and sampling,Create layers,postgis,ST_FromLatLonText,table,vector,new|export,2,Points from degree-minute text
+points_from_latitude_and_longitude_text,Points from latitude and longitude text,Vector creation and sampling,Create layers,python,re.findall,table,vector,new|export,2,Points from degree-minute text
 geometry_from_wkt_column,Geometry from WKT column,Vector creation and sampling,Create layers,postgis,ST_GeomFromText,table,vector,new|export,1,Features from text geometry
 geometry_from_wkb_column,Geometry from WKB column,Vector creation and sampling,Create layers,postgis,ST_GeomFromWKB,table,vector,new|export,2,Features from binary geometry
 geometry_from_geojson_column,Geometry from GeoJSON column,Vector creation and sampling,Create layers,postgis,ST_GeomFromGeoJSON,table,vector,new|export,2,Features from GeoJSON text
 geometry_from_geohash,Geometry from geohash,Vector creation and sampling,Create layers,postgis,ST_GeomFromGeoHash,table,vector,new|export,2,Cells from geohash codes
-lines_from_encoded_polyline,Lines from encoded polyline,Vector creation and sampling,Create layers,postgis,ST_LineFromEncodedPolyline,table,vector,new|export,3,Lines from routing service output
+lines_from_encoded_polyline,Lines from encoded polyline,Vector creation and sampling,Create layers,python,numpy.cumsum,table,vector,new|export,3,Lines from routing service output
 lines_from_start_and_end_columns,Lines from start and end columns,Vector creation and sampling,Create layers,postgis,ST_MakeLine,table,vector,new|export,2,Lines from two coordinate pairs
 point_from_coordinates,Point from coordinates,Vector creation and sampling,Create layers,postgis,ST_Point,none,vector,new|export,1,One point typed by the user
 polygon_from_extent,Polygon from extent,Vector creation and sampling,Create layers,postgis,ST_MakeEnvelope,none,vector,new|export,1,Rectangle from coordinates
 bearing_and_distance_to_line,Bearing and distance to line,Vector creation and sampling,Create layers,postgis,ST_Project|ST_MakeLine,table,vector,new|export,1,Lines from survey bearings
 traverse_from_bearings,Traverse from bearings,Vector creation and sampling,Create layers,postgis,ST_Project|ST_MakeLine,table,vector,new|export,2,Connected survey traverse with closing error
-import_geotagged_photos,Import geotagged photos,Vector creation and sampling,Create layers,pillow,PIL.ExifTags,file+,vector,new|export,2,Points from photo locations
-letters_as_polygons,Letters as polygons,Vector creation and sampling,Create layers,postgis,ST_Letters,none,vector,new|export,3,Text drawn as geometry
+import_geotagged_photos,Import geotagged photos,Vector creation and sampling,Create layers,rasterio,rasterio.io.DatasetReader.tags,file+,vector,new|export,2,Points from photo locations
+letters_as_polygons,Letters as polygons,Vector creation and sampling,Create layers,postgis,ST_Letters|ST_Scale|ST_Rotate,none,vector,new|export,3,Text drawn as geometry
 square_grid,Square grid,Vector creation and sampling,Grids,postgis,ST_SquareGrid,vector,vector,new|export,1,Square cells over an extent
 rectangular_grid,Rectangular grid,Vector creation and sampling,Grids,postgis,ST_MakeEnvelope,vector,vector,new|export,1,Cells with separate width and height
 hexagon_grid,Hexagon grid,Vector creation and sampling,Grids,postgis,ST_HexagonGrid,vector,vector,new|export,1,Hexagon cells over an extent
-triangle_grid,Triangle grid,Vector creation and sampling,Grids,postgis,ST_MakePolygon,vector,vector,new|export,3,Triangle cells over an extent
+triangle_grid,Triangle grid,Vector creation and sampling,Grids,postgis,ST_MakePolygon|generate_series,vector,vector,new|export,3,Triangle cells over an extent
 point_grid,Point grid,Vector creation and sampling,Grids,postgis,ST_SquareGrid|ST_Centroid,vector,vector,new|export,1,Regular points over an extent
 line_grid,Line grid,Vector creation and sampling,Grids,postgis,ST_MakeLine,vector,vector,new|export,2,Horizontal and vertical lines
 graticule,Graticule,Vector creation and sampling,Grids,postgis,ST_MakeLine|ST_Segmentize,vector,vector,new|export,2,Latitude and longitude lines
 map_tile_grid,Map tile grid,Vector creation and sampling,Grids,postgis,ST_TileEnvelope,vector,vector,new|export,2,Web map tiles at a zoom level
-map_sheet_index,Map sheet index,Vector creation and sampling,Grids,postgis,ST_MakeEnvelope,vector,vector,new|export,2,Numbered sheets for a map series
-strip_map_index,Strip map index,Vector creation and sampling,Grids,postgis,ST_LineInterpolatePoints|ST_OrientedEnvelope,vector,vector,new|export,3,Sheets that follow a line
+map_sheet_index,Map sheet index,Vector creation and sampling,Grids,postgis,ST_MakeEnvelope|generate_series,vector,vector,new|export,2,Numbered sheets for a map series
+strip_map_index,Strip map index,Vector creation and sampling,Grids,postgis,ST_LineSubstring|ST_Rotate,vector,vector,new|export,3,Sheets that follow a line
 rectangles_ovals_and_diamonds,"Rectangles, ovals and diamonds",Vector creation and sampling,Grids,postgis,ST_MakePolygon,vector,vector,new|export,2,Shapes around points from fields
 random_points_in_polygons,Random points in polygons,Vector creation and sampling,Sampling,postgis,ST_GeneratePoints,vector,vector,new|export,1,Random points per polygon
 random_points_in_extent,Random points in extent,Vector creation and sampling,Sampling,postgis,ST_GeneratePoints,vector,vector,new|export,1,Random points in a rectangle
 random_points_along_lines,Random points along lines,Vector creation and sampling,Sampling,postgis,ST_LineInterpolatePoint,vector,vector,new|export,2,Random points on lines
-stratified_random_points,Stratified random points,Vector creation and sampling,Sampling,postgis,ST_GeneratePoints,vector,vector,new|export,2,"Points per class, by area share"
-random_points_with_minimum_spacing,Random points with minimum spacing,Vector creation and sampling,Sampling,scipy,scipy.stats.qmc.PoissonDisk,vector,vector,new|export,2,Evenly spread random points
+stratified_random_points,Stratified random points,Vector creation and sampling,Sampling,postgis,ST_Union|ST_GeneratePoints,vector,vector,new|export,2,"Points per class, by area share"
+random_points_with_minimum_spacing,Random points with minimum spacing,Vector creation and sampling,Sampling,numpy,ST_GeneratePoints|numpy.random.default_rng,vector,vector,new|export,2,Evenly spread random points
 regular_points,Regular points,Vector creation and sampling,Sampling,postgis,ST_SquareGrid,vector,vector,new|export,1,Points at a fixed spacing
 regular_points_in_polygons,Regular points in polygons,Vector creation and sampling,Sampling,postgis,ST_SquareGrid|ST_Contains,vector,vector,new|export,2,Fixed spacing inside polygons
 sobol_points,Sobol points,Vector creation and sampling,Sampling,scipy,scipy.stats.qmc.Sobol,vector,vector,new|export,3,Low-discrepancy sampling points
-transect_sampling_points,Transect sampling points,Vector creation and sampling,Sampling,postgis,ST_LineInterpolatePoints,vector,vector,new|export,2,Points along random transects
+transect_sampling_points,Transect sampling points,Vector creation and sampling,Sampling,postgis,ST_GeneratePoints|ST_Intersects,vector,vector,new|export,2,Points along random transects
 dot_density,Dot density,Vector creation and sampling,Sampling,postgis,ST_GeneratePoints,vector,vector,new|export,2,Dots for amounts stored in polygons
 mean_centre,Mean centre,Spatial statistics,Distribution,postgis,ST_Centroid|ST_MakePoint,vector,vector,new|export,1,"Average location, optionally weighted"
 median_centre,Median centre,Spatial statistics,Distribution,postgis,ST_GeometricMedian,vector,vector,new|export,2,Location with the least total distance
@@ -320,40 +320,40 @@ check_duplicate_vertices,Check duplicate vertices,Geometry checks and repair,Che
 check_dangling_line_ends,Check dangling line ends,Geometry checks and repair,Check,postgis,ST_EndPoint|ST_DWithin,vector,vector,new|export,1,Line ends that touch nothing
 check_pseudo_nodes,Check pseudo nodes,Geometry checks and repair,Check,postgis,ST_EndPoint|ST_StartPoint,vector,vector,new|export,2,Nodes joining only two lines
 check_undershoots,Check undershoots,Geometry checks and repair,Check,postgis,ST_DWithin|ST_Touches,vector,vector,new|export,2,Line ends that nearly touch
-check_overshoots,Check overshoots,Geometry checks and repair,Check,postgis,ST_Crosses|ST_LineLocatePoint,vector,vector,new|export,2,Short line ends past a crossing
+check_overshoots,Check overshoots,Geometry checks and repair,Check,postgis,ST_LineLocatePoint|ST_DWithin,vector,vector,new|export,2,Short line ends past a crossing
 check_line_crossings_without_node,Check line crossings without node,Geometry checks and repair,Check,postgis,ST_Crosses,vector,vector,new|export,2,Lines that cross without a vertex
 check_sliver_polygons,Check sliver polygons,Geometry checks and repair,Check,postgis,ST_Area|ST_Perimeter,vector,vector,new|export,1,"Long, thin polygons"
 check_small_polygons,Check small polygons,Geometry checks and repair,Check,postgis,ST_Area,vector,vector,new|export,1,Polygons below an area
 check_small_segments,Check small segments,Geometry checks and repair,Check,postgis,ST_DumpSegments|ST_Length,vector,vector,new|export,2,Segments below a length
-check_small_angles,Check small angles,Geometry checks and repair,Check,postgis,ST_Angle,vector,vector,new|export,2,Spikes and sharp corners
+check_small_angles,Check small angles,Geometry checks and repair,Check,postgis,ST_Azimuth|ST_DumpPoints,vector,vector,new|export,2,Spikes and sharp corners
 check_holes,Check holes,Geometry checks and repair,Check,postgis,ST_NumInteriorRings,vector,vector,new|export,2,Polygons with holes
-check_degenerate_polygons,Check degenerate polygons,Geometry checks and repair,Check,postgis,ST_Area|ST_NPoints,vector,vector,new|export,3,Polygons without area
-check_multipart_features,Check multipart features,Geometry checks and repair,Check,postgis,ST_NumGeometries,vector,vector,new|export,3,Features with more than one part
+check_degenerate_polygons,Check degenerate polygons,Geometry checks and repair,Check,postgis,ST_Area|ST_DumpRings,vector,vector,new|export,3,Polygons without area
+check_multipart_features,Check multipart features,Geometry checks and repair,Check,postgis,ST_Dump,vector,vector,new|export,3,Features with more than one part
 check_points_outside_polygons,Check points outside polygons,Geometry checks and repair,Check,postgis,ST_Within,vector|vector,vector,new|export,1,Points not covered by a polygon
 check_points_outside_lines,Check points outside lines,Geometry checks and repair,Check,postgis,ST_DWithin,vector|vector,vector,new|export,2,Points not on a line
 check_features_not_inside,Check features not inside,Geometry checks and repair,Check,postgis,ST_Within,vector|vector,vector,new|export,1,Features that cross their boundary layer
 check_empty_geometries,Check empty geometries,Geometry checks and repair,Check,postgis,ST_IsEmpty,vector,vector,new|export,1,Features with no geometry
 check_polygon_coverage,Check polygon coverage,Geometry checks and repair,Check,postgis,ST_CoverageInvalidEdges,vector,vector,new|export,1,Edges that do not match between neighbours
-check_missing_border_vertices,Check missing border vertices,Geometry checks and repair,Check,postgis,ST_CoverageInvalidEdges,vector,vector,new|export,2,Neighbours without shared vertices
-check_polygon_has_one_label_point,Check polygon has one label point,Geometry checks and repair,Check,postgis,ST_Contains,vector|vector,vector,new|export,3,Polygons with none or several points
-check_coordinates_in_range,Check coordinates in range,Geometry checks and repair,Check,postgis,ST_XMin|ST_XMax|ST_YMin|ST_YMax,vector,vector,new|export,2,Coordinates outside the expected area
+check_missing_border_vertices,Check missing border vertices,Geometry checks and repair,Check,postgis,ST_DumpSegments|ST_DWithin,vector,vector,new|export,2,Neighbours without shared vertices
+check_polygon_has_one_label_point,Check polygon has one label point,Geometry checks and repair,Check,postgis,ST_Intersects,vector|vector,vector,new|export,3,Polygons with none or several points
+check_coordinates_in_range,Check coordinates in range,Geometry checks and repair,Check,postgis,ST_XMin|pyproj.CRS.area_of_use,vector,vector,new|export,2,Coordinates outside the expected area
 fix_geometries,Fix geometries,Geometry checks and repair,Repair,postgis,ST_MakeValid,vector,vector,new|in_place|export,1,Repairs invalid features
 make_lines_simple,Make lines simple,Geometry checks and repair,Repair,postgis,ST_MakeSimple,vector,vector,new|in_place|export,2,Splits lines that cross themselves
 delete_duplicate_geometries,Delete duplicate geometries,Geometry checks and repair,Repair,postgis,ST_Equals,vector,vector,new|in_place|export,1,Keeps one of each shape
 delete_overlaps,Delete overlaps,Geometry checks and repair,Repair,postgis,ST_Difference,vector,vector,new|in_place|export,2,Removes overlap from one of the features
 fill_gaps,Fill gaps,Geometry checks and repair,Repair,postgis,ST_Union|ST_DumpRings,vector,vector,new|in_place|export,2,Adds gaps to a neighbour
-remove_spikes,Remove spikes,Geometry checks and repair,Repair,postgis,ST_Angle|ST_RemovePoint,vector,vector,new|in_place|export,2,Removes narrow spikes
-delete_short_line_ends,Delete short line ends,Geometry checks and repair,Repair,postgis,ST_Length|ST_EndPoint,vector,vector,new|in_place|export,2,Removes dangles below a length
-extend_to_nearest_line,Extend to nearest line,Geometry checks and repair,Repair,postgis,ST_LineExtend|ST_DWithin,vector,vector,new|in_place|export,2,Closes undershoots
-trim_overshoots,Trim overshoots,Geometry checks and repair,Repair,postgis,ST_LineSubstring,vector,vector,new|in_place|export,2,Cuts ends past a crossing
+remove_spikes,Remove spikes,Geometry checks and repair,Repair,numpy,numpy.delete,vector,vector,new|in_place|export,2,Removes narrow spikes
+delete_short_line_ends,Delete short line ends,Geometry checks and repair,Repair,postgis,ST_Length|ST_DWithin,vector,vector,new|in_place|export,2,Removes dangles below a length
+extend_to_nearest_line,Extend to nearest line,Geometry checks and repair,Repair,postgis,ST_Azimuth|ST_AddPoint,vector,vector,new|in_place|export,2,Closes undershoots
+trim_overshoots,Trim overshoots,Geometry checks and repair,Repair,postgis,ST_LineLocatePoint|ST_LineSubstring,vector,vector,new|in_place|export,2,Cuts ends past a crossing
 snap_line_ends_together,Snap line ends together,Geometry checks and repair,Repair,postgis,ST_Snap|ST_ClusterWithinWin,vector,vector,new|in_place|export,1,Closes small gaps in networks
 dissolve_pseudo_nodes,Dissolve pseudo nodes,Geometry checks and repair,Repair,postgis,ST_LineMerge,vector,vector,new|export,2,Joins lines at two-way nodes
-add_missing_border_vertices,Add missing border vertices,Geometry checks and repair,Repair,postgis,ST_Snap,vector,vector,new|in_place|export,2,Adds vertices shared by neighbours
+add_missing_border_vertices,Add missing border vertices,Geometry checks and repair,Repair,numpy,ST_DWithin|numpy.insert,vector,vector,new|in_place|export,2,Adds vertices shared by neighbours
 force_right_hand_rule,Force right-hand rule,Geometry checks and repair,Repair,postgis,ST_ForceRHR,vector,vector,new|in_place|export,2,Orients rings consistently
 clean_coverage,Clean coverage,Geometry checks and repair,Polygon coverage,postgis,ST_CoverageClean,vector,vector,new|in_place|export,1,Removes gaps and overlaps between neighbours
 simplify_coverage,Simplify coverage,Geometry checks and repair,Polygon coverage,postgis,ST_CoverageSimplify,vector,vector,new|in_place|export,1,Simplifies shared borders once
 dissolve_coverage,Dissolve coverage,Geometry checks and repair,Polygon coverage,postgis,ST_CoverageUnion,vector,vector,new|export,1,Fast dissolve of clean coverages
-coverage_edges,Coverage edges,Geometry checks and repair,Polygon coverage,postgis,ST_CoverageEdges,vector,vector,new|export,2,Shared borders as single lines
+coverage_edges,Coverage edges,Geometry checks and repair,Polygon coverage,numpy,numpy.unique,vector,vector,new|export,2,Shared borders as single lines
 topological_colouring,Topological colouring,Geometry checks and repair,Polygon coverage,numpy,numpy.unique,vector,vector,new|in_place|export,2,Few colours with no equal neighbours
 field_calculator,Field calculator,Attribute table,Fields,postgresql,UPDATE,table,table,new|in_place|export,1,Values from an expression
 add_field,Add field,Attribute table,Fields,postgresql,ALTER TABLE ADD COLUMN,table,table,in_place,1,New empty field

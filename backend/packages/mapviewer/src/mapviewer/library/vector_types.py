@@ -315,7 +315,7 @@ def drape_on_raster(
     with rasterio.open(raster.path) as dataset:
         if band > dataset.count:
             raise ToolError(f"The raster has only {dataset.count} bands")
-        to_raster = _transformer(layer.srid, dataset.crs)
+        to_raster = transformer_to(dataset, layer.srid)
         while True:
             context.progress(0.9 * done / max(count, 1))
             with ws.connection() as conn:
@@ -337,9 +337,7 @@ def drape_on_raster(
                     ]
                 )
                 xy = np.frombuffer(xy.tobytes(), "<f8").reshape(-1, 2)
-                x, y = to_raster.transform(xy[:, 0], xy[:, 1])
-                x = _within(np.asarray(x), dataset)
-                z = sample_cells(dataset, band, np.asarray(x), np.asarray(y)) * factor
+                z = values_at(dataset, band, to_raster, xy) * factor
                 empty = np.isnan(z)
                 without += int(empty.sum())
                 z[empty] = missing
@@ -373,7 +371,13 @@ def drape_on_raster(
     )
 
 
-def _transformer(srid: int, crs: RasterCRS | None) -> Transformer:
+def transformer_to(dataset: DatasetReader, srid: int) -> Transformer:
+    """Return what moves coordinates from a system to that of a raster.
+
+    Raises:
+        ToolError: If that is not possible.
+    """
+    crs: RasterCRS | None = dataset.crs
     if crs is None:
         raise ToolError("The raster has no coordinate system")
     try:
@@ -384,6 +388,22 @@ def _transformer(srid: int, crs: RasterCRS | None) -> Transformer:
         raise ToolError(
             "The layer cannot be moved to the coordinate system of the raster"
         ) from None
+
+
+def values_at(
+    dataset: DatasetReader, band: int, to_raster: Transformer, xy: np.ndarray
+) -> np.ndarray:
+    """Return the raster values at some vertices; not a number where there are none.
+
+    Args:
+        dataset: Open raster.
+        band: Number of the band, from 1.
+        to_raster: From :func:`transformer_to`.
+        xy: Coordinates of the vertices, one row for each.
+    """
+    x, y = to_raster.transform(xy[:, 0], xy[:, 1])
+    x = _within(np.asarray(x), dataset)
+    return sample_cells(dataset, band, x, np.asarray(y))
 
 
 def find_vertices(shape: bytes) -> tuple[list[int], np.ndarray]:

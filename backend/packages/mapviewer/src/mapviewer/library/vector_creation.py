@@ -66,7 +66,7 @@ def _check_degrees(
         )
 
 
-def _from_rows(
+def from_rows(
     context: RunContext,
     rows: Table,
     shape: sql.Composable,
@@ -138,7 +138,7 @@ def points_from_table(
         shape = sql.SQL("ST_Force3DZ({}, coalesce({}, 0))").format(
             shape, numeric_field(ws, rows, "r", z_field)
         )
-    return _from_rows(
+    return from_rows(
         context,
         rows,
         shape,
@@ -181,7 +181,7 @@ def lines_from_start_and_end_columns(
         for field in (start_x_field, start_y_field, end_x_field, end_y_field)
     )
     _check_degrees(ws, srid, rows, [(x1, y1), (x2, y2)])
-    return _from_rows(
+    return from_rows(
         context,
         rows,
         # unlike ST_MakeLine() alone, this is empty if one of the points is
@@ -233,7 +233,7 @@ def geometry_from_wkt_column(
     ws = Workspace.of(context)
     srid = srid_of(ws, crs)
     text = _text_field(ws, rows, wkt_field)
-    return _from_rows(
+    return from_rows(
         context,
         rows,
         sql.SQL(
@@ -275,7 +275,7 @@ def geometry_from_wkb_column(
     ws = Workspace.of(context)
     srid = srid_of(ws, crs)
     text = _text_field(ws, rows, wkb_field)
-    return _from_rows(
+    return from_rows(
         context,
         rows,
         sql.SQL(
@@ -314,7 +314,7 @@ def geometry_from_geojson_column(
     geometry, the tool stops.
     """
     ws = Workspace.of(context)
-    return _from_rows(
+    return from_rows(
         context,
         rows,
         sql.SQL(
@@ -344,7 +344,7 @@ def geometry_from_geohash(
     The result is in EPSG:4326. Rows without a valid code are left out.
     """
     ws = Workspace.of(context)
-    return _from_rows(
+    return from_rows(
         context,
         rows,
         sql.SQL(
@@ -463,7 +463,7 @@ def bearing_and_distance_to_line(
     )
     _check_degrees(ws, srid, rows, [(x, y)])
     start = _point(x, y, srid)
-    return _from_rows(
+    return from_rows(
         context,
         rows,
         sql.SQL(

@@ -139,7 +139,7 @@ def regular_points_in_polygons(
     )
 
 
-def _generated(
+def generated_points(
     area: sql.Composable, count: sql.Composable, seed: int | None, row: sql.Composable
 ) -> sql.Composable:
     """Return the call that makes random points in a polygon.
@@ -184,7 +184,7 @@ def _points_in_polygons(
             attributes,
             ws.relation(layer),
             count,
-            _generated(shape, number_, seed, sql.SQL("a.fid")),
+            generated_points(shape, number_, seed, sql.SQL("a.fid")),
         ),
         srid=layer.srid,
         name=f"{layer.name} random points",
@@ -313,7 +313,7 @@ def random_points_in_extent(
     return Workspace.of(context).create_vector(
         sql.SQL("SELECT {} AS geom FROM ST_Dump({}) AS p ORDER BY p.path").format(
             transformed(sql.Identifier("p", "geom"), area.metric, area.srid),
-            _generated(area.box, sql.Literal(count), seed, sql.Literal(0)),
+            generated_points(area.box, sql.Literal(count), seed, sql.Literal(0)),
         ),
         srid=area.srid,
         name=result_name(layer, "random points"),

@@ -35,7 +35,7 @@ from mapviewer.tools import Param, Port, tools
 _LINE: LiteralString = "ST_GeometryN(l.geom, 1)"
 
 
-def _parts(
+def stored_parts(
     ws: Workspace, lines: Vector, metric: int, route: str | None = None
 ) -> Vector:
     """Store the parts of all lines, in metres, with an index.
@@ -131,7 +131,7 @@ def locate_points_along_lines(
     check_type(lines, "line")
     ws = Workspace.of(context)
     metric = metric_of(context, lines)
-    parts = _parts(ws, lines, metric)
+    parts = stored_parts(ws, lines, metric)
     attributes, names = ws.attributes(points, "a")
     fields: dict[str, LiteralString] = {
         "line_id": "s.line",
@@ -223,7 +223,7 @@ def _place_events(
             events=ws.relation(events),
         )
         + sql.SQL(query).format(
-            parts=ws.relation(_parts(ws, lines, metric, line_field)),
+            parts=ws.relation(stored_parts(ws, lines, metric, line_field)),
             route=sql.SQL("{}::text").format(identifier("e", event_line_field)),
             line=sql.SQL(_LINE),
             **values,
@@ -407,7 +407,7 @@ def create_stationing(
     metric = metric_of(context, layer)
     length = total(ws, layer, metric, "ST_Length({g})")
     check_amount(length / spacing, "points")
-    parts = _parts(ws, layer, metric)
+    parts = stored_parts(ws, layer, metric)
     attributes, names = ws.attributes(layer, "a")
     station: LiteralString = "round((s.at + {start})::numeric, 3)"
     line = sql.SQL(_LINE)

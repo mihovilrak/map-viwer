@@ -33,6 +33,7 @@ from mapviewer.library._fields import STATISTICS
 from mapviewer.library.attribute_numbers import UNITS
 from mapviewer.postgis import Workspace
 from mapviewer.tools import REQUIRED
+from photo_files import Position, photo
 from psycopg import sql
 from rasterio import Affine
 from rasterio.crs import CRS  # ty: ignore[import-not-found]
@@ -84,6 +85,14 @@ COLUMNS: dict[str, tuple[str, list[Any]]] = {
         "text",
         [f'{{"type":"Point","coordinates":[16.{i},45]}}' for i in range(8)],
     ),
+    "angles": (
+        "text",
+        [
+            *("45° 48' 36\" N, 15° 58' E", "45.8, 15.9", "N45 48.6 E15 58.7", "x"),
+            *("45 48 36 15 58 40", "-45,8 -15,9", "", "45.8N 15.9W"),
+        ],
+    ),
+    "polyline": ("text", ["_p~iF~ps|U_ulLnnqC_mqNvxq`@", "??AA", "x", ""] * 2),
     "geohash": ("text", ["u24", "u2", "u24q", "u25", "u26", "u27", "u28", "u29"]),
     "bearing": ("double precision", [0, 90, 45, 180, 270, 10, 359, 123]),
     "length": ("double precision", [10, 20, 5, 12, 40, 1, 7, 33]),
@@ -169,6 +178,11 @@ SHAPES: dict[str, list[str]] = {
         for i in range(9)
         if i != 4
     ],
+    "borders": [
+        f"POLYGON({_box(100.0 * (i // 2), 70.0 * (i % 2), 100, 70 * (1 + i // 6))})"
+        for i in range(8)
+        if i != 7
+    ],
     "strips": [f"POLYGON({_box(0, 20.0 * i, 300, 1 + i)})" for i in range(8)],
     "routes": [
         f"LINESTRING{_path((0, 40 * i), (100, 40 * i), (200 + i, 40 * i + 9))}"
@@ -176,8 +190,9 @@ SHAPES: dict[str, list[str]] = {
     ],
 }
 """Ordinary layers of eight features. "coverage" are polygons without overlaps,
-"ring" are eight squares around a gap, "strips" are long and thin, and "routes" are
-lines with one part that do not touch each other."""
+"ring" are eight squares around a gap, "borders" have neighbours that lack vertices,
+"strips" are long and thin, and "routes" are lines with one part that do not touch each
+other."""
 
 SHAPES["streets"] = [
     f"LINESTRING{_path(start, end)}"
@@ -231,6 +246,7 @@ _EMPTY = {
 _LIKE = {
     "coverage": "polygons",
     "ring": "polygons",
+    "borders": "polygons",
     "strips": "polygons",
     "routes": "lines",
     "streets": "lines",
@@ -343,6 +359,8 @@ FIELDS: dict[str, str] = {
     "wkb_field": "wkb",
     "geojson_field": "geojson",
     "geohash_field": "geohash",
+    "latitude_field": "angles",
+    "polyline_field": "polyline",
     "bearing_field": "bearing",
     "azimuth_field": "bearing",
     "rotation_field": "bearing",
@@ -364,6 +382,7 @@ FIELDS: dict[str, str] = {
     "key_field": "id",
     "layer_key": "id",
     "updates_key": "id",
+    "other_key": "id",
     "layer_field": "id",
     "hub_field": "parent",
     "line_field": "id",
@@ -377,6 +396,8 @@ FIELDS: dict[str, str] = {
     "parent_field": "parent",
     "priority_field": "num",
     "point_id": "id",
+    "point_line_field": "id",
+    "measure_field": "whole",
     "cost_field": "whole",
     "capacity_field": "whole",
     "direction_field": "oneway",
@@ -461,6 +482,13 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "point_from_coordinates": {"x": 16.5, "y": 45.0},
     "polygon_from_extent": {"extent": (16.0, 45.0, 17.0, 46.0)},
     "check_undershoots": {"distance": 10},
+    "check_coordinates_in_range": {"extent": EXTENT},
+    "check_small_angles": {"angle": 50},
+    "remove_spikes": {"angle": 50},
+    "check_overshoots": {"distance": 30},
+    "trim_overshoots": {"distance": 30},
+    "extend_to_nearest_line": {"distance": 10},
+    "delete_short_line_ends": {"length": 121},
     "check_small_segments": {"minimum_length": 20},
     "check_small_polygons": {"minimum_area": 3000},
     "erase_inside_buffer": {"distance": 5},
@@ -631,6 +659,21 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "eliminate_small_polygons": {"area": 3000},
     "locate_by_measure": {"measure": 3},
     "segments_by_measure_range": {"lowest": 2, "highest": 6},
+    "filter_vertices_by_m": {"lowest": 1},
+    "random_points_with_minimum_spacing": {"spacing": 30},
+    "triangle_grid": {"side": 60},
+    "map_sheet_index": {"scale": 150},
+    "strip_map_index": {"scale": 300, "height": 100},
+    "letters_as_polygons": {"text": "Čazma 1", "x": 16.5, "y": 45.0},
+    "split_layer_by_grid": {"width": 150, "height": 130},
+    "split_tracks_at_gaps": {"maximum_distance": 110},
+    "detect_stops": {"distance": 300},
+    "tracks_within_distance": {"distance": 80, "minimum_time": 1},
+    "segments_by_elevation_range": {"lowest": 102, "highest": 105},
+    "calibrate_measures": {"maximum_distance": 50},
+    "quantize_coordinates": {"digits": 0},
+    "wrap_around_x": {"x": X + 200, "move": 1000},
+    "filter_vertices_by_z": {"lowest": 103},
     "build_tracks_from_points": {"time_field": "{day}"},
     "regular_points": {"spacing": 50},
     "regular_points_in_polygons": {"spacing": 20},
@@ -712,6 +755,31 @@ INPUTS: dict[str, dict[str, str]] = {
     "extract_z_values": {"layer": "lines:z"},
     "climb_along_line": {"layer": "lines:z"},
     "3d_length": {"layer": "lines:z"},
+    "3d_perimeter": {"layer": "polygons:z"},
+    "shift_longitude": {"layer": "polygons:degrees"},
+    "orthogonalize": {"layer": "lines"},
+    "polygon_centerlines": {"layer": "strips"},
+    "coverage_edges": {"layer": "coverage"},
+    "check_degenerate_polygons": {"layer": "polygons:invalid"},
+    "check_small_angles": {"layer": "lines"},
+    "remove_spikes": {"layer": "lines"},
+    "check_missing_border_vertices": {"layer": "borders"},
+    "add_missing_border_vertices": {"layer": "borders"},
+    "check_polygon_has_one_label_point": {"points": "points"},
+    "frechet_distance": {"layer": "routes", "other": "lines"},
+    "3d_slope_of_lines": {"layer": "lines:z"},
+    "extract_m_values": {"layer": "routes:m"},
+    "check_trajectories": {"layer": "routes:zm"},
+    "split_tracks_at_gaps": {"layer": "lines:m"},
+    "closest_point_of_approach": {"layer": "routes:m", "other": "routes:m"},
+    "tracks_within_distance": {"layer": "routes:m", "other": "routes:m"},
+    "segments_by_elevation_range": {"layer": "routes:z"},
+    "interpolate_measure_at_points": {"lines": "routes:m"},
+    "variable_width_buffer_by_m": {"layer": "routes:m"},
+    "filter_vertices_by_m": {"layer": "routes:m"},
+    "filter_vertices_by_z": {"layer": "routes:z"},
+    "homogenize_collections": {"layer": "polygons:mixed"},
+    "swap_ordinates": {"layer": "lines:zm"},
     "geodesic_line": {"layer": "lines:degrees"},
     "extract_selected_features": {"layer": "polygons:selected"},
     "delete_selected_features": {"layer": "polygons:selected"},
@@ -744,6 +812,7 @@ INPUTS: dict[str, dict[str, str]] = {
     "import_table": {"file": "points.csv"},
     "georeference_image": {"file": "photo.png"},
     "stitch_photos": {"photos": "photo.png"},
+    "import_geotagged_photos": {"photos": "photo.jpg"},
     "contrast_stretch": PICTURE,
     "connected_components": {"raster": "classes"},
     "count_objects": {"raster": "classes"},
@@ -849,6 +918,12 @@ PORTS: dict[tuple[str, str], str] = {
 """Test data by the type and name of an input."""
 
 TOGETHER: dict[tuple[str | None, str, Any], dict[str, Any]] = {
+    ("hausdorff_distance", "layer_key", "id"): {"other_key": "{parent}"},
+    ("hausdorff_distance", "other_key", "id"): {"layer_key": "{parent}"},
+    ("frechet_distance", "layer_key", "id"): {"other_key": "{parent}"},
+    ("frechet_distance", "other_key", "id"): {"layer_key": "{parent}"},
+    ("calibrate_measures", "line_field", "id"): {"point_line_field": "{parent}"},
+    ("calibrate_measures", "point_line_field", "id"): {"line_field": "{id}"},
     # For all tools with these settings.
     (None, "cost", "time"): {"default_speed": 50},
     (None, "around", "point"): AROUND,
@@ -989,6 +1064,9 @@ NO_EFFECT: dict[tuple[str, str], str] = {
         "only used for one way to find neighbours",
     ),
     ("drape_on_raster", "missing"): "the raster covers the layer",
+    ("set_m_from_raster", "missing"): "the raster covers the layer",
+    ("shift_longitude", "to"): "all longitudes are positive",
+    ("3d_slope_of_lines", "unit"): "each line has the same height everywhere",
     ("white_balance", "percent"): "only used with another method",
     ("template_matching", "count"): "there is one match",
     ("inpaint_gaps", "damaged_value"): "the raster has no such value",
@@ -1072,11 +1150,21 @@ UNITS_OF_THE_LAYER: dict[str, str] = {
     "assign_vector_projection": "gives the coordinates another meaning",
     "swap_x_and_y": "swaps other coordinates",
     "feature_extent_fields": "writes the coordinates of the layer",
+    "check_coordinates_in_range": "writes the coordinates of the layer",
     "reduce_precision": "rounds the coordinates of the layer",
+    "quantize_coordinates": "rounds the coordinates of the layer",
+    **dict.fromkeys(
+        ("random_points_with_minimum_spacing", "transect_sampling_points"),
+        "the random places are others in another system",
+    ),
+    "monotone_partition": "level sides are not level in degrees",
     "main_orientation": "squares have two directions that are as good",
     "concave_hull_of_layer": "chooses among triangles that are as good",
     **dict.fromkeys(
-        ("square_grid", "rectangular_grid", "hexagon_grid", "line_grid"),
+        (
+            *("square_grid", "rectangular_grid", "hexagon_grid", "line_grid"),
+            *("split_layer_by_grid", "triangle_grid", "map_sheet_index"),
+        ),
         "the extent has other corners in another system",
     ),
     **dict.fromkeys(
@@ -1086,7 +1174,7 @@ UNITS_OF_THE_LAYER: dict[str, str] = {
     "assign_points_to_facilities": "several assignments are as good",
     "isochrone_contours": "the cells are at other places",
     **dict.fromkeys(
-        ("split_with_lines", "node_lines"),
+        ("split_with_lines", "node_lines", "constrained_triangulation"),
         "places on a line are a tiny bit beside it in another system",
     ),
     **dict.fromkeys(
@@ -1095,14 +1183,23 @@ UNITS_OF_THE_LAYER: dict[str, str] = {
     ),
     "hub_lines": "the point inside a polygon can be another one",
     "snap_to_layer": "of two corners that are as near, the other one can be used",
-    "create_stationing": "0 degrees can also be 359",
+    **dict.fromkeys(
+        ("create_stationing", "strip_map_index"), "0 degrees can also be 359"
+    ),
 }
 """Tools that measure differently in a layer in degrees, and why."""
 
 SLOW: dict[tuple[str, str], tuple[float, float]] = {
     ("find_projection", "within"): (0, 100),
+    ("split_into_equal_areas", "area"): (200, 1e308),
     ("random_points_in_extent", "count"): (1, 10_000),
     ("rectangular_grid", "width"): (2, 1e308),
+    ("split_layer_by_grid", "width"): (2, 1e308),
+    ("sobol_points", "count"): (1, 1000),
+    ("stratified_random_points", "count"): (1, 10_000),
+    ("stratified_random_points", "minimum"): (0, 1_000_000),
+    ("random_points_with_minimum_spacing", "spacing"): (2, 1e308),
+    ("split_layer_by_grid", "height"): (2, 1e308),
     ("rectangular_grid", "height"): (2, 1e308),
     ("point_grid", "width"): (2, 1e308),
     ("point_grid", "height"): (2, 1e308),
@@ -1643,6 +1740,9 @@ class Data:
         if name == "lines.dxf":
             made = tools.export_to_dxf(self.vector("lines"), context=self.context())
             path.write_bytes(made.path.read_bytes())
+        elif name.endswith("photo.jpg"):
+            place = Position((45, 48, 36.0), (15, 58, 40.0))
+            path.write_bytes(photo(place, taken="2026:05:01 10:20:30"))
         elif name.endswith("photo.png"):
             start = 40 if name.startswith("second") else 0
             with rasterio.open(self.raster("drawing").path) as source:
