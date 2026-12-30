@@ -87,6 +87,27 @@ SALES = """
             ],
         ),
         (
+            "subtotals",
+            {
+                **{"group_fields": "shop, item", "fields": "n"},
+                "combinations": "every combination",
+            },
+            "shop, item, level, grouped_by, rows, n_sum::integer",
+            [
+                ("a", "x", 2, "shop, item", 2, 4),
+                ("a", "y", 2, "shop, item", 1, None),
+                ("a", None, 1, "shop", 3, 4),
+                ("b", "x", 2, "shop, item", 1, 10),
+                ("b", None, 1, "shop", 1, 10),
+                (None, "z", 2, "shop, item", 1, 6),
+                (None, None, 1, "shop", 1, 6),
+                (None, "x", 1, "item", 3, 14),
+                (None, "y", 1, "item", 1, None),
+                (None, "z", 1, "item", 1, 6),
+                (None, None, 0, "", 5, 20),
+            ],
+        ),
+        (
             "unique_values",
             {"fields": "shop"},
             "shop, count",

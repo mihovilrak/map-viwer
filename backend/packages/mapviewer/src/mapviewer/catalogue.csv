@@ -494,18 +494,18 @@ create_table,Create table,Table tools,Reshape and combine,postgresql,CREATE TABL
 delete_rows_by_condition,Delete rows by condition,Table tools,Reshape and combine,postgresql,DELETE,table,table,in_place,1,Removes matching rows
 linear_regression,Linear regression,Table tools,Statistical tests,scipy,scipy.stats.linregress,table,report,report|export,1,Line through two fields
 t_test,T-test,Table tools,Statistical tests,scipy,scipy.stats.ttest_ind,table,report,report|export,2,Compares two averages
-paired_t_test,Paired t-test,Table tools,Statistical tests,scipy,scipy.stats.ttest_rel,table,report,report|export,3,Compares before and after
+paired_t_test,Paired t-test,Table tools,Statistical tests,postgresql,avg|stddev_samp,table,report,report|export,3,Compares before and after
 analysis_of_variance,Analysis of variance,Table tools,Statistical tests,scipy,scipy.stats.f_oneway,table,report,report|export,2,Compares several groups
 mann_whitney_test,Mann-Whitney test,Table tools,Statistical tests,scipy,scipy.stats.mannwhitneyu,table,report,report|export,3,Compares groups without normality
 kruskal_wallis_test,Kruskal-Wallis test,Table tools,Statistical tests,scipy,scipy.stats.kruskal,table,report,report|export,3,Compares groups by rank
 chi_square_test,Chi-square test,Table tools,Statistical tests,scipy,scipy.stats.chi2_contingency,table,report,report|export,2,Relation of two categories
-normality_test,Normality test,Table tools,Statistical tests,scipy,scipy.stats.shapiro,table,report,report|export,2,Whether values are normal
+normality_test,Normality test,Table tools,Statistical tests,scipy,scipy.stats.shapiro|scipy.stats.normaltest,table,report,report|export,2,Whether values are normal
 kolmogorov_smirnov_test,Kolmogorov-Smirnov test,Table tools,Statistical tests,scipy,scipy.stats.ks_2samp,table,report,report|export,3,Compares two distributions
 pearson_correlation,Pearson correlation,Table tools,Statistical tests,scipy,scipy.stats.pearsonr,table,report,report|export,1,Linear relation of two fields
 spearman_correlation,Spearman correlation,Table tools,Statistical tests,scipy,scipy.stats.spearmanr,table,report,report|export,2,Relation by rank
-fit_distribution,Fit distribution,Table tools,Statistical tests,scipy,scipy.stats.fit,table,report,report|export,3,Best parameters of a distribution
+fit_distribution,Fit distribution,Table tools,Statistical tests,scipy,scipy.stats.norm.fit,table,report,report|export,3,Best parameters of a distribution
 confidence_interval,Confidence interval,Table tools,Statistical tests,scipy,scipy.stats.bootstrap,table,report,report|export,3,Range of a statistic by resampling
-curve_fitting,Curve fitting,Table tools,Statistical tests,scipy,scipy.optimize.curve_fit,table,table,new|export,2,Fits a chosen formula
+curve_fitting,Curve fitting,Table tools,Statistical tests,scipy,numpy.linalg.lstsq|scipy.optimize.least_squares,table,table,new|export,2,Fits a chosen formula
 mann_kendall_trend,Mann-Kendall trend,Table tools,Statistical tests,scipy,scipy.stats.kendalltau,table,report,report|export,2,Trend in a time series
 theil_sen_slope,Theil-Sen slope,Table tools,Statistical tests,scipy,scipy.stats.theilslopes,table,report,report|export,2,Robust trend slope
 clip_raster_by_extent,Clip raster by extent,Raster management,"Clip, merge and tile",gdal,gdal_translate,raster,raster,new|export,1,Cuts a raster to a rectangle
