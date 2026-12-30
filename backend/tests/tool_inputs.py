@@ -97,6 +97,13 @@ COLUMNS: dict[str, tuple[str, list[Any]]] = {
     "bearing": ("double precision", [0, 90, 45, 180, 270, 10, 359, 123]),
     "length": ("double precision", [10, 20, 5, 12, 40, 1, 7, 33]),
     "oneway": ("text", ["yes", "yes", "yes", None, "-1", "-1", "-1", "yes"]),
+    "tags": (
+        "text",
+        [
+            *('"a"=>"1", "b c"=>"ž"', '"a"=>NULL', "", "x"),
+            *('"q"=>"\\"\\\\"', "a=>2,b=>3", '"a"=>"', '"a"=>""'),
+        ],
+    ),
     "low": ("double precision", [0, 5, 10, 1, 2, 3, 4, 5]),
     "high": ("double precision", [5, 10, 40, 9, 12, 13, 44, 15]),
 }
@@ -401,6 +408,11 @@ FIELDS: dict[str, str] = {
     "cost_field": "whole",
     "capacity_field": "whole",
     "direction_field": "oneway",
+    "street_field": "name",
+    "number_field": "whole",
+    "postcode_field": "id",
+    "city_field": "grp",
+    "country_field": "csv",
 }
 """Field of the test data by the name of a setting of the kind ``field``."""
 
@@ -413,6 +425,22 @@ ONE_WAY = {"direction_field": "{oneway}"}
 NAMES = {"field": "{name}", "other_field": "{name}"}
 
 SETTINGS: dict[str, dict[str, Any]] = {
+    "fuzzy_match": {
+        **{"field": "{csv}", "other_field": "{name}", "minimum_similarity": 0.05},
+    },
+    "group_similar_values": {"field": "{name}", "minimum_similarity": 0.05},
+    "edit_distance": {"field": "{name}", "other_field": "{csv}"},
+    "phonetic_code": {"field": "{name}"},
+    "format_address": {
+        **{"street_field": "{name}", "number_field": "{whole}"},
+        "city_field": "{grp}",
+    },
+    "fields_to_json": {"new_field": "as_json"},
+    "smooth_values": {"window": 3},
+    "season_or_quarter": {"field": "{day}"},
+    "sun_position": {"date_and_time": "2026-06-21 12:30"},
+    "moon_position": {"date_and_time": "2026-06-21 12:30"},
+    "expand_hstore_field": {"field": "{tags}"},
     "fill_empty_values": {"fill_with": "mean", "value": "5"},
     "fill_from_previous_row": {"field": "{num}"},
     "delete_duplicate_rows": {"fields": "{grp:q}"},
@@ -792,6 +820,7 @@ INPUTS: dict[str, dict[str, str]] = {
     "check_sliver_polygons": {"layer": "strips"},
     "line_intersections": {"other": "lines"},
     "shared_paths": {"overlay": "lines:in place"},
+    "hash_values": {"rows": "points"},
     "export_to_csv": {"rows": "points"},
     "export_to_excel": {"rows": "points"},
     "convert_raster_format": {"raster": "picture"},
@@ -918,6 +947,10 @@ PORTS: dict[tuple[str, str], str] = {
 """Test data by the type and name of an input."""
 
 TOGETHER: dict[tuple[str | None, str, Any], dict[str, Any]] = {
+    ("season_or_quarter", "hemisphere", "southern"): {"period": "season"},
+    ("season_or_quarter", "season_starts", "equinoxes and solstices"): {
+        "period": "season"
+    },
     ("hausdorff_distance", "layer_key", "id"): {"other_key": "{parent}"},
     ("hausdorff_distance", "other_key", "id"): {"layer_key": "{parent}"},
     ("frechet_distance", "layer_key", "id"): {"other_key": "{parent}"},
@@ -1020,6 +1053,7 @@ tool have to try these choices."""
 
 NO_EFFECT: dict[tuple[str, str], str] = {
     ("fill_empty_values", "other_field"): "only used with another choice",
+    ("fuzzy_match", "ignore_case"): "the texts have small letters only",
     ("find_outliers", "group_field"): "there are few values",
     ("import_dxf", "blocks"): "there are no blocks in the drawing",
     ("import_dxf", "encoding"): "there are no special letters in the drawing",

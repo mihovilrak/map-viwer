@@ -385,11 +385,11 @@ text_length,Text length,Attribute table,Text,postgresql,char_length,table,table,
 remove_accents,Remove accents,Attribute table,Text,postgresql,unaccent,table,table,new|in_place|export,2,Plain letters without diacritics
 text_to_number,Text to number,Attribute table,Text,postgresql,to_number,table,table,new|in_place|export,1,Reads numbers with units or separators
 number_to_text,Number to text,Attribute table,Text,postgresql,to_char,table,table,new|in_place|export,2,Formatted numbers
-fuzzy_match,Fuzzy match,Attribute table,Text,postgresql,similarity,table|table,table,new|export,2,Matches similar names
-edit_distance,Edit distance,Attribute table,Text,postgresql,levenshtein,table|table,table,new|export,2,Number of differing characters
-phonetic_code,Phonetic code,Attribute table,Text,postgresql,dmetaphone,table,table,new|in_place|export,3,Codes for names that sound alike
-group_similar_values,Group similar values,Attribute table,Text,postgresql,similarity,table,table,new|in_place|export,2,Finds spelling variants
-hash_values,Hash values,Attribute table,Text,postgresql,md5,table,table,new|in_place|export,3,Fingerprint of one or more fields
+fuzzy_match,Fuzzy match,Attribute table,Text,scipy,scipy.sparse.csr_array,table|table,table,new|export,2,Matches similar names
+edit_distance,Edit distance,Attribute table,Text,numpy,numpy.minimum.accumulate,table,table,new|in_place|export,2,Number of differing letters between two fields
+phonetic_code,Phonetic code,Attribute table,Text,postgresql,LEFT JOIN,table,table,new|in_place|export,3,Codes for names that sound alike
+group_similar_values,Group similar values,Attribute table,Text,scipy,scipy.sparse.csr_array,table,table,new|in_place|export,2,Finds spelling variants
+hash_values,Hash values,Attribute table,Text,postgresql,md5|sha256,table,table,new|in_place|export,3,Fingerprint of one or more fields
 extract_numbers_from_text,Extract numbers from text,Attribute table,Text,postgresql,regexp_match,table,table,new|in_place|export,2,First number in a text
 format_address,Format address,Attribute table,Text,postgresql,concat_ws,table,table,new|in_place|export,3,One address line from parts
 round_values,Round values,Attribute table,Numbers,postgresql,round,table,table,new|in_place|export,1,Decimals or multiples
@@ -409,14 +409,14 @@ unit_conversion,Unit conversion,Attribute table,Numbers,postgresql,UPDATE,table,
 row_statistics,Row statistics,Attribute table,Numbers,postgresql,greatest|least,table,table,new|in_place|export,2,"Minimum, maximum or mean across fields"
 random_values,Random values,Attribute table,Numbers,postgresql,random,table,table,new|in_place|export,2,Random numbers in a field
 interpolate_missing_numbers,Interpolate missing numbers,Attribute table,Numbers,numpy,numpy.interp,table,table,new|in_place|export,2,Fills gaps between known values
-smooth_values,Smooth values,Attribute table,Numbers,scipy,scipy.signal.savgol_filter,table,table,new|in_place|export,3,Removes noise in a series
+smooth_values,Smooth values,Attribute table,Numbers,scipy,scipy.signal.savgol_filter|scipy.ndimage.median_filter,table,table,new|in_place|export,3,Removes noise in a series
 detect_peaks,Detect peaks,Attribute table,Numbers,scipy,scipy.signal.find_peaks,table,table,new|in_place|export,3,Marks local maxima
 reclassify_values,Reclassify values,Attribute table,Classification,postgresql,CASE,table,table,new|in_place|export,1,New values from a rule table
 equal_interval_classes,Equal interval classes,Attribute table,Classification,postgresql,width_bucket,table,table,new|in_place|export,1,Classes of the same width
 quantile_classes,Quantile classes,Attribute table,Classification,postgresql,ntile,table,table,new|in_place|export,1,Classes with the same count
 natural_breaks,Natural breaks,Attribute table,Classification,numpy,numpy.cumsum,table,table,new|in_place|export,1,Jenks classes by similarity
 standard_deviation_classes,Standard deviation classes,Attribute table,Classification,postgresql,stddev_samp,table,table,new|in_place|export,2,Classes around the mean
-head_tail_breaks,Head/tail breaks,Attribute table,Classification,postgresql,avg,table,table,new|in_place|export,3,Classes for skewed values
+head_tail_breaks,Head/tail breaks,Attribute table,Classification,postgresql,avg|width_bucket,table,table,new|in_place|export,3,Classes for skewed values
 custom_breaks,Custom breaks,Attribute table,Classification,postgresql,width_bucket,table,table,new|in_place|export,1,Classes from typed limits
 category_codes,Category codes,Attribute table,Classification,postgresql,dense_rank,table,table,new|in_place|export,2,A number for each category
 one_hot_fields,One-hot fields,Attribute table,Classification,postgresql,CASE,table,table,new|export,3,A yes or no field per category
@@ -430,9 +430,9 @@ convert_time_zone,Convert time zone,Attribute table,Dates and times,postgresql,t
 combine_date_and_time,Combine date and time,Attribute table,Dates and times,postgresql,make_timestamp,table,table,new|in_place|export,2,One field from parts
 fill_missing_dates,Fill missing dates,Attribute table,Dates and times,postgresql,generate_series,table,table,new|export,2,Adds rows for absent dates
 time_bins,Time bins,Attribute table,Dates and times,postgresql,date_bin,table,table,new|in_place|export,2,Groups times into equal steps
-season_or_quarter,Season or quarter,Attribute table,Dates and times,postgresql,date_part,table,table,new|in_place|export,3,"Quarter, half-year or season"
-sun_position,Sun position,Attribute table,Dates and times,postgis,ST_SunPosition,vector,vector,new|in_place|export,3,Sun azimuth and height by time and place
-moon_position,Moon position,Attribute table,Dates and times,postgis,ST_MoonPosition,vector,vector,new|in_place|export,3,Moon azimuth and height by time and place
+season_or_quarter,Season or quarter,Attribute table,Dates and times,postgresql,extract|width_bucket,table,table,new|in_place|export,3,"Quarter, half-year or season"
+sun_position,Sun position,Attribute table,Dates and times,numpy,numpy.arctan2,vector,vector,new|in_place|export,3,Sun azimuth and height by time and place
+moon_position,Moon position,Attribute table,Dates and times,numpy,numpy.arctan2,vector,vector,new|in_place|export,3,Moon azimuth and height by time and place
 fill_empty_values,Fill empty values,Attribute table,Missing and repeated data,postgresql,coalesce,table,table,new|in_place|export,1,"Constant, other field or statistic"
 fill_from_previous_row,Fill from previous row,Attribute table,Missing and repeated data,postgresql,lag,table,table,new|in_place|export,1,Carries the last value forward
 remove_empty_rows,Remove empty rows,Attribute table,Missing and repeated data,postgresql,DELETE,table,table,new|in_place|export,1,Drops rows without values
@@ -445,9 +445,9 @@ missing_data_report,Missing data report,Attribute table,Missing and repeated dat
 expand_json_field,Expand JSON field,Attribute table,Structured values,postgresql,jsonb_to_record,table,table,new|export,2,One field per JSON key
 json_list_to_rows,JSON list to rows,Attribute table,Structured values,postgresql,jsonb_array_elements,table,table,new|export,2,One row per list item
 get_json_value,Get JSON value,Attribute table,Structured values,postgresql,jsonb_path_query_first,table,table,new|in_place|export,2,A value by its path
-fields_to_json,Fields to JSON,Attribute table,Structured values,postgresql,jsonb_build_object,table,table,new|in_place|export,3,Several fields in one JSON field
+fields_to_json,Fields to JSON,Attribute table,Structured values,postgresql,json_object_agg,table,table,new|in_place|export,3,Several fields in one JSON field
 list_to_rows,List to rows,Attribute table,Structured values,postgresql,unnest,table,table,new|export,2,One row per array item
-expand_hstore_field,Expand HStore field,Attribute table,Structured values,postgresql,each,table,table,new|export,3,One field per HStore key
+expand_hstore_field,Expand HStore field,Attribute table,Structured values,postgresql,regexp_matches,table,table,new|export,3,One field per HStore key
 validate_with_pattern,Validate with pattern,Attribute table,Structured values,postgresql,regexp_like,table,table,new|in_place|export,2,Marks values with a wrong format
 join_by_field,Join by field,Table tools,Join and relate,postgresql,LEFT JOIN,table|table,table,new|in_place|export,1,Adds fields by a common key
 join_by_several_fields,Join by several fields,Table tools,Join and relate,postgresql,LEFT JOIN,table|table,table,new|in_place|export,2,Matches on more than one key

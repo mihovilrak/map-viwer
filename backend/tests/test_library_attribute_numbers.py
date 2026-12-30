@@ -459,3 +459,20 @@ def test_layer_keeps_its_geometry(
     assert isinstance(result, Vector)
     assert result.srid == 3765
     assert read_rows(workspace, result, "fid, class") == [(1, 1), (2, 2), (3, 3)]
+
+
+def test_category_codes(workspace: Workspace, context: RunContext) -> None:
+    """Numbers and dates count in their own order; an empty text is a category."""
+    table = make_table(
+        workspace,
+        "SELECT * FROM (VALUES (10, date '2024-02-29', 'b'), (9, '0044-03-15 BC', ''),"
+        " (NULL, '2023-12-31', 'c'), (10, NULL, 'b'), (-1, '2024-02-29', NULL))"
+        " AS s(n, d, t)",
+    )
+    for field, codes in (
+        ("n", [3, 2, None, 3, 1]),
+        ("d", [3, 1, 2, None, 3]),
+        ("t", [2, 1, 3, 2, None]),
+    ):
+        result = tools.category_codes(table, field=field, context=context)
+        assert [c for (c,) in read_rows(workspace, result, "code")] == codes
