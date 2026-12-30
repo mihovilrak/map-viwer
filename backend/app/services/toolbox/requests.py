@@ -7,7 +7,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any, Literal
 
 from mapviewer import Port, Tool, ToolError
-from mapviewer.files import MODEL_SUFFIX
+from mapviewer.files import MODEL_SUFFIX, POINT_CLOUD_SUFFIXES
 from mapviewer.tools import accepts
 
 from app.core.config import Settings
@@ -18,6 +18,12 @@ from app.services.toolbox.uploads import ToolUploads
 
 FILE_TYPES = ("file", "model", "point_cloud")
 """Kinds of input that are given as an uploaded file, whatever is in it."""
+
+_SUFFIXES = {
+    "model": ("a model file", (MODEL_SUFFIX,)),
+    "point_cloud": ("a point cloud", POINT_CLOUD_SUFFIXES),
+}
+"""What the files of some kinds of input are called, and their extensions."""
 
 _PROVIDER_TYPES = {"postgis": "vector", "table": "table", "cog": "raster"}
 _TYPE_NAMES = {
@@ -178,9 +184,10 @@ class RequestChecker:
                 raise RequestError(
                     f"{port.name}: the uploaded file does not exist any more"
                 )
-            if port.type == "model" and upload.path.suffix.lower() != MODEL_SUFFIX:
+            kind, suffixes = _SUFFIXES.get(port.type, ("", ()))
+            if suffixes and upload.path.suffix.lower() not in suffixes:
                 raise RequestError(
-                    f"{port.name}: needs a model file ({MODEL_SUFFIX}), which"
+                    f"{port.name}: needs {kind} ({', '.join(suffixes)}), which"
                     f" {upload.filename} is not"
                 )
             type_ = "file" if port.type in FILE_TYPES else upload.type

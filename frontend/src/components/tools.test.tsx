@@ -383,15 +383,18 @@ describe("ToolDialog", () => {
     });
   });
 
-  it("takes only model files as models", async () => {
+  it.each([
+    ["model", "Model", ".mvmodel"],
+    ["point_cloud", "Cloud", ".las,.laz"],
+  ] as const)("takes only fitting files as %s", async (type, name, accept) => {
     await openDialog({
       ...bufferTool,
-      inputs: [toolPort("model", "model")],
+      inputs: [toolPort(name.toLowerCase(), type)],
       params: [],
     });
-    expect(screen.getByLabelText("File for Model")).toHaveAttribute(
+    expect(screen.getByLabelText(`File for ${name}`)).toHaveAttribute(
       "accept",
-      ".mvmodel",
+      accept,
     );
   });
 

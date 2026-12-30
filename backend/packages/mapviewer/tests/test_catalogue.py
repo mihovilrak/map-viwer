@@ -26,12 +26,12 @@ COLUMNS = [
 ]
 ENGINES = {
     "gdal",
+    "laspy",
     "numexpr",
     "numpy",
     "ogr",
     "onnxruntime",
     "opencv",
-    "pdal",
     "pillow",
     "postgis",
     "postgresql",
@@ -43,7 +43,7 @@ ENGINES = {
     "sklearn",
 }
 DATA = {"vector", "raster", "table", "point_cloud", "file", "model"}
-LAYERS = {"vector", "raster", "table", "point_cloud"}
+LAYERS = {"vector", "raster", "table"}
 
 
 @pytest.fixture(scope="module")
@@ -92,6 +92,7 @@ def test_delivery_fits_the_output(tools: list[dict[str, str]]) -> None:
             expected = {
                 "file": {"export"},
                 "model": {"export"},
+                "point_cloud": {"export"},
                 "report": {"report", "export"},
                 "selection": {"selection"},
             }

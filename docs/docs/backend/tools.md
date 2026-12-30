@@ -59,7 +59,7 @@ Most of the missing stage 1 tools need a new library or a new kind of data (see
 | `id` | Stable identifier, for URLs and saved settings |
 | `name`, `description` | Shown in the sidebar and in the dialog |
 | `category`, `group` | The two levels of the sidebar tree |
-| `engine` | What does the work: `postgis`, `sfcgal`, `postgresql`, `gdal`, `ogr`, `pdal`, `opencv`, `numpy`, `scipy`, `numexpr`, `rasterio`, `sklearn`, `onnxruntime`, `pyproj`, `pillow` or `python` |
+| `engine` | What does the work: `postgis`, `sfcgal`, `postgresql`, `gdal`, `ogr`, `laspy`, `opencv`, `numpy`, `scipy`, `numexpr`, `rasterio`, `sklearn`, `onnxruntime`, `pyproj`, `pillow` or `python` |
 | `functions` | Main functions, SQL statements or programs, separated by <code>&#124;</code> |
 | `inputs` | One entry per input, separated by <code>&#124;</code>: `vector`, `raster`, `table`, `point_cloud`, `model`, `file`, `url` or `none`. `+` means one or more. |
 | `output` | As for inputs, or `selection` or `report`. `+` means several. |
