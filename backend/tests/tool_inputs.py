@@ -904,6 +904,11 @@ NO_EFFECT: dict[tuple[str, str], str] = {
     ("translate", "up"): "the layer has no heights",
     ("wkt_field", "decimals"): "the coordinates are whole numbers",
     ("betweenness_centrality", "seed"): "all nodes are used",
+    **{
+        (tool, name): "only used to turn or scale around a point"
+        for tool in ("rotate", "scale")
+        for name in ("x", "y")
+    },
     ("find_projection", "limit"): "few systems fit",
     ("import_from_ogc_api", "extent"): "the test server ignores it",
     ("import_from_wfs", "extent"): "the test server ignores it",
