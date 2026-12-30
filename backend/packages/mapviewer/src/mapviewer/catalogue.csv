@@ -252,13 +252,13 @@ letters_as_polygons,Letters as polygons,Vector creation and sampling,Create laye
 square_grid,Square grid,Vector creation and sampling,Grids,postgis,ST_SquareGrid,vector,vector,new|export,1,Square cells over an extent
 rectangular_grid,Rectangular grid,Vector creation and sampling,Grids,postgis,ST_MakeEnvelope,vector,vector,new|export,1,Cells with separate width and height
 hexagon_grid,Hexagon grid,Vector creation and sampling,Grids,postgis,ST_HexagonGrid,vector,vector,new|export,1,Hexagon cells over an extent
-triangle_grid,Triangle grid,Vector creation and sampling,Grids,postgis,ST_MakePolygon,vector,vector,new|export,3,Triangle cells over an extent
+triangle_grid,Triangle grid,Vector creation and sampling,Grids,postgis,ST_MakePolygon|generate_series,vector,vector,new|export,3,Triangle cells over an extent
 point_grid,Point grid,Vector creation and sampling,Grids,postgis,ST_SquareGrid|ST_Centroid,vector,vector,new|export,1,Regular points over an extent
 line_grid,Line grid,Vector creation and sampling,Grids,postgis,ST_MakeLine,vector,vector,new|export,2,Horizontal and vertical lines
 graticule,Graticule,Vector creation and sampling,Grids,postgis,ST_MakeLine|ST_Segmentize,vector,vector,new|export,2,Latitude and longitude lines
 map_tile_grid,Map tile grid,Vector creation and sampling,Grids,postgis,ST_TileEnvelope,vector,vector,new|export,2,Web map tiles at a zoom level
-map_sheet_index,Map sheet index,Vector creation and sampling,Grids,postgis,ST_MakeEnvelope,vector,vector,new|export,2,Numbered sheets for a map series
-strip_map_index,Strip map index,Vector creation and sampling,Grids,postgis,ST_LineInterpolatePoints|ST_OrientedEnvelope,vector,vector,new|export,3,Sheets that follow a line
+map_sheet_index,Map sheet index,Vector creation and sampling,Grids,postgis,ST_MakeEnvelope|generate_series,vector,vector,new|export,2,Numbered sheets for a map series
+strip_map_index,Strip map index,Vector creation and sampling,Grids,postgis,ST_LineSubstring|ST_Rotate,vector,vector,new|export,3,Sheets that follow a line
 rectangles_ovals_and_diamonds,"Rectangles, ovals and diamonds",Vector creation and sampling,Grids,postgis,ST_MakePolygon,vector,vector,new|export,2,Shapes around points from fields
 random_points_in_polygons,Random points in polygons,Vector creation and sampling,Sampling,postgis,ST_GeneratePoints,vector,vector,new|export,1,Random points per polygon
 random_points_in_extent,Random points in extent,Vector creation and sampling,Sampling,postgis,ST_GeneratePoints,vector,vector,new|export,1,Random points in a rectangle

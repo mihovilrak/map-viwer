@@ -590,6 +590,9 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "locate_by_measure": {"measure": 3},
     "segments_by_measure_range": {"lowest": 2, "highest": 6},
     "filter_vertices_by_m": {"lowest": 1},
+    "triangle_grid": {"side": 60},
+    "map_sheet_index": {"scale": 150},
+    "strip_map_index": {"scale": 300, "height": 100},
     "letters_as_polygons": {"text": "Čazma 1", "x": 16.5, "y": 45.0},
     "split_layer_by_grid": {"width": 150, "height": 130},
     "split_tracks_at_gaps": {"maximum_distance": 110},
@@ -969,7 +972,7 @@ UNITS_OF_THE_LAYER: dict[str, str] = {
     **dict.fromkeys(
         (
             *("square_grid", "rectangular_grid", "hexagon_grid", "line_grid"),
-            "split_layer_by_grid",
+            *("split_layer_by_grid", "triangle_grid", "map_sheet_index"),
         ),
         "the extent has other corners in another system",
     ),
@@ -989,7 +992,9 @@ UNITS_OF_THE_LAYER: dict[str, str] = {
     ),
     "hub_lines": "the point inside a polygon can be another one",
     "snap_to_layer": "of two corners that are as near, the other one can be used",
-    "create_stationing": "0 degrees can also be 359",
+    **dict.fromkeys(
+        ("create_stationing", "strip_map_index"), "0 degrees can also be 359"
+    ),
 }
 """Tools that measure differently in a layer in degrees, and why."""
 

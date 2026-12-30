@@ -65,7 +65,7 @@ WANTED = [(15 + 58 / 60 + 40 / 3600, 45.81)]
     "text",
     [
         "45° 48' 36\" N, 15° 58' 40\" E",
-        "45°48′36″N 15°58′40″E",
+        "45°48\N{PRIME}36\N{DOUBLE PRIME}N 15°58\N{PRIME}40\N{DOUBLE PRIME}E",
         "N45 48 36 E15 58 40",
         "n 45 48 36, e 15 58 40",
         "45-48-36N, 15-58-40E",
@@ -340,9 +340,9 @@ def test_photos_in_an_archive(
 def test_files_that_are_no_photos(context: RunContext, tmp_path: Path) -> None:
     (tmp_path / "broken.jpg").write_bytes(b"this is text")
     (tmp_path / "text.txt").write_bytes(b"this is text")
-    with pytest.raises(ToolError, match=r"broken.jpg cannot be read"):
+    with pytest.raises(ToolError, match=r"broken\.jpg cannot be read"):
         tools.import_geotagged_photos([File(tmp_path / "broken.jpg")], context=context)
-    with pytest.raises(ToolError, match="cannot read text.txt"):
+    with pytest.raises(ToolError, match=r"cannot read text\.txt"):
         tools.import_geotagged_photos([File(tmp_path / "text.txt")], context=context)
 
 
