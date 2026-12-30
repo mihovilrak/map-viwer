@@ -366,6 +366,11 @@ class Points:
         return self["withheld"] == 0
 
 
+def packed(cloud: Cloud, array: Numbers) -> PackedPointRecord:
+    """Return stored points of a cloud in a form that :class:`Points` takes."""
+    return PackedPointRecord(array, cloud.format)
+
+
 def _text(data: bytes) -> str:
     """Return the text before the first zero, without control characters."""
     text = data.split(b"\0")[0].decode("utf-8", "replace")
@@ -1129,6 +1134,7 @@ def create(
     colours: bool = False,
     largest_class: int = 0,
     system: pyproj.CRS | None = None,
+    no_system: bool = False,
     scales: Sequence[float] | None = None,
     offsets: Sequence[float] | None = None,
     new_format: bool | None = None,
@@ -1146,6 +1152,7 @@ def create(
         colours: Choose a point format with colours.
         largest_class: Choose a point format that can hold this class.
         system: Another coordinate system.
+        no_system: Do not say any coordinate system.
         scales: Other scales.
         offsets: Other offsets.
         new_format: Use the point formats of LAS 1.4, or those before; the same as in
@@ -1183,7 +1190,7 @@ def create(
     header.generating_software = "Map Viewer"
     weeks = cloud.gps_weeks if gps_weeks is None else gps_weeks
     header.global_encoding.gps_time_type = laspy.header.GpsTimeType(0 if weeks else 1)
-    _add_records(header, cloud, system)
+    _add_records(header, cloud, system, no_system)
     path = ws.new_file(suffix)
     file = File(path, f"{name}{suffix}")
     with path.open("wb") as stream:
@@ -1228,7 +1235,7 @@ _LEFT_OUT = (4, *range(100, 355), 65535)
 
 
 def _add_records(
-    header: laspy.LasHeader, cloud: Cloud, system: pyproj.CRS | None
+    header: laspy.LasHeader, cloud: Cloud, system: pyproj.CRS | None, no_system: bool
 ) -> None:
     """Copy the records of the input, and write the coordinate system."""
     kept, old = [], []
@@ -1244,6 +1251,9 @@ def _add_records(
             record.data,
         )
         (old if record.user == "LASF_Projection" else kept).append(copy)
+    if no_system:
+        header.vlrs.extend(kept)
+        return
     has_text = any(v.record_id == 2112 for v in old)
     if system is None and (has_text or header.point_format.id < 6 or not old):
         header.vlrs.extend([*kept, *old])

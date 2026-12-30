@@ -535,10 +535,10 @@ def test_beside_a_line() -> None:
         ],
         float,
     )
-    along, beside = surfaces._beside(places, corners, 2)
+    along, aside = surfaces.beside(places, corners, 2)
     outer = math.hypot(0.5, 0.5)
     np.testing.assert_allclose(along, [5, 5, NAN, NAN, 10, 15, 20, NAN, 9.5])
-    np.testing.assert_allclose(beside, [1, -1, NAN, NAN, -outer, 1, 0, NAN, 0.2])
+    np.testing.assert_allclose(aside, [1, -1, NAN, NAN, -outer, 1, 0, NAN, 0.2])
 
 
 @pytest.mark.integration

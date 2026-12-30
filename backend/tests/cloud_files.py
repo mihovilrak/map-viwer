@@ -132,6 +132,8 @@ def save_raster(
         crs=crs,
         transform=rasterio.Affine(size, 0, west, 0, -size, north),
         nodata=np.nan if kind == "f" else None,
+        # Otherwise, the fourth band would be taken as transparency.
+        alpha="UNSPECIFIED",
     ) as dataset:
         dataset.write(bands)
     return Raster(path, path.stem)

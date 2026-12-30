@@ -834,7 +834,7 @@ def point_cloud_profile(
         for track in tracks:
             context.check_cancelled()
             corners = np.column_stack(frame.place(*track.in_crs(crs))) * frame.unit
-            along, beside = _beside(places, corners, width / 2)
+            along, aside = beside(places, corners, width / 2)
             near = np.flatnonzero(~np.isnan(along))
             total += len(near)
             if total > _MOST_FEATURES:
@@ -846,7 +846,7 @@ def point_cloud_profile(
                 [
                     np.full(len(near), float(track.fid)),
                     along[near],
-                    beside[near],
+                    aside[near],
                     some["z"][near],
                     *(pc.field_values(some, field)[near] for field in used),
                 ]
@@ -883,14 +883,14 @@ def point_cloud_profile(
     return ws.create_table(query, name=pc.title(found, "profile"))
 
 
-def _beside(places: Numbers, corners: Numbers, reach: float) -> tuple[Numbers, Numbers]:
+def beside(places: Numbers, corners: Numbers, reach: float) -> tuple[Numbers, Numbers]:
     """Return where points are along a line, and how far beside it.
 
     Both are NaN for points that are farther away than the reach. Points beyond the ends
     of the line are left out.
     """
     along = np.full(len(places), np.nan)
-    beside = np.full(len(places), np.nan)
+    aside = np.full(len(places), np.nan)
     best = np.full(len(places), np.inf)
     start = 0.0
     last = len(corners) - 2
@@ -905,17 +905,18 @@ def _beside(places: Numbers, corners: Numbers, reach: float) -> tuple[Numbers, N
         distance = offset @ way
         side = way[0] * offset[:, 1] - way[1] * offset[:, 0]
         tiny = 1e-9 * max(1.0, float(np.abs(a).max()))
-        ends = (distance >= -tiny) | (number > 0)
-        ends &= (distance <= length + tiny) | (number < last)
+        beyond = (distance < -tiny) & (number == 0)
+        beyond |= (distance > length + tiny) & (number == last)
         kept = np.clip(distance, 0, length)
         apart = np.hypot(side, distance - kept)
-        good = ends & (apart <= reach + tiny) & (apart < best[near] - tiny)
+        good = (apart <= reach + tiny) & (apart < best[near] - tiny)
         rows = near[good]
         best[rows] = apart[good]
-        along[rows] = start + kept[good]
-        beside[rows] = np.where(side[good] >= 0, apart[good], -apart[good])
+        along[rows] = np.where(beyond, np.nan, start + kept)[good]
+        aside[rows] = np.where(side[good] >= 0, apart[good], -apart[good])
         start += length
-    return along, beside
+    aside[np.isnan(along)] = np.nan
+    return along, aside
 
 
 @tools.tool(

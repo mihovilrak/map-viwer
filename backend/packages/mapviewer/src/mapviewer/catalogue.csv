@@ -919,7 +919,7 @@ critical_links,Critical links,Network analysis,Network structure,scipy,scipy.spa
 isochrone_contours,Isochrone contours,Network analysis,Network structure,scipy,scipy.interpolate.LinearNDInterpolator|gdal_contour,vector|vector,vector,new|export,2,Lines of equal travel time
 point_cloud_information,Point cloud information,Point clouds,Manage,laspy,laspy|numpy.bincount,point_cloud,report,report|export,1,"Count, extent, system and fields"
 convert_point_cloud,Convert point cloud,Point clouds,Manage,laspy,laspy.LasWriter,point_cloud,point_cloud,export,1,"LAS, LAZ and text"
-create_cloud_optimized_point_cloud,Create cloud optimized point cloud,Point clouds,Manage,pdal,writers.copc,point_cloud,point_cloud,export,1,File for fast web access
+create_cloud_optimized_point_cloud,Create cloud optimized point cloud,Point clouds,Manage,laspy,lazrs.LasZipCompressor,point_cloud,point_cloud,export,1,File for fast web access
 merge_point_clouds,Merge point clouds,Point clouds,Manage,laspy,laspy.LasWriter,point_cloud+,point_cloud,export,1,One file from several
 tile_point_cloud,Tile point cloud,Point clouds,Manage,laspy,laspy.LasWriter,point_cloud,point_cloud+,export,1,Square tiles
 split_by_point_count,Split by point count,Point clouds,Manage,laspy,numpy.lexsort,point_cloud,point_cloud+,export,3,Blocks of equal size
@@ -928,9 +928,9 @@ split_by_return,Split by return,Point clouds,Manage,laspy,laspy.LasWriter,point_
 reproject_point_cloud,Reproject point cloud,Point clouds,Manage,pyproj,pyproj.Transformer,point_cloud,point_cloud,export,1,Changes the coordinate system
 transform_point_cloud,Transform point cloud,Point clouds,Manage,numpy,numpy.matmul,point_cloud,point_cloud,export,2,"Move, rotate or scale by matrix"
 assign_point_values,Assign point values,Point clouds,Manage,numpy,numpy.where,point_cloud,point_cloud,export,2,Sets a field by a value and a condition
-copy_dimension,Copy dimension,Point clouds,Manage,pdal,filters.ferry,point_cloud,point_cloud,export,3,Copies one field to another
-sort_points,Sort points,Point clouds,Manage,pdal,filters.sort,point_cloud,point_cloud,export,3,Order by a field
-sort_points_spatially,Sort points spatially,Point clouds,Manage,pdal,filters.mortonorder,point_cloud,point_cloud,export,3,Faster access by location
+copy_dimension,Copy dimension,Point clouds,Manage,numpy,numpy.copy,point_cloud,point_cloud,export,3,Copies one field to another
+sort_points,Sort points,Point clouds,Manage,numpy,numpy.argsort,point_cloud,point_cloud,export,3,Order by a field
+sort_points_spatially,Sort points spatially,Point clouds,Manage,numpy,numpy.argsort,point_cloud,point_cloud,export,3,Faster access by location
 convert_gps_time,Convert GPS time,Point clouds,Manage,laspy,laspy.LasWriter,point_cloud,point_cloud,export,3,Between GPS time standards
 point_cloud_boundary,Point cloud boundary,Point clouds,Manage,rasterio,rasterio.features.shapes|scipy.spatial.ConvexHull,point_cloud,vector,new|export,1,Outline of the points
 point_cloud_statistics,Point cloud statistics,Point clouds,Manage,numpy,numpy.mean|numpy.std,point_cloud,report,report|export,1,Summary of each field
@@ -962,19 +962,19 @@ segment_trees,Segment trees,Point clouds,Classify,scipy,scipy.ndimage.maximum_fi
 cluster_points,Cluster points,Point clouds,Classify,scipy,scipy.spatial.cKDTree|scipy.sparse.csgraph.connected_components,point_cloud,point_cloud,export,2,Groups by distance
 cluster_points_dbscan,Cluster points (DBSCAN),Point clouds,Classify,scipy,scipy.spatial.cKDTree|scipy.sparse.csgraph.connected_components,point_cloud,point_cloud,export,2,Groups by density
 cluster_points_k_means,Cluster points (k-means),Point clouds,Classify,sklearn,sklearn.cluster.KMeans,point_cloud,point_cloud,export,3,A set number of groups
-normals_and_curvature,Normals and curvature,Point clouds,Point features,pdal,filters.normal,point_cloud,point_cloud,export,2,Surface direction at each point
-covariance_features,Covariance features,Point clouds,Point features,pdal,filters.covariancefeatures,point_cloud,point_cloud,export,3,"Linearity, planarity and scattering"
-coplanar_points,Coplanar points,Point clouds,Point features,pdal,filters.approximatecoplanar,point_cloud,point_cloud,export,2,Likely roofs and walls
-point_density_field,Point density field,Point clouds,Point features,pdal,filters.radialdensity,point_cloud,point_cloud,export,2,Density around each point
-local_outlier_factor,Local outlier factor,Point clouds,Point features,pdal,filters.lof,point_cloud,point_cloud,export,3,How isolated each point is
-neighbour_distance,Neighbour distance,Point clouds,Point features,pdal,filters.nndistance,point_cloud,point_cloud,export,3,Distance to the nearest points
-plane_fit,Plane fit,Point clouds,Point features,pdal,filters.planefit,point_cloud,point_cloud,export,3,Deviation from a local plane
-smooth_heights,Smooth heights,Point clouds,Point features,pdal,filters.zsmooth,point_cloud,point_cloud,export,3,Average height of neighbours
-colour_points_from_raster,Colour points from raster,Point clouds,Point features,pdal,filters.colorization,point_cloud|raster,point_cloud,export,1,Colours from an orthophoto
-colour_points_by_value,Colour points by value,Point clouds,Point features,pdal,filters.colorinterp,point_cloud,point_cloud,export,2,Colour ramp on a field
-align_point_clouds_icp,Align point clouds (ICP),Point clouds,Register,pdal,filters.icp,point_cloud|point_cloud,point_cloud,export,2,Fits one cloud to another
-align_point_clouds_cpd,Align point clouds (CPD),Point clouds,Register,pdal,filters.cpd,point_cloud|point_cloud,point_cloud,export,3,Fit with optional deformation
-straighten_along_line,Straighten along line,Point clouds,Register,pdal,filters.straighten,point_cloud|vector,point_cloud,export,3,Unrolls points along an axis
+normals_and_curvature,Normals and curvature,Point clouds,Point features,scipy,scipy.spatial.cKDTree|numpy.linalg.eigh,point_cloud,point_cloud,export,2,Surface direction at each point
+covariance_features,Covariance features,Point clouds,Point features,scipy,scipy.spatial.cKDTree|numpy.linalg.eigh,point_cloud,point_cloud,export,3,"Linearity, planarity and scattering"
+coplanar_points,Coplanar points,Point clouds,Point features,scipy,scipy.spatial.cKDTree|numpy.linalg.eigh,point_cloud,point_cloud,export,2,Likely roofs and walls
+point_density_field,Point density field,Point clouds,Point features,scipy,scipy.spatial.cKDTree,point_cloud,point_cloud,export,2,Density around each point
+local_outlier_factor,Local outlier factor,Point clouds,Point features,scipy,scipy.spatial.cKDTree,point_cloud,point_cloud,export,3,How isolated each point is
+neighbour_distance,Neighbour distance,Point clouds,Point features,scipy,scipy.spatial.cKDTree,point_cloud,point_cloud,export,3,Distance to the nearest points
+plane_fit,Plane fit,Point clouds,Point features,scipy,scipy.spatial.cKDTree|numpy.linalg.eigh,point_cloud,point_cloud,export,3,Deviation from a local plane
+smooth_heights,Smooth heights,Point clouds,Point features,scipy,scipy.spatial.cKDTree|numpy.median,point_cloud,point_cloud,export,3,Average height of neighbours
+colour_points_from_raster,Colour points from raster,Point clouds,Point features,rasterio,rasterio.DatasetReader.read,point_cloud|raster,point_cloud,export,1,Colours from an orthophoto
+colour_points_by_value,Colour points by value,Point clouds,Point features,numpy,numpy.interp,point_cloud,point_cloud,export,2,Colour ramp on a field
+align_point_clouds_icp,Align point clouds (ICP),Point clouds,Register,scipy,scipy.spatial.cKDTree|numpy.linalg.lstsq,point_cloud|point_cloud,point_cloud,export,2,Fits one cloud to another
+align_point_clouds_cpd,Align point clouds (CPD),Point clouds,Register,numpy,numpy.linalg.svd|numpy.linalg.solve,point_cloud|point_cloud,point_cloud,export,3,Fit with optional deformation
+straighten_along_line,Straighten along line,Point clouds,Register,numpy,numpy.hypot,point_cloud|vector,point_cloud,export,3,Unrolls points along an axis
 terrain_model_from_points,Terrain model from points,Point clouds,Derive,numpy,numpy.bincount|scipy.interpolate.LinearNDInterpolator,point_cloud,raster,new|export,1,Elevation of ground points
 surface_model_from_points,Surface model from points,Point clouds,Derive,numpy,numpy.maximum,point_cloud,raster,new|export,1,Elevation of highest points
 intensity_image,Intensity image,Point clouds,Derive,numpy,numpy.bincount,point_cloud,raster,new|export,2,Raster of reflection strength
@@ -982,7 +982,7 @@ point_density_raster,Point density raster,Point clouds,Derive,numpy,numpy.bincou
 triangulated_terrain_model,Triangulated terrain model,Point clouds,Derive,scipy,scipy.spatial.Delaunay|scipy.interpolate.LinearNDInterpolator,point_cloud,raster,new|export,2,Elevation from triangles
 points_to_vector_layer,Points to vector layer,Point clouds,Derive,postgis,ST_MakePoint,point_cloud,vector,new|export,2,Point features with heights
 mesh_from_points,Mesh from points,Point clouds,Derive,scipy,scipy.spatial.Delaunay,point_cloud,file,export,3,Triangulated surface file
-mesh_from_points_poisson,Mesh from points (Poisson),Point clouds,Derive,pdal,filters.poisson,point_cloud,file,export,3,Closed smooth surface file
+mesh_from_points_poisson,Mesh from points (Poisson),Point clouds,Derive,scipy,scipy.sparse.linalg.spsolve,point_cloud,file,export,3,Closed smooth surface file
 contours_from_points,Contours from points,Point clouds,Derive,gdal,gdal_contour,point_cloud,vector,new|export,2,Height lines from ground points
 point_cloud_profile,Point cloud profile,Point clouds,Derive,numpy,numpy.dot,point_cloud|vector,table,new|export,2,Points along a section line
 compare_point_clouds,Compare point clouds,Point clouds,Derive,scipy,scipy.spatial.cKDTree,point_cloud|point_cloud,point_cloud,export,2,Distance between two surveys
