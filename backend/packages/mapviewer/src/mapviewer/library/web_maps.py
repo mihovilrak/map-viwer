@@ -11,6 +11,7 @@ import functools
 import math
 import re
 import urllib.parse
+import warnings
 import xml.etree.ElementTree as ET  # with the checks of _parse_xml
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
@@ -182,7 +183,10 @@ def _read_picture(path: Path, size: tuple[int, int]) -> np.ndarray:
     if driver is None:
         raise WebError("The service did not answer with a PNG, JPEG or TIFF picture")
     try:
-        with rasterio.open(path, driver=driver) as source:
+        with (
+            warnings.catch_warnings(action="ignore"),  # it has no position
+            rasterio.open(path, driver=driver) as source,
+        ):
             if (source.width, source.height) != size:
                 raise WebError(
                     f"The service sent a picture of {source.width} x {source.height}"

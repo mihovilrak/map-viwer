@@ -49,8 +49,8 @@ _EPOCH = datetime.datetime(1970, 1, 1)
         Param(
             "url",
             "text",
-            help="Address of a FeatureServer or MapServer, or of one of its layers, such"
-            " as https://example.com/arcgis/rest/services/Roads/FeatureServer/0",
+            help="Address of a FeatureServer or MapServer, or of one of its layers,"
+            " such as https://example.com/arcgis/rest/services/Roads/FeatureServer/0",
         ),
         Param(
             "layer_name",
@@ -110,6 +110,9 @@ def import_from_arcgis_service(
             "inSR": 3857,
             "spatialRel": "esriSpatialRelIntersects",
         }
+    # The address can have parameters of its own, such as a token.
+    place = urllib.parse.urlsplit(address)
+    items = place._replace(path=f"{place.path}/query").geturl()
     path = _folder(context) / "features.geojson"
     size = layer.get("maxRecordCount")
     page = min(_PAGE, size) if isinstance(size, int) and size > 0 else _PAGE
@@ -120,7 +123,7 @@ def import_from_arcgis_service(
             parts = {"resultRecordCount": min(page, maximum_features - received)}
             if paging:
                 parts["resultOffset"] = received
-            document = _ask(client, with_query(f"{address}/query", **query, **parts))
+            document = _ask(client, with_query(items, **query, **parts))
             if document == before:
                 context.log("The service sends the same features again", "warning")
                 break

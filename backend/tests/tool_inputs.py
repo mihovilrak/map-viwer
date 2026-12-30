@@ -37,6 +37,7 @@ from photo_files import Position, photo
 from psycopg import sql
 from rasterio import Affine
 from rasterio.crs import CRS  # ty: ignore[import-not-found]
+from rasterio.io import MemoryFile
 from shift_grid_files import ntv2
 from web_server import WebServer
 
@@ -748,6 +749,10 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "import_dxf": {"crs": SRID},
     "import_from_url": {"url": "/towns.geojson"},
     "import_from_ogc_api": {"url": "/ogc", "collection": "towns"},
+    "import_from_arcgis_service": {"url": "/x/FeatureServer/0"},
+    "import_from_wms": {"url": "/wms", "layer_name": "roads", "width": 200},
+    "import_from_wmts": {"url": "/tiles/{{z}}/{{x}}/{{y}}.png", "width": 200},
+    "import_from_wcs": {"url": "/wcs", "coverage": "dem"},
     "import_from_wfs": {"url": "/wfs", "layer_name": "towns"},
     "split_samples_by_area": {"size": 100, "parts": 2},
     "encode_categories": {"fields": "{grp:q}, {flag:q}"},
@@ -1118,6 +1123,11 @@ NO_EFFECT: dict[tuple[str, str], str] = {
     ("find_projection", "limit"): "few systems fit",
     ("import_from_ogc_api", "extent"): "the test server ignores it",
     ("import_from_wfs", "extent"): "the test server ignores it",
+    ("import_from_arcgis_service", "extent"): "the test server ignores it",
+    ("import_from_arcgis_service", "layer_name"): "the address names the layer",
+    ("import_from_wmts", "layer_name"): "the address has no layers",
+    ("import_from_wcs", "extent"): "the test server ignores it",
+    ("import_from_wcs", "width"): "the test server ignores it",
     ("check_polygon_coverage", "gap_width"): "there is no gap",
     **dict.fromkeys(
         (
@@ -1873,7 +1883,27 @@ class Data:
                 json.dumps({"id": "towns", "title": "Towns"}).encode()
             ),
             "/ogc/collections/towns/items": towns,
+            "/x/FeatureServer/0": Answer(ARCGIS.encode()),
+            "/x/FeatureServer/0/query": towns,
         }
+        self.site.routes["/wms"] = lambda query: (
+            Answer(WMS.encode(), "text/xml")
+            if query.get("request", "").lower() == "getcapabilities"
+            else Answer(_picture(int(query["width"]), int(query["height"])))
+        )
+        self.site.routes |= {
+            f"/tiles/{z}/{x}/{y}.png": Answer(_picture(256, 256))
+            for z in range(3)
+            for x in range(2**z)
+            for y in range(2**z)
+        }
+        self.site.routes["/wcs"] = lambda query: (
+            Answer(WCS.encode(), "text/xml")
+            if query.get("request", "").lower() == "getcapabilities"
+            else Answer(COVERAGE.encode(), "text/xml")
+            if query.get("request", "").lower() == "describecoverage"
+            else Answer(self.raster("heights").path.read_bytes(), "image/tiff")
+        )
         self.site.routes["/wfs"] = lambda query: (
             Answer(CAPABILITIES.encode(), "text/xml")
             if query.get("request", "").lower() == "getcapabilities"
@@ -1919,6 +1949,43 @@ TOWNS = json.dumps(
         ],
     }
 )
+
+ARCGIS = json.dumps(
+    {
+        "name": "Towns",
+        "geometryType": "esriGeometryPoint",
+        "objectIdField": "id",
+        "supportedQueryFormats": "JSON, geoJSON",
+        "advancedQueryCapabilities": {"supportsPagination": True},
+    }
+)
+WMS = """<WMS_Capabilities version="1.3.0" xmlns="http://www.opengis.net/wms">
+<Capability><Layer><Name>roads</Name><Title>Roads</Title><CRS>EPSG:3857</CRS>
+<CRS>EPSG:4326</CRS><CRS>EPSG:32633</CRS><EX_GeographicBoundingBox>
+<westBoundLongitude>13</westBoundLongitude><eastBoundLongitude>20</eastBoundLongitude>
+<southBoundLatitude>42</southBoundLatitude><northBoundLatitude>47</northBoundLatitude>
+</EX_GeographicBoundingBox></Layer></Capability></WMS_Capabilities>"""
+WCS = """<Capabilities version="2.0.1" xmlns="http://www.opengis.net/wcs/2.0"><Contents>
+<CoverageSummary><CoverageId>dem</CoverageId></CoverageSummary></Contents>
+</Capabilities>"""
+COVERAGE = """<CoverageDescriptions><CoverageDescription><boundedBy>
+<Envelope srsName="EPSG:3765" axisLabels="E N"><lowerCorner>400000 4900000</lowerCorner>
+<upperCorner>600000 5100000</upperCorner></Envelope></boundedBy></CoverageDescription>
+</CoverageDescriptions>"""
+
+
+def _picture(width: int, height: int) -> bytes:
+    """Return a picture with some colours as PNG."""
+    cells = np.zeros((3, height, width), "uint8")
+    cells[0] = np.arange(width) % 256
+    cells[1] = np.arange(height)[:, None] % 256
+    with warnings.catch_warnings(action="ignore"), MemoryFile() as memory:
+        with memory.open(
+            driver="PNG", width=width, height=height, count=3, dtype="uint8"
+        ) as file:
+            file.write(cells)
+        return memory.read()
+
 
 CAPABILITIES = """<?xml version="1.0"?>
 <wfs:WFS_Capabilities version="2.0.0" xmlns:wfs="http://www.opengis.net/wfs/2.0"

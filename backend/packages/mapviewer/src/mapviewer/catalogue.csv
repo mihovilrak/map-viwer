@@ -1029,10 +1029,10 @@ import_gpx,Import GPX,"Import, export and web",Import,ogr,ogr2ogr,file,vector,ne
 import_openstreetmap_file,Import OpenStreetMap file,"Import, export and web",Import,ogr,ogr2ogr,file,vector,new|export,1,"Points, lines and areas from PBF"
 import_from_wfs,Import from WFS,"Import, export and web",Import,ogr,ogr2ogr,none,vector,new|export,1,Features from a map service
 import_from_ogc_api,Import from OGC API,"Import, export and web",Import,ogr,ogr2ogr,none,vector,new|export,1,Features from a modern service
-import_from_arcgis_service,Import from ArcGIS service,"Import, export and web",Import,ogr,ogr2ogr,url,vector,new|export,2,Features from a feature server
-import_from_wms,Import from WMS,"Import, export and web",Import,gdal,gdal_translate,url,raster,new|export,2,Image of a map service
-import_from_wmts,Import from WMTS,"Import, export and web",Import,gdal,gdal_translate,url,raster,new|export,2,Image from map tiles
-import_from_wcs,Import from WCS,"Import, export and web",Import,gdal,gdal_translate,url,raster,new|export,3,Raster data from a service
+import_from_arcgis_service,Import from ArcGIS service,"Import, export and web",Import,ogr,ogr2ogr,none,vector,new|export,2,Features from a feature server
+import_from_wms,Import from WMS,"Import, export and web",Import,rasterio,rasterio.open,none,raster,new|export,2,Image of a map service
+import_from_wmts,Import from WMTS,"Import, export and web",Import,rasterio,rasterio.open,none,raster,new|export,2,"Image from map tiles, also {z}/{x}/{y}"
+import_from_wcs,Import from WCS,"Import, export and web",Import,gdal,gdal_translate,none,raster,new|export,3,Raster data from a service
 import_from_url,Import from URL,"Import, export and web",Import,ogr,ogr2ogr,none,vector,new|export,1,A file on the web
 import_citygml,Import CityGML,"Import, export and web",Import,ogr,ogr2ogr,file,vector,new|export,3,3D city models
 import_raster_file,Import raster file,"Import, export and web",Import,gdal,gdal_translate,file,raster,new|export,1,GeoTIFF and other images
