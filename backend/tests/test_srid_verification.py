@@ -225,8 +225,8 @@ def test_features_with_unknown_heights_stay_on_the_map(
         with pg_pool.connection() as conn:
             rows = conn.execute(
                 sql.SQL(
-                    "SELECT ST_AsText(geom), ST_X(ST_Transform(ST_Centroid(geom), 3857))"
-                    " FROM {} ORDER BY fid"
+                    "SELECT ST_AsText(geom),"
+                    " ST_X(ST_Transform(ST_Centroid(geom), 3857)) FROM {} ORDER BY fid"
                 ).format(name)
             ).fetchall()
     finally:
