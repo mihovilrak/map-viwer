@@ -1001,11 +1001,11 @@ check_planar,Check planar,3D,Solids and surfaces,numpy,numpy.linalg.svd,vector,v
 3d_distance,3D distance,3D,3D geometry,postgis,ST_3DDistance,vector|vector,table,new|export,2,Distance including height
 3d_shortest_line,3D shortest line,3D,3D geometry,postgis,ST_3DShortestLine,vector|vector,vector,new|export,3,Shortest connection in space
 3d_within_distance,3D within distance,3D,3D geometry,postgis,ST_3DDWithin,vector|vector,vector,new|export,3,Features close in space
-rotate_in_3d,Rotate in 3D,3D,3D geometry,postgis,ST_RotateX|ST_RotateY|ST_RotateZ,vector,vector,new|in_place|export,3,Rotation around an axis
-3d_centroid,3D centroid,3D,3D geometry,postgis,ST_3DCentroid,vector,vector,new|export,3,Centre in space
-3d_line_interpolation,3D line interpolation,3D,3D geometry,postgis,ST_3DLineInterpolatePoint,vector,vector,new|export,3,Point along a 3D line
-drape_on_triangles,Drape on triangles,3D,3D geometry,postgis,ST_Drape,vector|vector,vector,new|export,3,Heights from a triangulated surface
-building_heights_from_rasters,Building heights from rasters,3D,3D geometry,numpy,numpy.bincount,vector|raster,vector,new|in_place|export,1,Roof minus ground height
+rotate_in_3d,Rotate in 3D,3D,3D geometry,postgis,ST_Affine,vector,vector,new|in_place|export,3,Rotation around an axis
+3d_centroid,3D centroid,3D,3D geometry,numpy,numpy.linalg.det,vector,vector,new|export,3,Centre in space
+3d_line_interpolation,3D line interpolation,3D,3D geometry,numpy,numpy.interp,vector,vector,new|export,3,Point along a 3D line
+drape_on_triangles,Drape on triangles,3D,3D geometry,numpy,ST_TriangulatePolygon|numpy.interp,vector|vector,vector,new|export,3,Heights from a triangulated surface
+building_heights_from_rasters,Building heights from rasters,3D,3D geometry,numpy,numpy.percentile,vector|raster|raster,vector,new|in_place|export,1,Roof minus ground height
 export_3d_model,Export 3D model,3D,3D geometry,postgis,ST_AsX3D,vector,file,export,3,X3D file for viewers
 reproject_vector,Reproject vector,Projections,Coordinate systems,postgis,ST_Transform,vector,vector,new|in_place|export,1,Converts a layer to another system
 assign_vector_projection,Assign vector projection,Projections,Coordinate systems,postgis,ST_SetSRID,vector,vector,new|in_place|export,1,Corrects a wrong system

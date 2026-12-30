@@ -721,6 +721,10 @@ SETTINGS: dict[str, dict[str, Any]] = {
         "minutes": 60,
     },
     "flood_depth": {"level": 160},
+    "3d_within_distance": {"distance": 60},
+    "3d_distance": {"maximum_distance": 500},
+    "3d_shortest_line": {"maximum_distance": 500},
+    "drape_on_triangles": {"missing": -5},
 }
 
 PICTURE, DRAWING = {"raster": "picture"}, {"raster": "drawing"}
@@ -870,6 +874,10 @@ INPUTS: dict[str, dict[str, str]] = {
             *("triangulate_surface", "3d_convex_hull", "export_3d_model"),
         )
     },
+    "drape_on_triangles": {"layer": "lines", "triangles": "solids"},
+    "3d_centroid": {"layer": "solids"},
+    "rotate_in_3d": {"layer": "solids"},
+    "3d_line_interpolation": {"layer": "lines"},
 }
 
 PORTS: dict[tuple[str, str], str] = {
@@ -1165,6 +1173,7 @@ UNITS_OF_THE_LAYER: dict[str, str] = {
         ("trace_downstream", "longest_flow_path"),
         "a point is exactly between two cells",
     ),
+    "rotate_in_3d": "east is a little different in another system",
 }
 """Tools that measure differently in a layer in degrees, and why."""
 
