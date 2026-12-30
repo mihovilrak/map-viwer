@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import math
 from collections.abc import Callable, Generator
 
 import numpy as np
@@ -214,3 +215,104 @@ def second_derivatives(
         (north + south - 2 * centre) / (3 * dy * dy),
         (near[-1, 1] + near[1, -1] - near[-1, -1] - near[1, 1]) / (4 * dx * dy),
     )
+
+
+# --- horizons
+
+
+@dataclasses.dataclass(slots=True, frozen=True)
+class Ray:
+    """Steps from a cell in a direction, one row or column at a time.
+
+    Attributes:
+        down: Rows for each step.
+        right: Columns for each step; one of both is 1 or -1.
+        length: Metres for each step.
+        count: Number of steps.
+    """
+
+    down: float
+    right: float
+    length: float
+    count: int
+
+    @classmethod
+    def towards(cls, azimuth: float, distance: float, grid: Grid) -> Ray:
+        """Return the steps to cells up to a distance; at least one.
+
+        Args:
+            azimuth: Direction clockwise from the north of the raster, in radians.
+            distance: Metres.
+            grid: Cells with a size in metres.
+        """
+        dx, dy = grid.size
+        right, down = math.sin(azimuth) / dx, -math.cos(azimuth) / dy
+        length = 1 / max(abs(right), abs(down))
+        most = max(grid.width, grid.height, 2) - 1
+        count = int(min(most, max(1, math.floor(distance / length + 1e-9))))
+        return cls(down * length, right * length, length, count)
+
+
+def horizon(
+    cells: Cells, reach: int, ray: Ray, context: RunContext, *, lowest: bool = False
+) -> Cells:
+    """Return the steepest way up from each cell in a direction, as a tangent.
+
+    Heights between two cells are interpolated.
+
+    Args:
+        cells: Heights with some cells more on each side.
+        reach: How many; not less than the steps of the ray.
+        ray: The direction.
+        context: Stops the work if the run is cancelled.
+        lowest: Return the steepest way down instead.
+
+    Returns:
+        The tangents, without the cells more: below 0 if the ground falls, and infinite
+        where no height was found.
+    """
+    centre = cells[reach : cells.shape[0] - reach, reach : cells.shape[1] - reach]
+    pick = np.fmin if lowest else np.fmax
+    result = np.full(centre.shape, np.inf if lowest else -np.inf)
+
+    def shifted(down: int, right: int) -> Cells:
+        top, left = reach + down, reach + right
+        return cells[top : top + centre.shape[0], left : left + centre.shape[1]]
+
+    along_rows = abs(ray.down) >= abs(ray.right)
+    for step in range(1, ray.count + 1):
+        if step % 32 == 0:
+            context.check_cancelled()
+        whole = round(step * (ray.down if along_rows else ray.right))
+        other = step * (ray.right if along_rows else ray.down)
+        first = math.floor(other + 1e-9)
+        share = other - first
+        near = shifted(whole, first) if along_rows else shifted(first, whole)
+        if share > 1e-9:
+            next_to = (
+                shifted(whole, first + 1) if along_rows else shifted(first + 1, whole)
+            )
+            mixed = near + (next_to - near) * share
+            missing = np.isnan(mixed)
+            if missing.any():
+                mixed[missing] = np.fmax(near, next_to)[missing]
+            near = mixed
+        pick(result, (near - centre) / (ray.length * step), out=result)
+    return result
+
+
+MOST_WORK = 20_000_000_000
+"""Most cells to look at, all together: about ten minutes."""
+
+
+def check_work(cells: float) -> None:
+    """Refuse to start what would take too long.
+
+    Raises:
+        ToolError: If too many cells have to be looked at.
+    """
+    if cells > MOST_WORK:
+        raise ToolError(
+            "This would take too long: choose a shorter distance, or give the raster"
+            " larger cells first"
+        )

@@ -688,6 +688,14 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "change_detection_difference": {"limit": 0.5},
     "peaks_and_pits": {"radius": 2, "at_edge": True},
     "filter_terrain_model": {"slope": 8},
+    "cast_shadows": {"date": "2026-01-15", "time": "15:15"},
+    "horizon_angle": {"direction": 300},
+    "hours_of_sunlight": {"date": "2026-01-15", "minutes": 60},
+    "solar_radiation": {
+        "date": "2026-01-15",
+        "end_date": "2026-02-20",
+        "minutes": 60,
+    },
 }
 
 PICTURE, DRAWING = {"raster": "picture"}, {"raster": "drawing"}

@@ -698,12 +698,12 @@ cumulative_viewshed,Cumulative viewshed,Terrain and hydrology,Visibility and lig
 line_of_sight,Line of sight,Terrain and hydrology,Visibility and light,scipy,scipy.ndimage.map_coordinates,vector|raster,vector,new|export,1,Visible and hidden parts of a line
 intervisibility,Intervisibility,Terrain and hydrology,Visibility and light,scipy,scipy.ndimage.map_coordinates,vector|vector|raster,vector,new|export,2,Which points see each other
 visible_area_in_2d,Visible area in 2D,Terrain and hydrology,Visibility and light,sfcgal,CG_Visibility,vector|vector,vector,new|export,2,View limited by walls or buildings
-horizon_angle,Horizon angle,Terrain and hydrology,Visibility and light,numpy,numpy.arctan2,raster,raster,new|export,3,Skyline height in a direction
-sky_view_factor,Sky view factor,Terrain and hydrology,Visibility and light,numpy,numpy.arctan2,raster,raster,new|export,3,Share of visible sky
-terrain_openness,Terrain openness,Terrain and hydrology,Visibility and light,numpy,numpy.arctan2,raster,raster,new|export,3,Exposure above or below the surface
-cast_shadows,Cast shadows,Terrain and hydrology,Visibility and light,numpy,numpy.roll,raster,raster,new|export,2,Shadow for a date and time
-solar_radiation,Solar radiation,Terrain and hydrology,Visibility and light,numpy,numpy.trapezoid,raster,raster,new|export,2,Potential sunlight per day or year
-hours_of_sunlight,Hours of sunlight,Terrain and hydrology,Visibility and light,numpy,numpy.trapezoid,raster,raster,new|export,3,Direct light on a date
+horizon_angle,Horizon angle,Terrain and hydrology,Visibility and light,numpy,numpy.fmax|numpy.arctan,raster,raster,new|export,3,Skyline height in a direction
+sky_view_factor,Sky view factor,Terrain and hydrology,Visibility and light,numpy,numpy.fmax|numpy.sqrt,raster,raster,new|export,3,Share of visible sky
+terrain_openness,Terrain openness,Terrain and hydrology,Visibility and light,numpy,numpy.fmax|numpy.arctan,raster,raster,new|export,3,Exposure above or below the surface
+cast_shadows,Cast shadows,Terrain and hydrology,Visibility and light,numpy,numpy.fmax,raster,raster,new|export,2,Shadow for a date and time
+solar_radiation,Solar radiation,Terrain and hydrology,Visibility and light,numpy,numpy.fmax|numpy.sqrt,raster,raster,new|export,2,Potential sunlight per day or year
+hours_of_sunlight,Hours of sunlight,Terrain and hydrology,Visibility and light,numpy,numpy.fmax,raster,raster,new|export,3,Direct light on a date
 fill_sinks,Fill sinks,Terrain and hydrology,Hydrology,python,heapq,raster,raster,new|export,1,Removes pits before flow analysis
 breach_depressions,Breach depressions,Terrain and hydrology,Hydrology,python,heapq,raster,raster,new|export,2,Cuts channels through barriers
 identify_sinks,Identify sinks,Terrain and hydrology,Hydrology,scipy,scipy.ndimage.label,raster,raster,new|export,2,Pits with depth and area

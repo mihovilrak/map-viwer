@@ -35,6 +35,7 @@ from mapviewer.library._raster_math import (
 from mapviewer.library._terrain import (
     LEVEL,
     around,
+    check_work,
     gradient,
     open_heights,
     second_derivatives,
@@ -574,23 +575,6 @@ def geomorphons(
         )
     log_classes(context, FORMS, stored)
     return result
-
-
-MOST_WORK = 20_000_000_000
-"""Most cells to look at, all together: about ten minutes."""
-
-
-def check_work(cells: float) -> None:
-    """Refuse to start what would take too long.
-
-    Raises:
-        ToolError: If too many cells have to be looked at.
-    """
-    if cells > MOST_WORK:
-        raise ToolError(
-            "This would take too long: choose a shorter distance, or give the raster"
-            " larger cells first"
-        )
 
 
 # --- images

@@ -21,7 +21,7 @@ from image_files import (
     same,
 )
 from mapviewer import RunContext, ToolError, library, tools
-from mapviewer.library import terrain_shape
+from mapviewer.library import _raster, _terrain, terrain_shape
 from mapviewer.library._raster_math import footprint
 from mapviewer.library._terrain import around
 from mapviewer.library.terrain_shape import FORM_TABLE, FORMS
@@ -86,8 +86,6 @@ def test_blocks_do_not_show(
     """Small blocks give the same as the whole raster at once."""
     raster = make(rough(), "float64")
     whole = bands(tools[id_](raster, **settings, context=run))
-    from mapviewer.library import _raster, _terrain
-
     write = _raster.write
 
     def in_blocks(*args: Any, **options: Any) -> Any:
@@ -464,7 +462,7 @@ def test_landform_settings(make: Maker, run: RunContext) -> None:
 def test_landforms_refuse_too_much_work(
     make: Maker, run: RunContext, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(terrain_shape, "MOST_WORK", 1000)
+    monkeypatch.setattr(_terrain, "MOST_WORK", 1000)
     with pytest.raises(ToolError, match="too long"):
         tools.geomorphons(make(rough()), context=run)
     with pytest.raises(ToolError, match="too long"):
