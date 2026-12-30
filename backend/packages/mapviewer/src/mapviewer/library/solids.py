@@ -17,6 +17,7 @@ from mapviewer.errors import ToolError
 from mapviewer.library import _relations as r
 from mapviewer.library import _solids as solids
 from mapviewer.library._raster import Field, store_shapes
+from mapviewer.library._roofs import hipped_roof, without_needless
 from mapviewer.library._shapes import (
     POLYGONS,
     RESULT,
@@ -25,6 +26,7 @@ from mapviewer.library._shapes import (
     numeric_field,
     transformed,
 )
+from mapviewer.library._solid_overlay import healed
 from mapviewer.library._solids import Body, Face, Points
 from mapviewer.postgis import Workspace
 from mapviewer.tools import Param, Port, tools
@@ -39,44 +41,46 @@ SOLIDS = Port(
 
 # --- making solids
 
+EXTRUDE = (
+    Param(
+        "height",
+        "number",
+        10,
+        minimum=-1e6,
+        maximum=1e6,
+        help="Height of the blocks in metres, if there is no field for it; below 0"
+        " they go down",
+    ),
+    Param(
+        "height_field",
+        "field",
+        None,
+        help="Field with the height of each block in metres",
+    ),
+    Param(
+        "base",
+        "number",
+        None,
+        minimum=-1e6,
+        maximum=1e6,
+        help="Height above sea at which blocks begin, in metres; the lowest height"
+        " of each polygon if empty, or 0 if it has none",
+    ),
+    Param(
+        "base_field",
+        "field",
+        None,
+        help="Field with the height at which each block begins",
+    ),
+)
+
 
 @tools.tool(
     "extrude",
     "Extrude",
     inputs=[POLYGONS],
     outputs=[RESULT],
-    params=[
-        Param(
-            "height",
-            "number",
-            10,
-            minimum=-1e6,
-            maximum=1e6,
-            help="Height of the blocks in metres, if there is no field for it; below 0"
-            " they go down",
-        ),
-        Param(
-            "height_field",
-            "field",
-            None,
-            help="Field with the height of each block in metres",
-        ),
-        Param(
-            "base",
-            "number",
-            None,
-            minimum=-1e6,
-            maximum=1e6,
-            help="Height above sea at which blocks begin, in metres; the lowest height"
-            " of each polygon if empty, or 0 if it has none",
-        ),
-        Param(
-            "base_field",
-            "field",
-            None,
-            help="Field with the height at which each block begins",
-        ),
-    ],
+    params=[*EXTRUDE],
 )
 def extrude(
     context: RunContext,
@@ -96,7 +100,36 @@ def extrude(
     Polygons without a height, or with 0, are left out. The parts of a multi polygon
     get blocks of their own.
     """
+    return _extruded(
+        context,
+        layer,
+        (height, height_field, base, base_field),
+        lambda face, low, high: (block(face, min(low, high), max(low, high)), None),
+        "blocks",
+    )
+
+
+def _extruded(
+    context: RunContext,
+    layer: Vector,
+    settings: tuple[float, str | None, float | None, str | None],
+    build: Callable[[Face, float, float], tuple[list[Face], float | None]],
+    name: str,
+    fields: Sequence[Field] = (),
+) -> Vector:
+    """Build a solid on each polygon.
+
+    Args:
+        context: The run.
+        layer: The polygons.
+        settings: The settings in :data:`EXTRUDE`.
+        build: Gets a polygon, and where the walls begin and end. Returns the faces of
+            the solid, and a number for the new field.
+        name: Put after the name of the layer.
+        fields: The new field, if there is one; it gets the largest number of all parts.
+    """
     ws = Workspace.of(context)
+    height, height_field, base, base_field = settings
     metric = metric_of(context, layer)
     clean = r.aligned(ws, context, layer, metric, valid=True, only=r.POLYGONS)
     heights = _numbers(ws, layer, height_field)
@@ -113,24 +146,107 @@ def extrude(
                 low = bases.get(body.fid)
             elif low is None and body.faces:
                 low = min(float(ring[:, 2].min()) for f in body.faces for ring in f)
-            if not high or low is None or not body.faces:
+            if not high or low is None or not body.faces or (fields and high < 0):
                 left += 1
                 continue
-            faces = [
-                wall
-                for face in body.faces
-                for wall in block(face, min(low, low + high), max(low, low + high))
-            ]
-            yield solids.multipolygon(faces), body.fid
+            faces: list[Face] = []
+            values = []
+            for face in body.faces:
+                walls, value = build(face, low, low + high)
+                faces += walls
+                values.append(value)
+            row = solids.multipolygon(faces), body.fid
+            yield (*row, max(v or 0.0 for v in values)) if fields else row
 
     try:
-        result = solids.replace_shapes(context, layer, metric, [], rows(), "blocks")
+        result = solids.replace_shapes(context, layer, metric, fields, rows(), name)
     except ToolError:
         if left:
             raise ToolError("No polygon has a height above or below 0") from None
         raise
     if left:
         context.log(f"{left} polygons without a height were left out", "warning")
+    return result
+
+
+@tools.tool(
+    "extrude_with_roof",
+    "Extrude with roof",
+    inputs=[POLYGONS],
+    outputs=[RESULT],
+    params=[
+        *EXTRUDE,
+        Param(
+            "slope",
+            "number",
+            35,
+            minimum=1,
+            maximum=80,
+            help="Slope of the roof in degrees, the same on all sides",
+        ),
+    ],
+)
+def extrude_with_roof(
+    context: RunContext,
+    layer: Vector,
+    height: float,
+    height_field: str | None,
+    base: float | None,
+    base_field: str | None,
+    slope: float,
+) -> Vector:
+    """Turn outlines of buildings into solids with hipped roofs.
+
+    The roof begins on top of the walls and has the same slope on all sides, so its
+    ridges are in the middle between them, also for buildings with several wings or a
+    yard. The height is that of the walls. ``roof_height`` is how much higher the ridge
+    is, in metres.
+
+    The result is a closed solid as from "Extrude". Polygons without a height above 0
+    are left out. If the ridges of an outline cannot be found, it gets a flat roof, and
+    the log says so. Real roofs often have gables or other slopes; this is a guess from
+    the outline.
+    """
+    rise = math.tan(math.radians(slope))
+    failed = 0
+
+    def build(face: Face, low: float, high: float) -> tuple[list[Face], float]:
+        nonlocal failed
+        rings = []
+        for ring in face:
+            corners = without_needless(ring[:-1, :2])
+            if len(corners) < 3:
+                return block(face, low, high), 0.0
+            flat = np.concatenate([corners, corners[:1]])
+            rings.append(np.column_stack([flat, np.zeros(len(flat))]))
+        faces = block(rings, low, high)
+        # Small numbers are more exact.
+        origin = faces[1][0][0][:2]
+        sides = hipped_roof([ring[:, :2] - origin for ring in faces[1]])
+        if sides is not None:
+            roof = [
+                [np.column_stack([side[:, :2] + origin, high + side[:, 2] * rise])]
+                for side in sides
+            ]
+            found = healed([faces[0], *roof, *faces[2:]], 1e-5)
+            if not solids.open_edges(found):
+                return found, rise * max(float(side[:, 2].max()) for side in sides)
+        failed += 1
+        return faces, 0.0
+
+    result = _extruded(
+        context,
+        layer,
+        (height, height_field, base, base_field),
+        build,
+        "buildings",
+        [("roof_height", "double precision")],
+    )
+    if failed:
+        context.log(
+            f"{failed} outlines are too complicated for a roof and got a flat one",
+            "warning",
+        )
     return result
 
 

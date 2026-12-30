@@ -178,7 +178,7 @@ def _combined(
         if kind == "difference" and number == 1:
             faces = [[ring[::-1] for ring in face] for face in faces]
         chosen += faces
-    return _with_corners(_snapped(chosen, exact.join), exact.join)
+    return healed(chosen, exact.join)
 
 
 @dataclasses.dataclass(slots=True, frozen=True)
@@ -370,6 +370,16 @@ def _joined(ws: Workspace, own: Solid, wanted: dict[int, list[_Piece]]) -> list[
             face = [ring[::-1] for ring in face]
         faces.append(solids.directed(face))
     return faces
+
+
+def healed(faces: Sequence[Face], join: float) -> list[Face]:
+    """Give faces that meet exactly the same corners.
+
+    Args:
+        faces: The faces.
+        join: Corners that are closer than this many metres are the same.
+    """
+    return _with_corners(_snapped(faces, join), join)
 
 
 def _snapped(faces: Sequence[Face], join: float) -> list[Face]:

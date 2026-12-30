@@ -988,7 +988,7 @@ point_cloud_profile,Point cloud profile,Point clouds,Derive,numpy,numpy.dot,poin
 compare_point_clouds,Compare point clouds,Point clouds,Derive,scipy,scipy.spatial.cKDTree,point_cloud|point_cloud,point_cloud,new|export,2,Distance between two surveys
 building_footprints_from_points,Building footprints from points,Point clouds,Derive,postgis,ST_ConcaveHull,point_cloud,vector,new|export,3,Outlines of roof points
 extrude,Extrude,3D,Solids and surfaces,numpy,numpy.cross|ST_GeomFromGeoJSON,vector,vector,new|export,1,Polygons to blocks by height
-extrude_with_roof,Extrude with roof,3D,Solids and surfaces,sfcgal,CG_ExtrudeStraightSkeleton,vector,vector,new|export,2,Building with a hipped roof
+extrude_with_roof,Extrude with roof,3D,Solids and surfaces,numpy,numpy.cross|ST_GeomFromGeoJSON,vector,vector,new|export,2,Building with a hipped roof
 triangulate_surface,Triangulate surface,3D,Solids and surfaces,postgis,ST_TriangulatePolygon|numpy.cross,vector,vector,new|export,2,Surface as triangles
 3d_area,3D area,3D,Solids and surfaces,postgis,ST_TriangulatePolygon|numpy.cross,vector,vector,new|in_place|export,2,Area of sloped surfaces
 volume,Volume,3D,Solids and surfaces,numpy,numpy.cross,vector,vector,new|in_place|export,2,Volume of closed solids
