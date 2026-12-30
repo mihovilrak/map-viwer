@@ -37,6 +37,7 @@ from photo_files import Position, photo
 from psycopg import sql
 from rasterio import Affine
 from rasterio.crs import CRS  # ty: ignore[import-not-found]
+from shift_grid_files import ntv2
 from web_server import WebServer
 
 SRID = 3765
@@ -532,6 +533,11 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "change_data_type": {"type": "whole numbers, 8 bit (0 to 255)"},
     "find_projection": {"longitude": 16.5, "latitude": 45.1},
     "reproject_vector": {"crs": 32633},
+    "transform_with_pipeline": {"crs": 32633},
+    "grid_shift_transformation": {"crs": 32633},
+    "fit_coordinates_to_control_points": {"to_x_field": "{x2}", "to_y_field": "{y}"},
+    "projection_details": {"crs": 3765},
+    "scale_distortion_raster": {"crs": 32633, "cells": 20},
     "assign_vector_projection": {"crs": 32633},
     "reproject_raster": {"crs": 32633},
     "assign_raster_projection": {"crs": 32633},
@@ -792,6 +798,8 @@ INPUTS: dict[str, dict[str, str]] = {
     "3d_length": {"layer": "lines:z"},
     "3d_perimeter": {"layer": "polygons:z"},
     "shift_longitude": {"layer": "polygons:degrees"},
+    "split_at_antimeridian": {"layer": "polygons:degrees"},
+    "grid_shift_transformation": {"grid": "shifts.gsb"},
     "orthogonalize": {"layer": "lines"},
     "polygon_centerlines": {"layer": "strips"},
     "coverage_edges": {"layer": "coverage"},
@@ -1188,6 +1196,8 @@ to show what they do."""
 
 UNITS_OF_THE_LAYER: dict[str, str] = {
     **dict.fromkeys(("find_projection", "best_local_projection"), "lists systems"),
+    "transform_with_pipeline": "gives the coordinates of another system",
+    "grid_shift_transformation": "gives the coordinates of another system",
     "assign_vector_projection": "gives the coordinates another meaning",
     "swap_x_and_y": "swaps other coordinates",
     "feature_extent_fields": "writes the coordinates of the layer",
@@ -1232,6 +1242,7 @@ UNITS_OF_THE_LAYER: dict[str, str] = {
 
 SLOW: dict[tuple[str, str], tuple[float, float]] = {
     ("find_projection", "within"): (0, 100),
+    ("scale_distortion_raster", "cells"): (2, 300),
     ("split_into_equal_areas", "area"): (200, 1e308),
     ("random_points_in_extent", "count"): (1, 10_000),
     ("rectangular_grid", "width"): (2, 1e308),
@@ -1801,6 +1812,8 @@ class Data:
                 ) as target,
             ):
                 target.write(cells)
+        elif name.endswith(".gsb"):
+            return ntv2(path)
         elif name == "heights.tif":
             path.write_bytes(self.raster("heights").path.read_bytes())
         elif name == "chips.zip":
