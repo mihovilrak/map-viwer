@@ -878,6 +878,8 @@ INPUTS: dict[str, dict[str, str]] = {
     "3d_centroid": {"layer": "solids"},
     "rotate_in_3d": {"layer": "solids"},
     "3d_line_interpolation": {"layer": "lines"},
+    "linear_directional_mean": {"layer": "lines"},
+    "directional_histogram": {"layer": "lines"},
 }
 
 PORTS: dict[tuple[str, str], str] = {

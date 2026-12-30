@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import dataclasses
 import math
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from typing import Any, LiteralString
 
 import numpy as np
@@ -181,6 +181,44 @@ def find(
         ToolError: If there are too few features or too many pairs, all values
             are the same, or the neighbours could never make a difference.
     """
+    ws = Workspace.of(context)
+    return find_by(
+        context,
+        layer,
+        lambda source: numeric_field(ws, source, "t", field),
+        neighbourhood,
+        neighbours,
+        distance,
+        varied=field,
+    )
+
+
+def find_by(
+    context: RunContext,
+    layer: Vector,
+    value_of: Callable[[Vector], sql.Composable],
+    neighbourhood: str,
+    neighbours: int,
+    distance: float | None,
+    *,
+    varied: str | None = None,
+    everyone: bool = False,
+) -> Neighbours:
+    """Find the neighbours of each feature that has some number.
+
+    Args:
+        context: Context of the run.
+        layer: The layer.
+        value_of: Returns the number in SQL; gets the layer, whose alias is ``t``.
+        neighbourhood: The settings in :data:`NEIGHBOUR_PARAMS`.
+        neighbours: As above.
+        distance: As above.
+        varied: Name of a field whose values must not all be the same.
+        everyone: Whether all features may be neighbours of all others.
+
+    Raises:
+        ToolError: As :func:`find`.
+    """
     if neighbourhood == WITHIN and distance is None:
         raise ToolError('distance: a value is needed for "within distance"')
     ws = Workspace.of(context)
@@ -188,7 +226,7 @@ def find(
     polygons = neighbourhood in (TOUCHING, BORDER)
     if polygons:
         source = r.aligned(ws, context, layer, layer.srid, valid=True, only=r.POLYGONS)
-    value = numeric_field(ws, source, "t", field)
+    value = value_of(source)
     copy = places(ws, source, layer.srid, value, centres=not polygons)
     rows = r.fetch(
         ws,
@@ -207,12 +245,11 @@ def find(
             f"At least {MIN_FEATURES} features with a value and a geometry are needed"
         )
     values = np.array([row[1] for row in rows], float)
-    if values.min() == values.max():
-        raise ToolError(f'All values of "{field}" are the same')
-
+    if varied is not None and values.min() == values.max():
+        raise ToolError(f'All values of "{varied}" are the same')
     pairs = _pairs(context, ws, copy, len(rows), neighbourhood, neighbours, distance)
     counts = np.bincount(pairs[:, 0], minlength=len(rows)).astype(float)
-    _check(context, counts)
+    _check(context, counts, everyone)
     return Neighbours(
         [row[0] for row in rows], values, pairs[:, 0], pairs[:, 1], counts
     )
@@ -314,7 +351,7 @@ def _too_many(advice: str) -> str:
     )
 
 
-def _check(context: RunContext, counts: Numbers) -> None:
+def _check(context: RunContext, counts: Numbers, everyone: bool) -> None:
     """Describe the neighbours in the log, and stop if they are of no use."""
     alone = int((counts == 0).sum())
     if alone == len(counts):
@@ -322,7 +359,7 @@ def _check(context: RunContext, counts: Numbers) -> None:
             "No feature has neighbours; choose a longer distance or another"
             " neighbourhood"
         )
-    if counts.min() == len(counts) - 1:
+    if counts.min() == len(counts) - 1 and not everyone:
         raise ToolError(
             "Every feature is a neighbour of all others, so there is nothing to"
             " compare; choose fewer neighbours or a shorter distance"

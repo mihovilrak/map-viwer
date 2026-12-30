@@ -271,12 +271,12 @@ sobol_points,Sobol points,Vector creation and sampling,Sampling,scipy,scipy.stat
 transect_sampling_points,Transect sampling points,Vector creation and sampling,Sampling,postgis,ST_LineInterpolatePoints,vector,vector,new|export,2,Points along random transects
 dot_density,Dot density,Vector creation and sampling,Sampling,postgis,ST_GeneratePoints,vector,vector,new|export,2,Dots for amounts stored in polygons
 mean_centre,Mean centre,Spatial statistics,Distribution,postgis,ST_Centroid|ST_MakePoint,vector,vector,new|export,1,"Average location, optionally weighted"
-median_centre,Median centre,Spatial statistics,Distribution,postgis,ST_GeometricMedian,vector,vector,new|export,2,Location with the least total distance
-central_feature,Central feature,Spatial statistics,Distribution,postgis,ST_Distance,vector,vector,new|export,2,Feature closest to all others
-standard_distance,Standard distance,Spatial statistics,Distribution,numpy,numpy.std,vector,vector,new|export,2,Circle showing spread
+median_centre,Median centre,Spatial statistics,Distribution,numpy,numpy.linalg.norm,vector,vector,new|export,2,Location with the least total distance
+central_feature,Central feature,Spatial statistics,Distribution,numpy,numpy.linalg.norm,vector,vector,new|export,2,Feature closest to all others
+standard_distance,Standard distance,Spatial statistics,Distribution,numpy,numpy.trace,vector,vector,new|export,2,Circle showing spread
 standard_deviational_ellipse,Standard deviational ellipse,Spatial statistics,Distribution,numpy,numpy.linalg.eigh,vector,vector,new|export,2,Ellipse showing spread and direction
 linear_directional_mean,Linear directional mean,Spatial statistics,Distribution,numpy,numpy.arctan2,vector,vector,new|export,3,Average direction of lines
-directional_histogram,Directional histogram,Spatial statistics,Distribution,numpy,numpy.histogram,vector,report,report|export,3,Rose diagram of line directions
+directional_histogram,Directional histogram,Spatial statistics,Distribution,numpy,numpy.arctan2|numpy.add.at,vector,report,report|export,3,Rose diagram of line directions
 nearest_neighbour_analysis,Nearest neighbour analysis,Spatial statistics,Pattern,postgis,ST_Distance|ST_ConvexHull,vector,report,report|export,1,"Clustered, random or dispersed"
 ripleys_k_function,Ripley's K function,Spatial statistics,Pattern,scipy,scipy.spatial.cKDTree,vector,report,report|export,2,Clustering at several distances
 quadrat_count_test,Quadrat count test,Spatial statistics,Pattern,scipy,scipy.stats.chisquare,vector,report,report|export,2,Randomness test with a grid
