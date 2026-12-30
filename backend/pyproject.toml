@@ -18,6 +18,8 @@ dependencies = [
     "scipy>=1.18",
     "scikit-learn>=1.10",
     "opencv-contrib-python-headless>=5.1",
+    "laspy>=2.7",
+    "lazrs>=0.9",
 ]
 
 [dependency-groups]
