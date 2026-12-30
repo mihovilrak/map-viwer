@@ -296,11 +296,11 @@ k_means_clustering,K-means clustering,Spatial statistics,Clustering,postgis,ST_C
 cluster_by_intersection,Cluster by intersection,Spatial statistics,Clustering,postgis,ST_ClusterIntersectingWin,vector,vector,new|in_place|export,2,Groups connected features
 cluster_within_distance,Cluster within distance,Spatial statistics,Clustering,postgis,ST_ClusterWithinWin,vector,vector,new|in_place|export,1,Groups features closer than a distance
 cluster_by_relation,Cluster by relation,Spatial statistics,Clustering,postgis,ST_ClusterRelateWin,vector,vector,new|in_place|export,3,Groups by a DE-9IM pattern
-minimum_spanning_tree,Minimum spanning tree,Spatial statistics,Clustering,postgis,ST_MinimumSpanningTree,vector,vector,new|export,3,Shortest set of links between features
-hierarchical_clustering,Hierarchical clustering,Spatial statistics,Clustering,scipy,scipy.cluster.hierarchy.linkage,vector,vector,new|in_place|export,2,Cluster tree cut at a level
-k_means_on_attributes,K-means on attributes,Spatial statistics,Clustering,scipy,scipy.cluster.vq.kmeans2,vector,vector,new|in_place|export,2,Groups with similar values
+minimum_spanning_tree,Minimum spanning tree,Spatial statistics,Clustering,scipy,scipy.spatial.Delaunay|scipy.sparse.csgraph.minimum_spanning_tree,vector,vector,new|export,3,Shortest set of links between features
+hierarchical_clustering,Hierarchical clustering,Spatial statistics,Clustering,scipy,scipy.cluster.hierarchy.linkage|scipy.cluster.hierarchy.fcluster,vector,vector,new|in_place|export,2,Cluster tree cut at a level
+k_means_on_attributes,K-means on attributes,Spatial statistics,Clustering,sklearn,sklearn.cluster.KMeans,table,table,new|in_place|export,2,Groups with similar values
 space_time_dbscan,Space-time DBSCAN,Spatial statistics,Clustering,scipy,scipy.spatial.cKDTree,vector,vector,new|in_place|export,3,Clusters in space and time
-collect_events,Collect events,Spatial statistics,Clustering,postgresql,GROUP BY,vector,vector,new|export,2,Counts points at the same place
+collect_events,Collect events,Spatial statistics,Clustering,postgis,ST_ClusterWithinWin|ST_Centroid,vector,vector,new|export,2,Counts points at the same place
 ordinary_least_squares,Ordinary least squares,Spatial statistics,Relationships and models,numpy,numpy.linalg.lstsq,vector,vector,new|in_place|export,2,Linear regression with residuals
 geographically_weighted_regression,Geographically weighted regression,Spatial statistics,Relationships and models,numpy,numpy.linalg.lstsq,vector,vector,new|in_place|export,3,Regression that varies in space
 trend_surface,Trend surface,Spatial statistics,Relationships and models,numpy,numpy.linalg.lstsq,vector,raster,new|export,2,Polynomial surface through values

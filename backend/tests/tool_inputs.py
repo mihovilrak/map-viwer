@@ -733,6 +733,9 @@ SETTINGS: dict[str, dict[str, Any]] = {
         )
     },
     "getis_ord_general_g": {"neighbours": 3, "field": "{whole}"},
+    "space_time_dbscan": {"distance": 200, "time_distance": 60, "minimum_features": 2},
+    "hierarchical_clustering": {"clusters": 3},
+    "k_means_on_attributes": {"clusters": 3},
 }
 
 PICTURE, DRAWING = {"raster": "picture"}, {"raster": "drawing"}
@@ -956,6 +959,7 @@ TOGETHER: dict[tuple[str | None, str, Any], dict[str, Any]] = {
             "bivariate_morans_i",
         )
     },
+    ("cluster_by_relation", "relation", "own pattern"): {"pattern": "T********"},
 }
 """Settings that a choice of another setting needs, by tool, setting and value."""
 
@@ -1162,6 +1166,9 @@ NO_EFFECT: dict[tuple[str, str], str] = {
             "bivariate_morans_i",
         )
     },
+    ("cluster_by_relation", "pattern"): "only used with another choice",
+    ("hierarchical_clustering", "fields"): "only used with another choice",
+    ("hierarchical_clustering", "method"): "there are only a few features",
 }
 """Settings that change nothing with the test data, and why. The tests of the tool have
 to show what they do."""
