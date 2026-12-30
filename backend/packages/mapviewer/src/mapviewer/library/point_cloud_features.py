@@ -204,7 +204,7 @@ def coplanar_points(
         small, middle, large = shape.sizes.T
         # Rounding errors must not decide about points that are exactly in a plane.
         small = np.where(small < 1e-9 * large, 0, small)
-        values[part] = (middle > flatness * small) & (roundness * middle > large)
+        values[part] = (middle / flatness > small) & (middle > large / roundness)
 
     data = _each_shape(context, cloud, neighbours, use)
     context.log(f"{int(values.sum()):,} of {count:,} points are coplanar")
@@ -256,7 +256,7 @@ def _others(found: Numbers, part: slice) -> Numbers:
     inputs=[CLOUD],
     outputs=[RESULT],
     params=[
-        Param("radius", "number", 1, minimum=0.0001, help="Metres"),
+        Param("radius", "number", 1, minimum=0.0001, maximum=1e6, help="Metres"),
         Param(
             "unit",
             "choice",

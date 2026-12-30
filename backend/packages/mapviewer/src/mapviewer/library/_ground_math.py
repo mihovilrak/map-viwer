@@ -12,6 +12,7 @@ import numpy as np
 from scipy import ndimage
 from scipy.spatial import cKDTree
 
+from mapviewer.errors import ToolError
 from mapviewer.library._point_math import (
     Numbers,
     Progress,
@@ -27,6 +28,8 @@ from mapviewer.library._point_math import (
 MOST_CELLS = 4_000_000
 """Most cells of the surfaces that the filters use."""
 
+_WIDEST = 200
+"""Largest radius of a window, in cells."""
 _LOW_SLOPE = 5.0
 """Slope of a hole that cannot be real, as in the paper about SMRF: 500 %."""
 
@@ -38,6 +41,22 @@ def _lowest_surface(raster: Raster, heights: Numbers) -> Numbers:
     if deep.any() and not deep.all():
         cells = fill_gaps(np.where(deep, np.nan, cells))
     return cells
+
+
+def _radius(raster: Raster, reach: float) -> int:
+    """Return the radius of the largest window, in cells.
+
+    Raises:
+        ToolError: If this would take too long.
+    """
+    # Larger windows than the raster give the same result.
+    radius = max(1, math.ceil(min(reach, max(raster.rows, raster.columns)) - 1e-9))
+    if radius > _WIDEST:
+        raise ToolError(
+            f"The window is more than {2 * _WIDEST} cells wide; choose a smaller window"
+            " or larger cells"
+        )
+    return radius
 
 
 def smrf(
@@ -65,7 +84,7 @@ def smrf(
     first = _lowest_surface(raster, heights)
     objects = np.isnan(raster.lowest(heights))
     current = first
-    steps = max(1, math.ceil(window / cell - 1e-9))
+    steps = _radius(raster, window / cell)
     for radius in range(1, steps + 1):
         progress(0.9 * radius / steps)
         opened = opening(current, disk(radius))
@@ -112,7 +131,8 @@ def pmf(
     first = _lowest_surface(raster, heights)
     objects = np.isnan(raster.lowest(heights))
     radii = [1]
-    while (2 * radii[-1] + 1) * cell < window:
+    widest = _radius(raster, window / cell / 2)
+    while 2 * radii[-1] + 1 < min(window / cell, 2 * widest + 1):
         radii.append(radii[-1] * 2)
     current, before = first, 1
     for number, radius in enumerate(radii):

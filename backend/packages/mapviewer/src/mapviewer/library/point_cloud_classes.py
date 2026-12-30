@@ -528,7 +528,7 @@ def _checked(cloud: Cloud) -> int:
     params=[
         Param(
             "field",
-            "field",
+            "text",
             "classification",
             help="Field to change, or the name of a new one",
         ),

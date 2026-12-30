@@ -453,13 +453,15 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "neighbour_distance": {"neighbours": 4},
     "convert_gps_time": {"date": "2026-05-01"},
     "point_density_raster": {"cell_size": 6},
+    "surface_model_from_points": {"cell_size": 2},
+    "intensity_image": {"cell_size": 2},
     "point_cloud_profile": {"width": 5},
     **{
         name: {"cell_size": 5}
         for name in (
             *("classify_ground_smrf", "classify_ground_pmf", "classify_ground_cloth"),
-            *("terrain_model_from_points", "surface_model_from_points"),
-            *("intensity_image", "triangulated_terrain_model", "contours_from_points"),
+            *("terrain_model_from_points", "triangulated_terrain_model"),
+            "contours_from_points",
             *("building_footprints_from_points", "thin_by_grid", "segment_trees"),
         )
     },
@@ -1213,14 +1215,18 @@ NO_EFFECT: dict[tuple[str, str], str] = {
     ("classify_ground_cloth", "terrain"): "the ground is flat",
     ("classify_ground_cloth", "steep_edges"): "the ground is flat",
     ("classify_ground_skewness", "clear_classes"): "a low point makes all ground",
-    **{
-        (tool, name): "the second cloud is the same, only at another place"
-        for tool, name in (
+    **dict.fromkeys(
+        (
             *(("align_point_clouds_icp", n) for n in ("compare", "start")),
-            ("align_point_clouds_icp", "only_shift"),
-            ("align_point_clouds_cpd", "change"),
-        )
-    },
+            *(("align_point_clouds_icp", n) for n in ("only_shift", "iterations")),
+            *(("align_point_clouds_cpd", n) for n in ("change", "outliers")),
+        ),
+        "the second cloud is the same, only at another place",
+    ),
+    ("align_point_clouds_cpd", "stiffness"): "only used to deform",
+    ("align_point_clouds_cpd", "reach"): "only used to deform",
+    ("remove_outliers", "radius"): "only used with another method",
+    ("segment_trees", "spacing"): "there is one tree",
 }
 """Settings that change nothing with the test data, and why. The tests of the tool have
 to show what they do."""

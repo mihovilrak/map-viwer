@@ -425,8 +425,7 @@ def thin_by_grid(
 
 def _from_middle(points: Numbers, cells: Numbers, size: float) -> Numbers:
     """Return how far each point is from the middle of its cell, without tiny parts."""
-    apart = ((points - (cells + 0.5) * size) ** 2).sum(axis=1)
-    return np.round(apart / size**2, 9)
+    return np.round(((points / size - cells - 0.5) ** 2).sum(axis=1), 9)
 
 
 @tools.tool(
@@ -509,7 +508,7 @@ def nearest_to_voxel_centroid(context: RunContext, cloud: File, size: float) -> 
     keys = pm.keys_of(pm.cell_numbers(points, size))
     _, inverse, counts = np.unique(keys, return_inverse=True, return_counts=True)
     means = np.column_stack([np.bincount(inverse, axis) / counts for axis in points.T])
-    apart = np.round(((points - means[inverse]) ** 2).sum(axis=1) / size**2, 9)
+    apart = np.round((((points - means[inverse]) / size) ** 2).sum(axis=1), 9)
     chosen = np.zeros(len(data), bool)
     chosen[pm.first_of_each(keys, apart)] = True
     return keep(context, data.cloud, "thinned", chosen)

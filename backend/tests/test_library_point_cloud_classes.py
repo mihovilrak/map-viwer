@@ -277,6 +277,12 @@ def test_ground_refuses(ctx: RunContext, tmp_path: Path) -> None:
     for name in ("smrf", "pmf", "cloth"):
         with pytest.raises(ToolError, match=r"cells are too many.* divide the cloud"):
             FILTERS[name](file, context=ctx)
+    wide = save_cloud(tmp_path / "w.laz", [[0, 0, 0], [900, 900, 0]])
+    for name in ("smrf", "pmf"):
+        with pytest.raises(ToolError, match="window is more than 400 cells wide"):
+            FILTERS[name](wide, window=500, context=ctx)
+        # For a small cloud, every window that covers it is the same.
+        FILTERS[name](save_cloud(tmp_path / "s.laz", step(1)), window=1e9, context=ctx)
     with pytest.raises(ToolError, match="maximum distance is below"):
         FILTERS["pmf"](file, initial_distance=5, context=ctx)
     for tool in FILTERS.values():
