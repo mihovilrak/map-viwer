@@ -579,6 +579,7 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "locate_by_measure": {"measure": 3},
     "segments_by_measure_range": {"lowest": 2, "highest": 6},
     "filter_vertices_by_m": {"lowest": 1},
+    "split_layer_by_grid": {"width": 150, "height": 130},
     "split_tracks_at_gaps": {"maximum_distance": 110},
     "detect_stops": {"distance": 300},
     "tracks_within_distance": {"distance": 80, "minimum_time": 1},
@@ -953,7 +954,10 @@ UNITS_OF_THE_LAYER: dict[str, str] = {
     "main_orientation": "squares have two directions that are as good",
     "concave_hull_of_layer": "chooses among triangles that are as good",
     **dict.fromkeys(
-        ("square_grid", "rectangular_grid", "hexagon_grid", "line_grid"),
+        (
+            *("square_grid", "rectangular_grid", "hexagon_grid", "line_grid"),
+            "split_layer_by_grid",
+        ),
         "the extent has other corners in another system",
     ),
     **dict.fromkeys(
@@ -981,6 +985,8 @@ SLOW: dict[tuple[str, str], tuple[float, float]] = {
     ("split_into_equal_areas", "area"): (200, 1e308),
     ("random_points_in_extent", "count"): (1, 10_000),
     ("rectangular_grid", "width"): (2, 1e308),
+    ("split_layer_by_grid", "width"): (2, 1e308),
+    ("split_layer_by_grid", "height"): (2, 1e308),
     ("rectangular_grid", "height"): (2, 1e308),
     ("point_grid", "width"): (2, 1e308),
     ("point_grid", "height"): (2, 1e308),

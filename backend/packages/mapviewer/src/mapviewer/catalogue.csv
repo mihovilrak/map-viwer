@@ -225,7 +225,7 @@ extract_by_geometry_type,Extract by geometry type,Vector selection and extractio
 random_extract,Random extract,Vector selection and extraction,Extract features,postgresql,random,vector,vector,new|export,2,Random sample as a layer
 random_extract_within_groups,Random extract within groups,Vector selection and extraction,Extract features,postgresql,row_number|random,vector,vector,new|export,2,Random sample per class
 split_layer_by_field,Split layer by field,Vector selection and extraction,Extract features,postgresql,CREATE TABLE AS,vector,vector+,new|export,1,One layer per value
-split_layer_by_grid,Split layer by grid,Vector selection and extraction,Extract features,postgis,ST_SquareGrid,vector,vector+,new|export,3,One layer per tile
+split_layer_by_grid,Split layer by grid,Vector selection and extraction,Extract features,postgis,ST_Intersection|ST_Intersects,vector,vector+,new|export,3,One layer per tile
 extract_first_or_last_per_group,Extract first or last per group,Vector selection and extraction,Extract features,postgresql,DISTINCT ON,vector,vector,new|export,2,One feature per group
 delete_selected_features,Delete selected features,Vector selection and extraction,Extract features,postgresql,DELETE,vector,vector,in_place,1,Removes the selection from the layer
 truncate_layer,Truncate layer,Vector selection and extraction,Extract features,postgresql,TRUNCATE,vector,vector,in_place,2,"Removes all features, keeps the fields"
@@ -234,7 +234,7 @@ append_to_layer,Append to layer,Vector selection and extraction,Combine and comp
 detect_changes,Detect changes,Vector selection and extraction,Combine and compare,postgresql,EXCEPT,vector|vector,vector,new|export,1,"Added, removed and modified features"
 update_features_from_layer,Update features from layer,Vector selection and extraction,Combine and compare,postgresql,MERGE,vector|vector,vector,in_place,2,Updates rows with matching keys
 sort_features,Sort features,Vector selection and extraction,Combine and compare,postgresql,ORDER BY,vector,vector,new|export,2,Stores features in a chosen order
-sort_features_along_hilbert_curve,Sort features along Hilbert curve,Vector selection and extraction,Combine and compare,postgresql,CLUSTER,vector,vector,in_place,3,Faster drawing and queries
+sort_features_along_hilbert_curve,Sort features along Hilbert curve,Vector selection and extraction,Combine and compare,numpy,numpy.argsort,vector,vector,new|in_place|export,3,Faster drawing and queries
 points_from_table,Points from table,Vector creation and sampling,Create layers,postgis,ST_Point|ST_Transform,table,vector,new|export,1,Points from X and Y columns
 points_from_latitude_and_longitude_text,Points from latitude and longitude text,Vector creation and sampling,Create layers,postgis,ST_FromLatLonText,table,vector,new|export,2,Points from degree-minute text
 geometry_from_wkt_column,Geometry from WKT column,Vector creation and sampling,Create layers,postgis,ST_GeomFromText,table,vector,new|export,1,Features from text geometry
