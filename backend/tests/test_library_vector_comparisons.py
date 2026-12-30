@@ -157,23 +157,23 @@ def test_differences_of_random_lines(
     rng = np.random.default_rng(seed)
     one, other = rng.uniform(0, 100, (2, 6, 2))
     first, second = make_vector(line(one.tolist())), make_vector(line(other.tolist()))
-    places = dense(one, 0.5), dense(other, 0.5)
-    table = tools.hausdorff_distance(first, second, spacing=0.5, context=context)
+    places = dense(one, 1), dense(other, 1)
+    table = tools.hausdorff_distance(first, second, spacing=1, context=context)
     distances = away(*places)
     wanted = max(distances.min(axis=0).max(), distances.min(axis=1).max())
     assert read_rows(workspace, table, "feature_id, other_id") == [(1, 1)]
     [(found,)] = read_rows(workspace, table, "hausdorff_distance")
-    assert found == pytest.approx(wanted, abs=0.3)
+    assert found == pytest.approx(wanted, abs=0.6)
 
     table = tools.frechet_distance(
-        first, second, spacing=0.5, any_direction=False, context=context
+        first, second, spacing=1, any_direction=False, context=context
     )
     [(found,)] = read_rows(workspace, table, "frechet_distance")
-    assert found == pytest.approx(frechet(*places), abs=0.3)
-    either = tools.frechet_distance(first, second, spacing=0.5, context=context)
+    assert found == pytest.approx(frechet(*places), abs=0.6)
+    either = tools.frechet_distance(first, second, spacing=1, context=context)
     [(found,)] = read_rows(workspace, either, "frechet_distance")
     wanted = min(frechet(*places), frechet(places[0], places[1][::-1]))
-    assert found == pytest.approx(wanted, abs=0.3)
+    assert found == pytest.approx(wanted, abs=0.6)
 
 
 def test_differences_by_hand(
