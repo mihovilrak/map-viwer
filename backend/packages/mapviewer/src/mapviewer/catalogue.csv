@@ -672,26 +672,26 @@ aspect,Aspect,Terrain and hydrology,Terrain,gdal,gdaldem,raster,raster,new|expor
 hillshade,Hillshade,Terrain and hydrology,Terrain,gdal,gdaldem,raster,raster,new|export,1,Shaded relief from a light source
 multidirectional_hillshade,Multidirectional hillshade,Terrain and hydrology,Terrain,gdal,gdaldem,raster,raster,new|export,1,Relief lit from several sides
 colour_relief,Colour relief,Terrain and hydrology,Terrain,gdal,gdaldem,raster,raster,new|export,1,Colours by elevation
-shaded_colour_relief,Shaded colour relief,Terrain and hydrology,Terrain,numpy,numpy.multiply,raster,raster,new|export,2,Colour relief with shading
+shaded_colour_relief,Shaded colour relief,Terrain and hydrology,Terrain,numpy,gdaldem color-relief|numpy.sqrt,raster,raster,new|export,2,Colour relief with shading
 terrain_ruggedness_index,Terrain ruggedness index,Terrain and hydrology,Terrain,gdal,gdaldem,raster,raster,new|export,1,Height difference to neighbours
 topographic_position_index,Topographic position index,Terrain and hydrology,Terrain,gdal,gdaldem,raster,raster,new|export,1,Height against the surroundings
 roughness,Roughness,Terrain and hydrology,Terrain,gdal,gdaldem,raster,raster,new|export,1,Largest height difference in a window
 contour_lines,Contour lines,Terrain and hydrology,Terrain,gdal,gdal_contour,raster,vector,new|export,1,Lines of equal height
 contour_polygons,Contour polygons,Terrain and hydrology,Terrain,gdal,gdal_contour,raster,vector,new|export,1,Bands between heights
-profile_curvature,Profile curvature,Terrain and hydrology,Terrain,numpy,numpy.gradient,raster,raster,new|export,2,Curvature along the slope
-plan_curvature,Plan curvature,Terrain and hydrology,Terrain,numpy,numpy.gradient,raster,raster,new|export,2,Curvature across the slope
-vector_ruggedness_measure,Vector ruggedness measure,Terrain and hydrology,Terrain,scipy,scipy.ndimage.uniform_filter,raster,raster,new|export,3,Ruggedness independent of slope
-topographic_position_classes,Topographic position classes,Terrain and hydrology,Terrain,scipy,scipy.ndimage.uniform_filter,raster,raster,new|export,2,"Ridges, slopes and valleys"
-geomorphons,Geomorphons,Terrain and hydrology,Terrain,numpy,numpy.arctan,raster,raster,new|export,3,Ten landform types
-northness_and_eastness,Northness and eastness,Terrain and hydrology,Terrain,numpy,numpy.cos,raster,raster,new|export,3,Aspect as two linear values
-surface_area_ratio,Surface area ratio,Terrain and hydrology,Terrain,numpy,numpy.gradient,raster,raster,new|export,3,True surface against flat area
-hypsometric_curve,Hypsometric curve,Terrain and hydrology,Terrain,numpy,numpy.cumsum,raster|vector,table,new|export,2,Area by elevation
+profile_curvature,Profile curvature,Terrain and hydrology,Terrain,numpy,numpy.where,raster,raster,new|export,2,Curvature along the slope
+plan_curvature,Plan curvature,Terrain and hydrology,Terrain,numpy,numpy.where,raster,raster,new|export,2,Curvature across the slope
+vector_ruggedness_measure,Vector ruggedness measure,Terrain and hydrology,Terrain,numpy,numpy.cumsum,raster,raster,new|export,3,Ruggedness independent of slope
+topographic_position_classes,Topographic position classes,Terrain and hydrology,Terrain,numpy,numpy.cumsum|numpy.select,raster,raster,new|export,2,"Ridges, slopes and valleys"
+geomorphons,Geomorphons,Terrain and hydrology,Terrain,numpy,numpy.fmax|numpy.fmin|numpy.arctan,raster,raster,new|export,3,Ten landform types
+northness_and_eastness,Northness and eastness,Terrain and hydrology,Terrain,numpy,numpy.hypot,raster,raster,new|export,3,Aspect as two linear values
+surface_area_ratio,Surface area ratio,Terrain and hydrology,Terrain,numpy,numpy.sqrt,raster,raster,new|export,3,True surface against flat area
+hypsometric_curve,Hypsometric curve,Terrain and hydrology,Terrain,numpy,numpy.searchsorted|numpy.bincount|numpy.cumsum,raster|vector,table,new|export,2,Area by elevation
 elevation_profile,Elevation profile,Terrain and hydrology,Terrain,scipy,scipy.ndimage.map_coordinates,vector|raster,report,report|export,1,Heights along a line as a chart
-cross_sections,Cross sections,Terrain and hydrology,Terrain,scipy,scipy.ndimage.map_coordinates,vector|raster,table,new|export,2,Heights along transects
-elevation_zones_per_polygon,Elevation zones per polygon,Terrain and hydrology,Terrain,numpy,numpy.digitize,vector|raster,table,new|export,2,Area per height class
-filter_terrain_model,Filter terrain model,Terrain and hydrology,Terrain,scipy,scipy.ndimage.minimum_filter,raster,raster,new|export,2,Removes objects by slope
+cross_sections,Cross sections,Terrain and hydrology,Terrain,numpy,numpy.interp,vector|raster,table,new|export,2,Heights along transects
+elevation_zones_per_polygon,Elevation zones per polygon,Terrain and hydrology,Terrain,numpy,numpy.searchsorted|numpy.bincount,vector|raster,table,new|export,2,Area per height class
+filter_terrain_model,Filter terrain model,Terrain and hydrology,Terrain,numpy,numpy.fmin,raster,raster,new|export,2,Removes objects by slope
 canopy_height_model,Canopy height model,Terrain and hydrology,Terrain,numpy,numpy.subtract,raster|raster,raster,new|export,1,Surface model minus terrain model
-peaks_and_pits,Peaks and pits,Terrain and hydrology,Terrain,scipy,scipy.ndimage.maximum_filter,raster,vector,new|export,2,Highest and lowest local points
+peaks_and_pits,Peaks and pits,Terrain and hydrology,Terrain,numpy,numpy.fmax|numpy.fmin|numpy.bincount,raster,vector,new|export,2,Highest and lowest local points
 slope_length_factor,Slope length factor,Terrain and hydrology,Terrain,numpy,numpy.power,raster,raster,new|export,3,LS factor for erosion models
 viewshed,Viewshed,Terrain and hydrology,Visibility and light,gdal,gdal_viewshed,vector|raster,raster,new|export,1,Area visible from a point
 cumulative_viewshed,Cumulative viewshed,Terrain and hydrology,Visibility and light,gdal,gdal_viewshed,vector|raster,raster,new|export,2,Number of points that see each pixel

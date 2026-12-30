@@ -686,6 +686,8 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "export_training_chips": {"size": 8},
     "train_nearest_neighbour_classifier": {"neighbours": 2},
     "change_detection_difference": {"limit": 0.5},
+    "peaks_and_pits": {"radius": 2, "at_edge": True},
+    "filter_terrain_model": {"slope": 8},
 }
 
 PICTURE, DRAWING = {"raster": "picture"}, {"raster": "drawing"}
@@ -820,6 +822,7 @@ INPUTS: dict[str, dict[str, str]] = {
     "raster_sampling": {"raster": "classes"},
     "band_correlation": {"raster": "four bands"},
     "fuzzy_overlay": {"rasters": "@membership"},
+    "cross_sections": {"lines": "lines"},
 }
 
 PORTS: dict[tuple[str, str], str] = {
@@ -939,6 +942,7 @@ NEEDS_OTHER_DATA: dict[tuple[str, str], str] = {
     ("import_csv_with_coordinates", "delimiter"): "the file has commas",
     ("evaluate_regression", "answer_field"): "the shared field has classes",
     ("reclassify_by_layer", "to_field"): "the ranges of the test table overlap",
+    ("peaks_and_pits", "at_edge"): "there are no peaks inside of the raster",
 }
 """Settings with choices that are refused with the test data, and why. The tests of the
 tool have to try these choices."""
