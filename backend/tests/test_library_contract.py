@@ -653,6 +653,7 @@ HARMLESS = ("z", "m", "zm", "degrees")
 """Layers that a tool has to work with, if it works with ordinary ones."""
 REFUSED = {
     ("geometry_by_expression", "degrees"): "the new coordinates are not degrees",
+    ("3d_convex_hull", "m"): "the layer has no heights",
 }
 """Harmless layers that a tool refuses all the same, and why."""
 HAVE_NAN = {

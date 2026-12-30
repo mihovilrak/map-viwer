@@ -987,17 +987,17 @@ contours_from_points,Contours from points,Point clouds,Derive,gdal,gdal_contour,
 point_cloud_profile,Point cloud profile,Point clouds,Derive,numpy,numpy.dot,point_cloud|vector,table,new|export,2,Points along a section line
 compare_point_clouds,Compare point clouds,Point clouds,Derive,scipy,scipy.spatial.cKDTree,point_cloud|point_cloud,point_cloud,new|export,2,Distance between two surveys
 building_footprints_from_points,Building footprints from points,Point clouds,Derive,postgis,ST_ConcaveHull,point_cloud,vector,new|export,3,Outlines of roof points
-extrude,Extrude,3D,Solids and surfaces,sfcgal,CG_Extrude,vector,vector,new|export,1,Polygons to blocks by height
+extrude,Extrude,3D,Solids and surfaces,numpy,numpy.cross|ST_GeomFromGeoJSON,vector,vector,new|export,1,Polygons to blocks by height
 extrude_with_roof,Extrude with roof,3D,Solids and surfaces,sfcgal,CG_ExtrudeStraightSkeleton,vector,vector,new|export,2,Building with a hipped roof
-triangulate_surface,Triangulate surface,3D,Solids and surfaces,sfcgal,CG_Tesselate,vector,vector,new|export,2,Surface as triangles
-3d_area,3D area,3D,Solids and surfaces,sfcgal,CG_3DArea,vector,vector,new|in_place|export,2,Area of sloped surfaces
-volume,Volume,3D,Solids and surfaces,sfcgal,CG_Volume,vector,vector,new|in_place|export,2,Volume of closed solids
-make_solid,Make solid,3D,Solids and surfaces,sfcgal,CG_MakeSolid,vector,vector,new|in_place|export,3,Marks a closed surface as a solid
+triangulate_surface,Triangulate surface,3D,Solids and surfaces,postgis,ST_TriangulatePolygon|numpy.cross,vector,vector,new|export,2,Surface as triangles
+3d_area,3D area,3D,Solids and surfaces,postgis,ST_TriangulatePolygon|numpy.cross,vector,vector,new|in_place|export,2,Area of sloped surfaces
+volume,Volume,3D,Solids and surfaces,numpy,numpy.cross,vector,vector,new|in_place|export,2,Volume of closed solids
+make_solid,Make solid,3D,Solids and surfaces,numpy,numpy.cross,vector,vector,new|in_place|export,3,Marks a closed surface as a solid
 3d_intersection,3D intersection,3D,Solids and surfaces,sfcgal,CG_3DIntersection,vector|vector,vector,new|export,3,Shared part of solids
 3d_difference,3D difference,3D,Solids and surfaces,sfcgal,CG_3DDifference,vector|vector,vector,new|export,3,Removes one solid from another
 3d_union,3D union,3D,Solids and surfaces,sfcgal,CG_3DUnion,vector|vector,vector,new|export,3,Joins solids
-check_planar,Check planar,3D,Solids and surfaces,sfcgal,CG_IsPlanar,vector,vector,new|in_place|export,3,Whether a surface is flat
-3d_convex_hull,3D convex hull,3D,Solids and surfaces,sfcgal,CG_3DConvexHull,vector,vector,new|export,3,Solid around 3D points
+check_planar,Check planar,3D,Solids and surfaces,numpy,numpy.linalg.svd,vector,vector,new|in_place|export,3,Whether a surface is flat
+3d_convex_hull,3D convex hull,3D,Solids and surfaces,scipy,scipy.spatial.ConvexHull,vector,vector,new|export,3,Solid around 3D points
 3d_distance,3D distance,3D,3D geometry,postgis,ST_3DDistance,vector|vector,table,new|export,2,Distance including height
 3d_shortest_line,3D shortest line,3D,3D geometry,postgis,ST_3DShortestLine,vector|vector,vector,new|export,3,Shortest connection in space
 3d_within_distance,3D within distance,3D,3D geometry,postgis,ST_3DDWithin,vector|vector,vector,new|export,3,Features close in space

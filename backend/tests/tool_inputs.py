@@ -132,6 +132,25 @@ def _path(*points: tuple[float, float]) -> str:
     return f"({', '.join(f'{X + x} {Y + y}' for x, y in points)})"
 
 
+def _pyramid(x: float, y: float, size: float, height: float, bend: float = 0) -> str:
+    """Return a solid with four corners at the bottom, one of them higher."""
+    x, y = X + x, Y + y
+    corners = [
+        (x, y, 0),
+        (x + size, y, 0),
+        (x + size, y + size, bend),
+        (x, y + size, 0),
+    ]
+    top = (x + size / 2, y + size / 2, height)
+    faces = [corners[::-1]]
+    faces += [[corners[i], corners[(i + 1) % 4], top] for i in range(4)]
+    texts = (
+        ",".join(" ".join(map(str, corner)) for corner in [*face, face[0]])
+        for face in faces
+    )
+    return f"MULTIPOLYGON Z({','.join(f'(({text}))' for text in texts)})"
+
+
 SHAPES: dict[str, list[str]] = {
     "points": [
         f"POINT{_path(p)}"
@@ -172,6 +191,10 @@ SHAPES: dict[str, list[str]] = {
     "strips": [f"POLYGON({_box(0, 20.0 * i, 300, 1 + i)})" for i in range(8)],
     "routes": [
         f"LINESTRING{_path((0, 40 * i), (100, 40 * i), (200 + i, 40 * i + 9))}"
+        for i in range(8)
+    ],
+    "solids": [
+        _pyramid(45 * i, 30 * (i % 3), 20 + 3 * i, 10 + 4 * i, 3 if i % 4 == 1 else 0)
         for i in range(8)
     ],
 }
@@ -229,6 +252,7 @@ _EMPTY = {
 }
 
 _LIKE = {
+    "solids": "polygons",
     "coverage": "polygons",
     "ring": "polygons",
     "strips": "polygons",
@@ -839,6 +863,13 @@ INPUTS: dict[str, dict[str, str]] = {
     "breach_depressions": {"heights": "hollows"},
     "height_above_nearest_drainage": {"heights": "hollows"},
     "runoff_curve_number": {"curve_numbers": "curve numbers"},
+    **{
+        tool: {"layer": "solids"}
+        for tool in (
+            *("volume", "3d_area", "make_solid", "check_planar"),
+            *("triangulate_surface", "3d_convex_hull", "export_3d_model"),
+        )
+    },
 }
 
 PORTS: dict[tuple[str, str], str] = {
