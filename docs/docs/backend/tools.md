@@ -3,7 +3,7 @@
 The tools sidebar, the API and scripts share one Python package,
 `backend/packages/mapviewer`; the model builder will use it too. It has the
 framework to define, pipe and batch tools, a list of 1,165 planned tools
-(`catalogue.csv`), and the tools themselves (`library/`). **825 of the planned
+(`catalogue.csv`), and the tools themselves (`library/`). **897 of the planned
 tools can be run**, among them 422 of the 451 most important ones (stage 1).
 
 In the app, the "Tools" button in the header or the `T` key opens a panel with the
@@ -18,12 +18,12 @@ because the app has nothing they could work on.
 
 | Category | Planned | Ready | Stage 1 | Stage 1 ready |
 | -------- | ------: | ----: | ------: | ------------: |
-| Vector geometry | 161 | 113 | 67 | 67 |
-| Vector overlay and proximity | 46 | 41 | 28 | 28 |
-| Vector selection and extraction | 29 | 27 | 17 | 17 |
-| Vector creation and sampling | 35 | 24 | 12 | 12 |
+| Vector geometry | 161 | 154 | 67 | 67 |
+| Vector overlay and proximity | 46 | 46 | 28 | 28 |
+| Vector selection and extraction | 29 | 29 | 17 | 17 |
+| Vector creation and sampling | 35 | 35 | 12 | 12 |
 | Spatial statistics | 41 | 9 | 9 | 9 |
-| Geometry checks and repair | 44 | 31 | 18 | 18 |
+| Geometry checks and repair | 44 | 44 | 18 | 18 |
 | Attribute table | 94 | 73 | 46 | 44 |
 | Table tools | 59 | 47 | 26 | 25 |
 | Raster management | 71 | 67 | 33 | 33 |
@@ -39,7 +39,7 @@ because the app has nothing they could work on.
 | Import, export and web | 48 | 24 | 24 | 24 |
 | Database | 19 | 2 | 2 | 2 |
 | Machine learning | 76 | 64 | 20 | 17 |
-| **Total** | **1,165** | **825** | **451** | **422** |
+| **Total** | **1,165** | **897** | **451** | **422** |
 
 Stage 1 is what most users need, stage 2 is regular GIS work, stage 3 is for
 specialists.
