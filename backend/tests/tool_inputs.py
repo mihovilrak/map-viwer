@@ -833,6 +833,10 @@ INPUTS: dict[str, dict[str, str]] = {
     "cross_sections": {"lines": "lines"},
     "intervisibility": {"targets": "points"},
     "visible_area_in_2d": {"points": "points", "obstacles": "polygons"},
+    "burn_streams": {"streams": "lines"},
+    "identify_sinks": {"heights": "hollows"},
+    "breach_depressions": {"heights": "hollows"},
+    "height_above_nearest_drainage": {"heights": "hollows"},
 }
 
 PORTS: dict[tuple[str, str], str] = {
@@ -1110,6 +1114,10 @@ UNITS_OF_THE_LAYER: dict[str, str] = {
     "hub_lines": "the point inside a polygon can be another one",
     "snap_to_layer": "of two corners that are as near, the other one can be used",
     "create_stationing": "0 degrees can also be 359",
+    **dict.fromkeys(
+        ("trace_downstream", "longest_flow_path"),
+        "a point is exactly between two cells",
+    ),
 }
 """Tools that measure differently in a layer in degrees, and why."""
 
@@ -1429,7 +1437,8 @@ class Data:
         """Return a raster.
 
         Args:
-            kind: ``heights``, ``four bands``, ``drawing``, ``classes``, ``picture``,
+            kind: ``heights``, ``hollows``, ``four bands``, ``drawing``, ``classes``,
+                ``picture``,
                 or ``@`` and the name of an input of the hydrology tools.
             variant: One of :data:`RASTER_VARIANTS`; an ordinary raster if empty.
             moved: Move the cells of an ordinary raster 7 m to the east.
@@ -1485,6 +1494,11 @@ class Data:
                 options["nodata"] = -9999
             case "four bands":
                 pass
+            case "hollows":
+                cells = base[None].astype("float32")
+                cells[0, 8:11, 8:12] -= 12
+                cells[0, 25, 30] -= 4
+                cells[0, 30:33, 15:18] -= 20
             case "index":
                 cells = (_surface() / 200 - 0.5)[None].astype("float32")
             case "six bands":

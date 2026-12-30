@@ -150,7 +150,7 @@ def _downstream(targets: Cells, use: Cells, tick: Callable[[float], None]) -> An
     links = np.where(use & (targets >= 0) & use[targets], targets, -1)
     waiting = np.bincount(links[links >= 0], minlength=len(targets))
     group = np.flatnonzero(use & (waiting == 0))
-    total, done = max(1, int(np.count_nonzero(use))), 0
+    total, done = int(np.count_nonzero(use)), 0
     step = 0
     while group.size:
         yield group, links[group]

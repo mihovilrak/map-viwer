@@ -706,30 +706,30 @@ solar_radiation,Solar radiation,Terrain and hydrology,Visibility and light,numpy
 hours_of_sunlight,Hours of sunlight,Terrain and hydrology,Visibility and light,numpy,numpy.fmax,raster,raster,new|export,3,Direct light on a date
 fill_sinks,Fill sinks,Terrain and hydrology,Hydrology,python,heapq,raster,raster,new|export,1,Removes pits before flow analysis
 breach_depressions,Breach depressions,Terrain and hydrology,Hydrology,python,heapq,raster,raster,new|export,2,Cuts channels through barriers
-identify_sinks,Identify sinks,Terrain and hydrology,Hydrology,scipy,scipy.ndimage.label,raster,raster,new|export,2,Pits with depth and area
+identify_sinks,Identify sinks,Terrain and hydrology,Hydrology,python,heapq|rasterio.features.shapes,raster,vector,new|export,2,"Pits as polygons with depth, area and volume"
 flow_direction_d8,Flow direction (D8),Terrain and hydrology,Hydrology,numpy,numpy.argmax,raster,raster,new|export,1,Steepest way down
 flow_direction_d_infinity,Flow direction (D-infinity),Terrain and hydrology,Hydrology,numpy,numpy.arctan2,raster,raster,new|export,3,Flow at any angle
 flow_accumulation,Flow accumulation,Terrain and hydrology,Hydrology,numpy,numpy.argsort,raster,raster,new|export,1,Upstream area of each pixel
 stream_network,Stream network,Terrain and hydrology,Hydrology,numpy,numpy.where,raster,raster,new|export,1,Streams above an accumulation limit
 stream_order_strahler,Stream order (Strahler),Terrain and hydrology,Hydrology,numpy,numpy.argsort,raster|raster,raster,new|export,1,Hierarchy of streams
-stream_order_shreve,Stream order (Shreve),Terrain and hydrology,Hydrology,numpy,numpy.argsort,raster|raster,raster,new|export,3,Streams by their sources
-stream_links,Stream links,Terrain and hydrology,Hydrology,scipy,scipy.ndimage.label,raster|raster,raster,new|export,2,A number for each stream section
+stream_order_shreve,Stream order (Shreve),Terrain and hydrology,Hydrology,numpy,numpy.add.at,raster|raster,raster,new|export,3,Streams by their sources
+stream_links,Stream links,Terrain and hydrology,Hydrology,numpy,numpy.bincount,raster|raster,raster,new|export,2,A number for each stream section
 streams_to_lines,Streams to lines,Terrain and hydrology,Hydrology,opencv,cv2.ximgproc.thinning,raster|raster,vector,new|export,1,Stream raster as lines
 watershed_from_points,Watershed from points,Terrain and hydrology,Hydrology,numpy,numpy.argsort,raster|vector,raster,new|export,1,Catchment above outlets
 basins,Basins,Terrain and hydrology,Hydrology,scipy,scipy.ndimage.label,raster,raster,new|export,1,All drainage basins
-sub_basins,Sub-basins,Terrain and hydrology,Hydrology,numpy,numpy.argsort,raster|raster,vector,new|export,2,A basin for each stream section
+sub_basins,Sub-basins,Terrain and hydrology,Hydrology,numpy,numpy.bincount|rasterio.features.shapes,raster|raster,vector,new|export,2,A basin for each stream section
 snap_pour_points,Snap pour points,Terrain and hydrology,Hydrology,scipy,scipy.ndimage.maximum_filter,vector|raster,vector,new|export,1,Moves outlets to the main flow
-flow_length,Flow length,Terrain and hydrology,Hydrology,numpy,numpy.argsort,raster,raster,new|export,2,Distance upstream or downstream
-longest_flow_path,Longest flow path,Terrain and hydrology,Hydrology,numpy,numpy.argsort,raster|vector,vector,new|export,2,Longest route to the outlet
+flow_length,Flow length,Terrain and hydrology,Hydrology,numpy,numpy.maximum.at,raster,raster,new|export,2,Distance upstream or downstream
+longest_flow_path,Longest flow path,Terrain and hydrology,Hydrology,numpy,numpy.maximum.at,raster|vector,vector,new|export,2,Longest route to the outlet
 topographic_wetness_index,Topographic wetness index,Terrain and hydrology,Hydrology,numpy,numpy.log,raster|raster,raster,new|export,1,Where water collects
 stream_power_index,Stream power index,Terrain and hydrology,Hydrology,numpy,numpy.log,raster|raster,raster,new|export,2,Erosive force of water
 sediment_transport_index,Sediment transport index,Terrain and hydrology,Hydrology,numpy,numpy.power,raster|raster,raster,new|export,3,Erosion and deposition potential
-height_above_nearest_drainage,Height above nearest drainage,Terrain and hydrology,Hydrology,numpy,numpy.argsort,raster|raster,raster,new|export,2,Height above the stream it drains to
+height_above_nearest_drainage,Height above nearest drainage,Terrain and hydrology,Hydrology,numpy,numpy.where,raster|raster|raster,raster,new|export,2,Height above the stream it drains to
 flood_extent_by_water_level,Flood extent by water level,Terrain and hydrology,Hydrology,scipy,scipy.ndimage.label,raster|vector,vector,new|export,1,Connected area below a level
 flood_depth,Flood depth,Terrain and hydrology,Hydrology,numpy,numpy.subtract,raster|raster,raster,new|export,2,Water depth over terrain
 reservoir_volume_curve,Reservoir volume curve,Terrain and hydrology,Hydrology,numpy,numpy.cumsum,raster|vector,table,new|export,2,Area and volume by level
-burn_streams,Burn streams,Terrain and hydrology,Hydrology,gdal,gdal_rasterize,raster|vector,raster,new|export,2,Lowers terrain along known streams
-trace_downstream,Trace downstream,Terrain and hydrology,Hydrology,numpy,numpy.unravel_index,raster|vector,vector,new|export,2,Path of a raindrop
+burn_streams,Burn streams,Terrain and hydrology,Hydrology,rasterio,rasterio.features.rasterize,raster|vector,raster,new|export,2,Lowers terrain along known streams
+trace_downstream,Trace downstream,Terrain and hydrology,Hydrology,numpy,numpy.divmod,raster|vector,vector,new|export,2,Path of a raindrop
 soil_loss_rusle,Soil loss (RUSLE),Terrain and hydrology,Hydrology,numpy,numpy.multiply,raster+,raster,new|export,3,Yearly erosion from five factors
 runoff_curve_number,Runoff (curve number),Terrain and hydrology,Hydrology,numpy,numpy.where,raster+,raster,new|export,3,Runoff from rain and soil cover
 inverse_distance_weighting,Inverse distance weighting,Interpolation and density,Interpolation,gdal,gdal_grid,vector,raster,new|export,1,Nearby points count more

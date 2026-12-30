@@ -371,8 +371,10 @@ def _walls(
         sql.SQL(
             "WITH area AS (SELECT ST_Buffer(ST_SetSRID(ST_MakePoint({x}, {y}), {srid}),"
             " {distance}, 32) AS circle), walls AS (SELECT ST_Intersection("
-            "CASE WHEN ST_Dimension(o.geom) = 2 THEN ST_Boundary(ST_Force2D(o.geom))"
-            " ELSE ST_Force2D(o.geom) END, area.circle) AS geom FROM {obstacles} AS o, area"
+            "CASE WHEN ST_Dimension(o.geom) = 2"
+            " THEN ST_Boundary(ST_Force2D(o.geom))"
+            " ELSE ST_Force2D(o.geom) END, area.circle) AS geom"
+            " FROM {obstacles} AS o, area"
             " WHERE ST_Dimension(o.geom) > 0 AND ST_Intersects(o.geom, area.circle)"
             " UNION ALL SELECT ST_Boundary(area.circle) FROM area),"
             " whole AS (SELECT ST_UnaryUnion(ST_CollectionExtract("
