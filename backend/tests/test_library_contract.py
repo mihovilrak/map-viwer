@@ -43,6 +43,7 @@ from mapviewer import (
     library,
     tools,
 )
+from mapviewer.library import _models
 from mapviewer.postgis import Workspace
 from mapviewer.tools import REQUIRED
 from psycopg import sql
@@ -412,6 +413,8 @@ def lab(
     temporary.mkdir()
     monkeypatch.setenv("TMPDIR", str(temporary))
     monkeypatch.chdir(temporary)
+    # Two models must not differ only because the second was trained a second later.
+    monkeypatch.setattr(_models, "now", lambda: "2026-05-01T10:20:30+00:00")
     ws = Workspace(pool, folder, timeout=30, web=data.site.rules())
     before = {path.name for path in data.folder.iterdir()}
     yield Lab(data, ws, folder)

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import dataclasses
-import datetime
 from typing import Any
 
 import numpy as np
@@ -186,7 +185,7 @@ def train_forecast_model(
         value_field,
         np.concatenate(learn_x),
         np.concatenate(learn_y),
-        created=datetime.datetime.now(tz=datetime.UTC).isoformat(timespec="seconds"),
+        created=m.now(),
     )
     tested, answers = np.concatenate(test_x), np.concatenate(test_y)
     context.progress(0.2)
