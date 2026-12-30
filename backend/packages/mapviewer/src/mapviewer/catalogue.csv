@@ -1069,16 +1069,16 @@ pie_chart,Pie chart,"Import, export and web",Reports and charts,numpy,numpy.binc
 polar_plot,Polar plot,"Import, export and web",Reports and charts,numpy,numpy.histogram,table,report,report|export,3,Values by direction
 raster_band_scatter_plot,Raster band scatter plot,"Import, export and web",Reports and charts,numpy,numpy.histogram2d,raster,report,report|export,3,Two bands against each other
 map_to_image,Map to image,"Import, export and web",Reports and charts,gdal,gdal_translate,vector+,file,export,2,Current map as a georeferenced image
-vacuum_and_analyze,Vacuum and analyze,Database,Maintenance,postgresql,VACUUM,table,table,in_place,2,Frees space and updates statistics
+vacuum_and_analyze,Vacuum and analyze,Database,Maintenance,postgresql,VACUUM|ANALYZE,table+,report,report|export,2,Frees space and updates statistics
 analyze_table,Analyze table,Database,Maintenance,postgresql,ANALYZE,table,table,in_place,2,Updates statistics for the planner
 rebuild_indexes,Rebuild indexes,Database,Maintenance,postgresql,REINDEX,table,table,in_place,2,Repairs bloated indexes
 cluster_by_index,Cluster by index,Database,Maintenance,postgresql,CLUSTER,table,table,in_place,3,Stores rows in index order
 table_size_report,Table size report,Database,Maintenance,postgresql,pg_table_size|pg_indexes_size,table+,report,report|export,1,Space used by data and indexes
-index_usage_report,Index usage report,Database,Maintenance,postgresql,pg_stat_user_indexes,table,report,report|export,3,Indexes that are not used
+index_usage_report,Index usage report,Database,Maintenance,postgresql,pg_stat_user_indexes,table+,report,report|export,3,How often the indexes of a layer are used
 explain_query,Explain query,Database,Maintenance,postgresql,EXPLAIN,table+,report,report|export,3,How a query is executed
 check_stored_geometry_types,Check stored geometry types,Database,Maintenance,postgis,ST_GeometryType,vector,report,report|export,2,Types and systems in a layer
 set_geometry_type,Set geometry type,Database,Maintenance,postgis,UpdateGeometrySRID,vector,vector,in_place,3,Fixes the registered type
-database_extensions_report,Database extensions report,Database,Maintenance,postgis,PostGIS_Full_Version,none,report,report|export,2,Versions of the server parts
+database_extensions_report,Database extensions report,Database,Maintenance,postgis,postgis_lib_version,none,report,report|export,2,Versions of the database and GDAL
 add_not_null_rule,Add not-null rule,Database,Constraints and views,postgresql,ALTER TABLE ALTER COLUMN,table,table,in_place,3,A field must have a value
 add_check_rule,Add check rule,Database,Constraints and views,postgresql,ALTER TABLE ADD CONSTRAINT,table,table,in_place,3,Values must meet a condition
 add_foreign_key,Add foreign key,Database,Constraints and views,postgresql,ALTER TABLE ADD CONSTRAINT,table|table,table,in_place,3,Links two tables
