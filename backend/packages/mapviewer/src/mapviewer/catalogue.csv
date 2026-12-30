@@ -1045,10 +1045,10 @@ export_to_gml,Export to GML,"Import, export and web",Export,ogr,ogr2ogr,vector,f
 export_to_flatgeobuf,Export to FlatGeobuf,"Import, export and web",Export,ogr,ogr2ogr,vector,file,export,2,Fast binary format
 export_to_geoparquet,Export to GeoParquet,"Import, export and web",Export,ogr,ogr2ogr,vector,file,export,2,Columns for big data
 export_to_dxf,Export to DXF,"Import, export and web",Export,ogr,ogr2ogr,vector,file,export,1,For CAD programs
-export_to_gpx,Export to GPX,"Import, export and web",Export,ogr,ogr2ogr,vector,file,export,2,For GPS devices
+export_to_gpx,Export to GPX,"Import, export and web",Export,python,xml.sax.saxutils.escape,vector,file,export,2,For GPS devices
 export_to_mapinfo,Export to MapInfo,"Import, export and web",Export,ogr,ogr2ogr,vector,file,export,3,TAB or MIF
 export_to_spatialite,Export to SpatiaLite,"Import, export and web",Export,ogr,ogr2ogr,vector,file,export,3,SQLite with geometry
-export_to_svg,Export to SVG,"Import, export and web",Export,postgis,ST_AsSVG,vector,file,export,3,Drawing for graphics programs
+export_to_svg,Export to SVG,"Import, export and web",Export,postgis,ST_AsEWKB,vector,file,export,3,Drawing for graphics programs
 export_to_csv,Export to CSV,"Import, export and web",Export,postgresql,COPY,table,file,export,1,"Attributes, with optional coordinates"
 export_to_excel,Export to Excel,"Import, export and web",Export,ogr,ogr2ogr,table,file,export,1,XLSX workbook
 export_to_opendocument,Export to OpenDocument,"Import, export and web",Export,ogr,ogr2ogr,table,file,export,3,ODS workbook
@@ -1068,7 +1068,7 @@ time_series_chart,Time series chart,"Import, export and web",Reports and charts,
 pie_chart,Pie chart,"Import, export and web",Reports and charts,numpy,numpy.bincount,table,report,report|export,3,Shares per category
 polar_plot,Polar plot,"Import, export and web",Reports and charts,numpy,numpy.histogram,table,report,report|export,3,Values by direction
 raster_band_scatter_plot,Raster band scatter plot,"Import, export and web",Reports and charts,numpy,numpy.histogram2d,raster,report,report|export,3,Two bands against each other
-map_to_image,Map to image,"Import, export and web",Reports and charts,gdal,gdal_translate,vector+,file,export,2,Current map as a georeferenced image
+map_to_image,Map to image,"Import, export and web",Reports and charts,opencv,cv2.fillPoly|cv2.polylines,vector+,file,export,2,Layers as a georeferenced image
 vacuum_and_analyze,Vacuum and analyze,Database,Maintenance,postgresql,VACUUM|ANALYZE,table+,report,report|export,2,Frees space and updates statistics
 analyze_table,Analyze table,Database,Maintenance,postgresql,ANALYZE,table,table,in_place,2,Updates statistics for the planner
 rebuild_indexes,Rebuild indexes,Database,Maintenance,postgresql,REINDEX,table,table,in_place,2,Repairs bloated indexes

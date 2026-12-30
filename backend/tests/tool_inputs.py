@@ -841,6 +841,7 @@ INPUTS: dict[str, dict[str, str]] = {
     "export_to_excel": {"rows": "points"},
     "export_to_opendocument": {"rows": "points"},
     "export_to_sql": {"rows": "points"},
+    "export_to_gpx": {"layer": "routes:m"},
     "convert_raster_format": {"raster": "picture"},
     "compress_raster": {"raster": "picture"},
     "rearrange_bands": {"raster": "four bands"},
@@ -1072,6 +1073,9 @@ tool have to try these choices."""
 NO_EFFECT: dict[tuple[str, str], str] = {
     ("fill_empty_values", "other_field"): "only used with another choice",
     ("fuzzy_match", "ignore_case"): "the texts have small letters only",
+    ("export_to_gpx", "time_field"): "only used for points",
+    ("export_to_svg", "colour_field"): "there is no field with colours",
+    ("map_to_image", "point_size"): "there are no points",
     ("find_outliers", "group_field"): "there are few values",
     ("import_dxf", "blocks"): "there are no blocks in the drawing",
     ("import_dxf", "encoding"): "there are no special letters in the drawing",

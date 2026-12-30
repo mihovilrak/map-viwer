@@ -380,7 +380,7 @@ _REFRACTION = Param(
 _EPOCH = 2440587.5
 
 
-def _zone(t: Rows, name: str) -> sql.Composable:
+def zone_of(t: Rows, name: str) -> sql.Composable:
     """Return a time zone for the query."""
     found = t.query(
         sql.SQL(
@@ -396,7 +396,7 @@ def _moment(
     t: Rows, date_field: str | None, date_and_time: str, time_zone: str
 ) -> sql.Composable:
     """Return the time of a feature in seconds since 1970."""
-    zone = _zone(t, time_zone)
+    zone = zone_of(t, time_zone)
     if date_field is not None:
         value = t.date(date_field)
         column = t.column(date_field)
