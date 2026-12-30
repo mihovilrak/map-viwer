@@ -129,8 +129,11 @@ docker compose -f infra/docker-compose.test.yml down -v
 - **Python:** 3.15, uv only (no pip/requirements.txt), ruff for lint and
   format, ty for types, Google-style docstrings (Sphinx with `-W` must pass).
   New code needs tests; tests needing PostGIS are marked `integration`
-  (testcontainers, or `TEST_DATABASE_URL`). Coverage gate: 70% backend,
+  (testcontainers, or `TEST_DATABASE_URL`). `pytest -n auto` runs them in parallel. Coverage gate: 70% backend,
   60% frontend.
+- **Tools:** every tool has tests of its results by value, of each setting and of edge
+  cases. `tests/test_library_contract.py` also runs every registered tool on difficult
+  data; special inputs and exceptions, with the reason, are in `tests/tool_inputs.py`.
 - **Frontend:** Preact, not React: hooks from `preact/hooks`, `class` and
   `onInput` work as in DOM. Strict TypeScript with TSDoc. TypeScript is pinned
   to 6.0 until typescript-eslint and TypeDoc support 7.

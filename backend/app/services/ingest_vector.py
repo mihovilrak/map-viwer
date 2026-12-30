@@ -15,7 +15,7 @@ from collections.abc import Callable
 from typing import Any
 
 from mapviewer.files import layer_argument
-from mapviewer.postgis import create_web_index, ogr_pg_target
+from mapviewer.postgis import create_web_index, fill_unknown_heights, ogr_pg_target
 from psycopg import Connection, sql
 from psycopg_pool import ConnectionPool
 
@@ -199,10 +199,31 @@ def fetch_table_metadata(
         ).fetchone()
         if row is None or not row[1]:
             raise ValueError("Dataset has no coordinate reference system")
+        _repair_heights(conn, table, str(row[0]), int(row[1]))
         create_web_index(conn, SCHEMA, table, row[1])
         bbox = table_extent(conn, table)
     type_, srid = str(row[0]), int(row[1])
     return GEOMETRY_TYPES.get(type_.upper(), type_), srid, bbox
+
+
+def _repair_heights(conn: Connection, table: str, type_: str, srid: int) -> None:
+    """Replace unknown (NaN) heights and measures, which some programs write.
+
+    PostGIS makes x and y unknown too when it transforms such points, so they would
+    be missing on the map.
+    """
+    name = sql.Identifier(SCHEMA, table)
+    if not fill_unknown_heights(conn, name):
+        logger.warning("Heights of %s are partly unknown and are left out", table)
+        # geometry_columns only marks measures ("POINTM"), not heights.
+        flat = sql.SQL("geometry({}, {})").format(
+            sql.Identifier(type_.upper().removesuffix("M")), sql.Literal(srid)
+        )
+        conn.execute(
+            sql.SQL(
+                "ALTER TABLE {} ALTER COLUMN geom TYPE {} USING ST_Force2D(geom)"
+            ).format(name, flat)
+        )
 
 
 def table_extent(conn: Connection, table: str) -> BBox | None:

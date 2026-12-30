@@ -2,18 +2,24 @@
 
 from __future__ import annotations
 
+import math
 import uuid
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from psycopg import sql
 from psycopg_pool import ConnectionPool
 
 from app.core.config import Settings
 from app.db.database import PostgresLayerRepository
 from app.db.models import LayerMetadata
 from app.services import vector_tiles
-from app.services.ingest_vector import drop_table, ingest_vector
+from app.services.ingest_vector import (
+    drop_table,
+    fetch_table_metadata,
+    ingest_vector,
+)
 from conftest import SAMPLE_DIR
 
 pytestmark = pytest.mark.integration
@@ -171,6 +177,65 @@ def test_new_layer_in_an_unknown_coordinate_system(pg_client: TestClient) -> Non
     )
     assert resp.status_code == 400
     assert "999998" in resp.json()["detail"]
+
+
+@pytest.mark.parametrize(
+    ("type_", "shapes", "expected"),
+    [
+        # The height comes from the other point of the line.
+        (
+            "LineStringZ",
+            ["LINESTRING Z (15 45 NaN, 16 46 7)"],
+            ["LINESTRING Z (15 45 7,16 46 7)"],
+        ),
+        # Nothing is known about the second point, so the layer has no heights.
+        (
+            "PointZ",
+            ["POINT Z (15 45 3)", "POINT Z (16 46 NaN)", None],
+            ["POINT(15 45)", "POINT(16 46)", None],
+        ),
+        ("PointM", ["POINT M (15 45 NaN)"], ["POINT(15 45)"]),
+        ("GeometryZ", ["POINT Z (15 45 NaN)"], ["POINT(15 45)"]),
+        ("PointZM", ["POINT ZM (15 45 1 2)"], ["POINT ZM (15 45 1 2)"]),
+    ],
+)
+def test_features_with_unknown_heights_stay_on_the_map(
+    pg_pool: ConnectionPool,
+    type_: str,
+    shapes: list[str | None],
+    expected: list[str | None],
+) -> None:
+    table = f"vec_{uuid.uuid4().hex}"
+    name = sql.Identifier("layer_data", table)
+    with pg_pool.connection() as conn:
+        conn.execute(
+            sql.SQL(
+                "CREATE TABLE {} (fid serial PRIMARY KEY, geom geometry({}, 4326))"
+            ).format(name, sql.Identifier(type_))
+        )
+        for shape in shapes:
+            conn.execute(
+                sql.SQL(
+                    "INSERT INTO {} (geom) VALUES (ST_GeomFromText(%s, 4326))"
+                ).format(name),
+                (shape,),
+            )
+    try:
+        _type, srid, bbox = fetch_table_metadata(pg_pool, table, timeout=30)
+        with pg_pool.connection() as conn:
+            rows = conn.execute(
+                sql.SQL(
+                    "SELECT ST_AsText(geom), ST_X(ST_Transform(ST_Centroid(geom), 3857))"
+                    " FROM {} ORDER BY fid"
+                ).format(name)
+            ).fetchall()
+    finally:
+        drop_table(pg_pool, table)
+    assert srid == 4326
+    assert bbox is not None
+    assert not any(math.isnan(edge) for edge in bbox)
+    assert [shape for shape, _x in rows] == expected
+    assert not any(x is not None and math.isnan(x) for _shape, x in rows)
 
 
 def test_drop_table_is_idempotent(pg_pool: ConnectionPool) -> None:
