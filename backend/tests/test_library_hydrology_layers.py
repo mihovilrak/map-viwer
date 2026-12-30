@@ -360,3 +360,105 @@ def test_watersheds_like_a_slow_version(
                 break
     np.testing.assert_array_equal(result, expected)
     assert len(np.unique(expected[~np.isnan(expected)])) == len(places)
+
+
+# --- volume
+
+
+class TestReservoir:
+    COLUMNS = "zone, level, depth, area, volume"
+
+    def box(self, west: int, north: int, east: int, south: int) -> str:
+        x1, x2 = X + 10 * west, X + 10 * east
+        y1, y2 = Y - 10 * north, Y - 10 * south
+        return f"POLYGON(({x1} {y1},{x2} {y1},{x2} {y2},{x1} {y2},{x1} {y1}))"
+
+    def test_by_hand(
+        self,
+        make: Maker,
+        make_vector: MakeVector,
+        context: RunContext,
+        workspace: Workspace,
+    ) -> None:
+        raster = make([[1, 2, 4, 9], [5, 5, 5, NAN]])
+        zones = make_vector(
+            self.box(0, 0, 3, 1), self.box(0, 1, 2, 2), self.box(2, 0, 4, 1), srid=UTM
+        )
+        result = tools.reservoir_volume_curve(
+            raster, zones, steps=2, highest_level=5, context=context
+        )
+        assert read_rows(workspace, result, self.COLUMNS) == approx(
+            [
+                (1, 1, 0, 0, 0),
+                (1, 3, 2, 200, 300),
+                (1, 5, 4, 300, 800),
+                (3, 4, 0, 0, 0),
+                (3, 4.5, 0.5, 100, 50),
+                (3, 5, 1, 100, 100),
+            ]
+        )
+        assert "Polygon 2 has no cells below the highest level" in log(context)
+        # Up to the highest point.
+        first = dataclasses.replace(zones, fids=(1,))
+        result = tools.reservoir_volume_curve(raster, first, steps=1, context=context)
+        assert read_rows(workspace, result, self.COLUMNS) == approx(
+            [(1, 1, 0, 0, 0), (1, 4, 3, 200, 500)]
+        )
+        with pytest.raises(ToolError, match="No polygon has cells below"):
+            tools.reservoir_volume_curve(
+                raster, first, highest_level=1, context=context
+            )
+
+    def test_like_a_flood(
+        self,
+        make: Maker,
+        make_vector: MakeVector,
+        context: RunContext,
+        workspace: Workspace,
+    ) -> None:
+        """A bowl has the same volume as in the tool for floods."""
+        row, column = np.indices((21, 21)) - 10
+        raster = make(np.hypot(row, column) * 0.7, "float64")
+        zones = make_vector(self.box(0, 0, 21, 21), srid=UTM)
+        result = tools.reservoir_volume_curve(
+            raster, zones, steps=1, highest_level=5.3, context=context
+        )
+        flood = tools.flood_extent_by_water_level(
+            raster, make_vector(cell(10, 10), srid=UTM), level=5.3, context=context
+        )
+        assert read_rows(workspace, result, "area, volume")[1] == pytest.approx(
+            read_rows(workspace, flood, "area, volume")[0]
+        )
+
+    def test_degrees_and_touched_cells(
+        self,
+        make: Maker,
+        make_vector: MakeVector,
+        context: RunContext,
+        workspace: Workspace,
+    ) -> None:
+        raster = make([[1, 2]], srid=4326, corner=(15, 60), size=0.001)
+        zones = make_vector(
+            "POLYGON((15 60,15.0012 60,15.0012 59.999,15 59.999,15 60))",
+            "POLYGON((15 60,15.002 60,15.002 59.999,15 59.999,15 60))",
+            srid=4326,
+        )
+        found = [
+            read_rows(
+                workspace,
+                tools.reservoir_volume_curve(
+                    raster,
+                    zones,
+                    steps=1,
+                    highest_level=2.5,
+                    all_touched=touched,
+                    context=context,
+                ),
+                "zone, area, volume",
+            )
+            for touched in (False, True)
+        ]
+        size = found[0][1][1]
+        assert size == pytest.approx(55.8 * 111.4, rel=0.01)
+        assert found[0][1] == (1, size, pytest.approx(1.5 * size))
+        assert found[1][1] == (1, 2 * size, pytest.approx(2 * size))

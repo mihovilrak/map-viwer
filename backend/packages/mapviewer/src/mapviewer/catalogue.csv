@@ -692,7 +692,7 @@ elevation_zones_per_polygon,Elevation zones per polygon,Terrain and hydrology,Te
 filter_terrain_model,Filter terrain model,Terrain and hydrology,Terrain,numpy,numpy.fmin,raster,raster,new|export,2,Removes objects by slope
 canopy_height_model,Canopy height model,Terrain and hydrology,Terrain,numpy,numpy.subtract,raster|raster,raster,new|export,1,Surface model minus terrain model
 peaks_and_pits,Peaks and pits,Terrain and hydrology,Terrain,numpy,numpy.fmax|numpy.fmin|numpy.bincount,raster,vector,new|export,2,Highest and lowest local points
-slope_length_factor,Slope length factor,Terrain and hydrology,Terrain,numpy,numpy.power,raster,raster,new|export,3,LS factor for erosion models
+slope_length_factor,Slope length factor,Terrain and hydrology,Terrain,numpy,numpy.power,raster|raster,raster,new|export,3,LS factor for erosion models
 viewshed,Viewshed,Terrain and hydrology,Visibility and light,gdal,gdal_viewshed,vector|raster,raster,new|export,1,Area visible from a point
 cumulative_viewshed,Cumulative viewshed,Terrain and hydrology,Visibility and light,gdal,gdal_viewshed,vector|raster,raster,new|export,2,Number of points that see each pixel
 line_of_sight,Line of sight,Terrain and hydrology,Visibility and light,scipy,scipy.ndimage.map_coordinates,vector|raster,vector,new|export,1,Visible and hidden parts of a line
@@ -722,16 +722,16 @@ snap_pour_points,Snap pour points,Terrain and hydrology,Hydrology,scipy,scipy.nd
 flow_length,Flow length,Terrain and hydrology,Hydrology,numpy,numpy.maximum.at,raster,raster,new|export,2,Distance upstream or downstream
 longest_flow_path,Longest flow path,Terrain and hydrology,Hydrology,numpy,numpy.maximum.at,raster|vector,vector,new|export,2,Longest route to the outlet
 topographic_wetness_index,Topographic wetness index,Terrain and hydrology,Hydrology,numpy,numpy.log,raster|raster,raster,new|export,1,Where water collects
-stream_power_index,Stream power index,Terrain and hydrology,Hydrology,numpy,numpy.log,raster|raster,raster,new|export,2,Erosive force of water
+stream_power_index,Stream power index,Terrain and hydrology,Hydrology,numpy,numpy.tan|numpy.log1p,raster|raster,raster,new|export,2,Erosive force of water
 sediment_transport_index,Sediment transport index,Terrain and hydrology,Hydrology,numpy,numpy.power,raster|raster,raster,new|export,3,Erosion and deposition potential
 height_above_nearest_drainage,Height above nearest drainage,Terrain and hydrology,Hydrology,numpy,numpy.where,raster|raster|raster,raster,new|export,2,Height above the stream it drains to
 flood_extent_by_water_level,Flood extent by water level,Terrain and hydrology,Hydrology,scipy,scipy.ndimage.label,raster|vector,vector,new|export,1,Connected area below a level
 flood_depth,Flood depth,Terrain and hydrology,Hydrology,numpy,numpy.subtract,raster|raster,raster,new|export,2,Water depth over terrain
-reservoir_volume_curve,Reservoir volume curve,Terrain and hydrology,Hydrology,numpy,numpy.cumsum,raster|vector,table,new|export,2,Area and volume by level
+reservoir_volume_curve,Reservoir volume curve,Terrain and hydrology,Hydrology,numpy,numpy.searchsorted|numpy.bincount|numpy.cumsum,raster|vector,table,new|export,2,Area and volume by level
 burn_streams,Burn streams,Terrain and hydrology,Hydrology,rasterio,rasterio.features.rasterize,raster|vector,raster,new|export,2,Lowers terrain along known streams
 trace_downstream,Trace downstream,Terrain and hydrology,Hydrology,numpy,numpy.divmod,raster|vector,vector,new|export,2,Path of a raindrop
-soil_loss_rusle,Soil loss (RUSLE),Terrain and hydrology,Hydrology,numpy,numpy.multiply,raster+,raster,new|export,3,Yearly erosion from five factors
-runoff_curve_number,Runoff (curve number),Terrain and hydrology,Hydrology,numpy,numpy.where,raster+,raster,new|export,3,Runoff from rain and soil cover
+soil_loss_rusle,Soil loss (RUSLE),Terrain and hydrology,Hydrology,numpy,numpy.multiply,raster|raster|raster|raster|raster,raster,new|export,3,Yearly erosion from five factors
+runoff_curve_number,Runoff (curve number),Terrain and hydrology,Hydrology,numpy,numpy.where,raster|raster,raster,new|export,3,Runoff from rain and soil cover
 inverse_distance_weighting,Inverse distance weighting,Interpolation and density,Interpolation,gdal,gdal_grid,vector,raster,new|export,1,Nearby points count more
 idw_with_search_radius,IDW with search radius,Interpolation and density,Interpolation,gdal,gdal_grid,vector,raster,new|export,1,Uses only nearest points
 nearest_neighbour_interpolation,Nearest neighbour interpolation,Interpolation and density,Interpolation,gdal,gdal_grid,vector,raster,new|export,1,Value of the closest point

@@ -696,6 +696,7 @@ SETTINGS: dict[str, dict[str, Any]] = {
         "end_date": "2026-02-20",
         "minutes": 60,
     },
+    "flood_depth": {"level": 160},
 }
 
 PICTURE, DRAWING = {"raster": "picture"}, {"raster": "drawing"}
@@ -837,6 +838,7 @@ INPUTS: dict[str, dict[str, str]] = {
     "identify_sinks": {"heights": "hollows"},
     "breach_depressions": {"heights": "hollows"},
     "height_above_nearest_drainage": {"heights": "hollows"},
+    "runoff_curve_number": {"curve_numbers": "curve numbers"},
 }
 
 PORTS: dict[tuple[str, str], str] = {
@@ -1081,6 +1083,20 @@ NO_EFFECT: dict[tuple[str, str], str] = {
     ("split_raster_by_polygons", "name_field"): "it changes only the names",
     ("clean_near_black_collar", "colour"): "the picture has no border",
     ("attach_colour_table", "blend"): "it changes only the colours",
+    **dict.fromkeys(
+        (
+            *(
+                ("soil_loss_rusle", name)
+                for name in (
+                    *("rainfall_value", "soil_value"),
+                    *("cover_value", "practice_value"),
+                )
+            ),
+            ("runoff_curve_number", "rain_value"),
+            ("flood_depth", "level"),
+        ),
+        "there is a raster instead",
+    ),
 }
 """Settings that change nothing with the test data, and why. The tests of the tool have
 to show what they do."""
@@ -1437,8 +1453,8 @@ class Data:
         """Return a raster.
 
         Args:
-            kind: ``heights``, ``hollows``, ``four bands``, ``drawing``, ``classes``,
-                ``picture``,
+            kind: ``heights``, ``hollows``, ``curve numbers``, ``four bands``,
+                ``drawing``, ``classes``, ``picture``,
                 or ``@`` and the name of an input of the hydrology tools.
             variant: One of :data:`RASTER_VARIANTS`; an ordinary raster if empty.
             moved: Move the cells of an ordinary raster 7 m to the east.
@@ -1494,6 +1510,8 @@ class Data:
                 options["nodata"] = -9999
             case "four bands":
                 pass
+            case "curve numbers":
+                cells = (base / 2.1)[None].astype("float32")
             case "hollows":
                 cells = base[None].astype("float32")
                 cells[0, 8:11, 8:12] -= 12
