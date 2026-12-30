@@ -487,7 +487,7 @@ def _positions(
     "sun_position",
     "Sun position",
     inputs=[LAYER],
-    outputs=[Port("result", "vector")],
+    outputs=[Port("result", "vector", follows="layer")],
     params=[_DATE_FIELD, _TIME, _ZONE, _REFRACTION],
 )
 def sun_position(
@@ -516,7 +516,7 @@ def sun_position(
     "moon_position",
     "Moon position",
     inputs=[LAYER],
-    outputs=[Port("result", "vector")],
+    outputs=[Port("result", "vector", follows="layer")],
     params=[_DATE_FIELD, _TIME, _ZONE, _REFRACTION],
 )
 def moon_position(
