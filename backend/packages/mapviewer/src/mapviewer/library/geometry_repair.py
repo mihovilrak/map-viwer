@@ -21,7 +21,7 @@ POLYGONS = Port("layer", "vector", help="Polygons")
 LINES = Port("layer", "vector", help="Lines")
 
 
-def _changed(
+def with_shapes(
     ws: Workspace,
     context: RunContext,
     layer: Vector,
@@ -96,7 +96,7 @@ def fix_geometries(context: RunContext, layer: Vector, method: str) -> Vector:
         if method == "linework"
         else "'method=structure keepcollapsed=false'"
     )
-    return _changed(
+    return with_shapes(
         ws,
         context,
         layer,
@@ -123,7 +123,7 @@ def make_lines_simple(context: RunContext, layer: Vector) -> Vector:
     r.require(layer, r.LINES, what="layer")
     crossing = _count(ws, layer, "NOT ST_IsSimple(a.geom)")
     context.log(f"{crossing} lines cross themselves")
-    return _changed(
+    return with_shapes(
         ws,
         context,
         layer,
@@ -155,7 +155,7 @@ def force_right_hand_rule(context: RunContext, layer: Vector) -> Vector:
     """
     ws = Workspace.of(context)
     r.require(layer, r.POLYGONS, what="layer")
-    return _changed(ws, context, layer, sql.SQL("ST_ForceRHR(a.geom)"), "oriented")
+    return with_shapes(ws, context, layer, sql.SQL("ST_ForceRHR(a.geom)"), "oriented")
 
 
 # --- features
@@ -176,7 +176,7 @@ def delete_duplicate_geometries(context: RunContext, layer: Vector) -> Vector:
     """
     ws = Workspace.of(context)
     checked = r.aligned(ws, context, layer, layer.srid, valid=True)
-    result = _changed(
+    result = with_shapes(
         ws,
         context,
         layer,
@@ -257,7 +257,7 @@ def fill_gaps(context: RunContext, layer: Vector, maximum_area: float | None) ->
         srid=layer.srid,
     )
     context.log(f"{r.count(ws, found)} gaps filled")
-    return _changed(
+    return with_shapes(
         ws,
         context,
         layer,
@@ -300,7 +300,7 @@ def snap_line_ends_together(
     ws = Workspace.of(context)
     parts = line_parts(ws, context, layer)
     if not r.count(ws, parts):
-        return _changed(ws, context, layer, sql.SQL("a.geom"), "snapped")
+        return with_shapes(ws, context, layer, sql.SQL("a.geom"), "snapped")
     metric = ws.metric_srid(layer)
     # Each line gets the new place of its first and its last vertex.
     moved = ws.create_vector(
@@ -338,7 +338,7 @@ def snap_line_ends_together(
         ).format(ws.relation(moved), ws.relation(parts)),
     )[0][0]
     context.log(f"{changed} lines changed")
-    return _changed(
+    return with_shapes(
         ws,
         context,
         layer,
@@ -409,7 +409,9 @@ def dissolve_pseudo_nodes(context: RunContext, layer: Vector, fields: str) -> Ve
 # --- coverages
 
 
-def _coverage(ws: Workspace, context: RunContext, layer: Vector) -> tuple[Vector, int]:
+def valid_coverage(
+    ws: Workspace, context: RunContext, layer: Vector
+) -> tuple[Vector, int]:
     """Return valid polygons, and the system to measure them in, in metres."""
     layer = r.aligned(ws, context, layer, layer.srid, valid=True, only=r.POLYGONS)
     if not r.count(ws, layer):
@@ -417,7 +419,7 @@ def _coverage(ws: Workspace, context: RunContext, layer: Vector) -> tuple[Vector
     return layer, ws.metric_srid(layer)
 
 
-def _require_coverage(ws: Workspace, layer: Vector) -> None:
+def require_coverage(ws: Workspace, layer: Vector) -> None:
     """Raise if neighbours overlap or have different vertices."""
     bad = r.fetch(
         ws,
@@ -473,7 +475,7 @@ def clean_coverage(
     snapped together. Polygons that are covered by others can disappear.
     """
     ws = Workspace.of(context)
-    layer, metric = _coverage(ws, context, layer)
+    layer, metric = valid_coverage(ws, context, layer)
     version = r.fetch(ws, sql.SQL("SELECT postgis_geos_version()"))[0][0]
     numbers = [int(n) for n in version.split("-")[0].split(".")[:2]]
     if numbers < [3, 14]:
@@ -481,7 +483,7 @@ def clean_coverage(
             f"This tool needs GEOS 3.14 in the database; it has {version}. Use"
             ' "Delete overlaps" and "Fill gaps" instead'
         )
-    return _changed(
+    return with_shapes(
         ws,
         context,
         layer,
@@ -532,9 +534,9 @@ def simplify_coverage(
     The borders have to match first: use "Clean coverage" if they do not.
     """
     ws = Workspace.of(context)
-    layer, metric = _coverage(ws, context, layer)
-    _require_coverage(ws, layer)
-    return _changed(
+    layer, metric = valid_coverage(ws, context, layer)
+    require_coverage(ws, layer)
+    return with_shapes(
         ws,
         context,
         layer,
@@ -580,7 +582,7 @@ def dissolve_coverage(context: RunContext, layer: Vector, fields: str) -> Vector
     names = r.field_names(fields)
     keys = [r.comparable(ws.column(layer, n), identifier("a", n)) for n in names]
     layer = r.aligned(ws, context, layer, layer.srid, valid=True, only=r.POLYGONS)
-    _require_coverage(ws, layer)
+    require_coverage(ws, layer)
     return ws.create_vector(
         sql.SQL("SELECT ST_CoverageUnion(a.geom) AS geom {} FROM {} AS a {}").format(
             r.new_columns(dict(zip(names, keys, strict=True)), []),

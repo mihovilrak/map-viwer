@@ -371,7 +371,7 @@ def line_parts(ws: Workspace, context: RunContext, layer: Vector) -> Vector:
     )
 
 
-def _ends(ws: Workspace, parts: Vector) -> sql.Composable:
+def line_ends(ws: Workspace, parts: Vector) -> sql.Composable:
     """Return a query for both ends of each open line, from :func:`line_parts`."""
     line = sql.SQL("ST_GeometryN(p.geom, 1)")
     return sql.SQL(
@@ -381,7 +381,7 @@ def _ends(ws: Workspace, parts: Vector) -> sql.Composable:
     ).format(ws.relation(parts), line, line)
 
 
-def _touching(
+def touching(
     space: r.Space, near: Vector, ws: Workspace, distance: float
 ) -> sql.Composable:
     """Return a condition: another line is within a distance of the end ``e``."""
@@ -421,7 +421,7 @@ def check_dangling_line_ends(
         sql.SQL(
             "SELECT e.feature_id, e.which || ' of the line touches nothing' AS problem,"
             " e.geom FROM {} AS e WHERE NOT {}"
-        ).format(_ends(ws, parts), _touching(space, near, ws, tolerance)),
+        ).format(line_ends(ws, parts), touching(space, near, ws, tolerance)),
         layer.srid,
         f"{layer.name} dangling ends",
     )
@@ -462,7 +462,7 @@ def check_undershoots(
             " o._near_distance AS gap, e.geom FROM {ends} AS e"
             " CROSS JOIN LATERAL {nearest} AS o WHERE NOT {touching}"
         ).format(
-            ends=_ends(ws, parts),
+            ends=line_ends(ws, parts),
             nearest=space.nearest(
                 ws,
                 near,
@@ -470,7 +470,7 @@ def check_undershoots(
                 maximum=distance,
                 exclude=sql.SQL("o.fid = e.fid"),
             ),
-            touching=_touching(space, near, ws, tolerance),
+            touching=touching(space, near, ws, tolerance),
         ),
         layer.srid,
         f"{layer.name} undershoots",
@@ -499,7 +499,7 @@ def check_pseudo_nodes(context: RunContext, layer: Vector) -> Vector:
             " HAVING count(*) = 2 AND count(DISTINCT e.fid) = 2) AS s"
             " WHERE (SELECT count(*) FROM {} AS o WHERE ST_Intersects(o.geom, s.geom))"
             " = 2"
-        ).format(_ends(ws, parts), ws.relation(parts)),
+        ).format(line_ends(ws, parts), ws.relation(parts)),
         layer.srid,
         f"{layer.name} pseudo nodes",
     )

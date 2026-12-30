@@ -320,7 +320,7 @@ check_duplicate_vertices,Check duplicate vertices,Geometry checks and repair,Che
 check_dangling_line_ends,Check dangling line ends,Geometry checks and repair,Check,postgis,ST_EndPoint|ST_DWithin,vector,vector,new|export,1,Line ends that touch nothing
 check_pseudo_nodes,Check pseudo nodes,Geometry checks and repair,Check,postgis,ST_EndPoint|ST_StartPoint,vector,vector,new|export,2,Nodes joining only two lines
 check_undershoots,Check undershoots,Geometry checks and repair,Check,postgis,ST_DWithin|ST_Touches,vector,vector,new|export,2,Line ends that nearly touch
-check_overshoots,Check overshoots,Geometry checks and repair,Check,postgis,ST_Crosses|ST_LineLocatePoint,vector,vector,new|export,2,Short line ends past a crossing
+check_overshoots,Check overshoots,Geometry checks and repair,Check,postgis,ST_LineLocatePoint|ST_DWithin,vector,vector,new|export,2,Short line ends past a crossing
 check_line_crossings_without_node,Check line crossings without node,Geometry checks and repair,Check,postgis,ST_Crosses,vector,vector,new|export,2,Lines that cross without a vertex
 check_sliver_polygons,Check sliver polygons,Geometry checks and repair,Check,postgis,ST_Area|ST_Perimeter,vector,vector,new|export,1,"Long, thin polygons"
 check_small_polygons,Check small polygons,Geometry checks and repair,Check,postgis,ST_Area,vector,vector,new|export,1,Polygons below an area
@@ -343,9 +343,9 @@ delete_duplicate_geometries,Delete duplicate geometries,Geometry checks and repa
 delete_overlaps,Delete overlaps,Geometry checks and repair,Repair,postgis,ST_Difference,vector,vector,new|in_place|export,2,Removes overlap from one of the features
 fill_gaps,Fill gaps,Geometry checks and repair,Repair,postgis,ST_Union|ST_DumpRings,vector,vector,new|in_place|export,2,Adds gaps to a neighbour
 remove_spikes,Remove spikes,Geometry checks and repair,Repair,postgis,ST_Angle|ST_RemovePoint,vector,vector,new|in_place|export,2,Removes narrow spikes
-delete_short_line_ends,Delete short line ends,Geometry checks and repair,Repair,postgis,ST_Length|ST_EndPoint,vector,vector,new|in_place|export,2,Removes dangles below a length
-extend_to_nearest_line,Extend to nearest line,Geometry checks and repair,Repair,postgis,ST_LineExtend|ST_DWithin,vector,vector,new|in_place|export,2,Closes undershoots
-trim_overshoots,Trim overshoots,Geometry checks and repair,Repair,postgis,ST_LineSubstring,vector,vector,new|in_place|export,2,Cuts ends past a crossing
+delete_short_line_ends,Delete short line ends,Geometry checks and repair,Repair,postgis,ST_Length|ST_DWithin,vector,vector,new|in_place|export,2,Removes dangles below a length
+extend_to_nearest_line,Extend to nearest line,Geometry checks and repair,Repair,postgis,ST_Azimuth|ST_AddPoint,vector,vector,new|in_place|export,2,Closes undershoots
+trim_overshoots,Trim overshoots,Geometry checks and repair,Repair,postgis,ST_LineLocatePoint|ST_LineSubstring,vector,vector,new|in_place|export,2,Cuts ends past a crossing
 snap_line_ends_together,Snap line ends together,Geometry checks and repair,Repair,postgis,ST_Snap|ST_ClusterWithinWin,vector,vector,new|in_place|export,1,Closes small gaps in networks
 dissolve_pseudo_nodes,Dissolve pseudo nodes,Geometry checks and repair,Repair,postgis,ST_LineMerge,vector,vector,new|export,2,Joins lines at two-way nodes
 add_missing_border_vertices,Add missing border vertices,Geometry checks and repair,Repair,postgis,ST_Snap,vector,vector,new|in_place|export,2,Adds vertices shared by neighbours
