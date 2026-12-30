@@ -12,15 +12,19 @@ from __future__ import annotations
 
 import os
 import shutil
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, cast
+from urllib.parse import urlsplit
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 from mapviewer import RunContext, Table, Vector
 from mapviewer.postgis import Workspace
 from psycopg import sql
+from psycopg.conninfo import conninfo_to_dict
 from psycopg_pool import ConnectionPool
 
 from app import main
@@ -161,14 +165,37 @@ def _migrate(url: str) -> None:
     command.upgrade(cfg, "head")
 
 
+@contextmanager
+def _own_database(url: str) -> Generator[str]:
+    """Give each process of ``pytest -n`` a database of its own.
+
+    Tests check that nothing is left behind, so they cannot share one. Containers are
+    started for each process anyway.
+    """
+    worker = os.environ.get("PYTEST_XDIST_WORKER")
+    if worker is None:
+        yield url
+        return
+    name = f"{conninfo_to_dict(url)['dbname']}_{worker}"
+    drop = sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(
+        sql.Identifier(name)
+    )
+    with psycopg.connect(url, autocommit=True) as conn:
+        conn.execute(drop)
+        conn.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
+        yield urlsplit(url)._replace(path=f"/{name}").geturl()
+        conn.execute(drop)
+
+
 @pytest.fixture(scope="session")
 def postgis_url() -> Iterator[str]:
     """Yield a migrated PostGIS URL (``TEST_DATABASE_URL`` or a container)."""
     if not HAS_GDAL:
         pytest.skip("GDAL CLI tools not found")
     if external := os.environ.get("TEST_DATABASE_URL"):
-        _migrate(external)
-        yield external
+        with _own_database(external) as url:
+            _migrate(url)
+            yield url
         return
     try:
         from testcontainers.community.postgres import PostgresContainer

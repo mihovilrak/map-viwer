@@ -37,7 +37,7 @@ IMAGE = Port("image", "raster", help="Image with all needed bands")
 RESULT = Port("result", "raster")
 
 
-def _band(name: str, what: str, landsat: int, sentinel: str) -> Param:
+def band_param(name: str, what: str, landsat: int, sentinel: str) -> Param:
     return Param(
         name,
         "integer",
@@ -47,12 +47,12 @@ def _band(name: str, what: str, landsat: int, sentinel: str) -> Param:
     )
 
 
-BLUE = _band("blue", "blue", 2, "B2")
-GREEN = _band("green", "green", 3, "B3")
-RED = _band("red", "red", 4, "B4")
-NIR = _band("near_infrared", "near infrared", 5, "B8")
-SWIR = _band("shortwave_infrared", "shortwave infrared", 6, "B11")
-SWIR2 = _band("shortwave_infrared", "second shortwave infrared", 7, "B12")
+BLUE = band_param("blue", "blue", 2, "B2")
+GREEN = band_param("green", "green", 3, "B3")
+RED = band_param("red", "red", 4, "B4")
+NIR = band_param("near_infrared", "near infrared", 5, "B8")
+SWIR = band_param("shortwave_infrared", "shortwave infrared", 6, "B11")
+SWIR2 = band_param("shortwave_infrared", "second shortwave infrared", 7, "B12")
 SCALE = Param(
     "scale",
     "number",
@@ -61,6 +61,10 @@ SCALE = Param(
     help="Divide the values by this to get reflectance from 0 to 1: 10000 for"
     " Sentinel-2, 1 if they are reflectance already",
 )
+
+
+INDEX = Layout()
+"""Decimal numbers, as most indices are."""
 
 
 def ratio(first: Cells, second: Cells) -> Cells:
@@ -85,13 +89,14 @@ def soil_adjusted(red: Cells, nir: Cells, soil: float) -> Cells:
         return np.where(below == 0, np.nan, (nir - red) / below * (1 + soil))
 
 
-def _index(
+def index_of(
     context: RunContext,
     image: Raster,
     bands: Sequence[int],
     name: str,
     function: Callable[..., Cells],
     scale: float | None = None,
+    layout: Layout = INDEX,
 ) -> Raster:
     """Calculate an index from some bands of an image.
 
@@ -102,6 +107,7 @@ def _index(
         name: Name of the index.
         function: Gets the cells of each band.
         scale: Divide the bands by this; ``None`` if the index does not need it.
+        layout: How the result is stored.
     """
     ws = Workspace.of(context)
     if len(set(bands)) < len(bands):
@@ -120,9 +126,7 @@ def _index(
                 total += sum(c.size for c in cells)
             return function(*cells)
 
-        result = write(
-            ws, context, reader.grid, Layout(), part, name=named(image, name)
-        )
+        result = write(ws, context, reader.grid, layout, part, name=named(image, name))
     if high > 0.01 * total:
         context.log(
             f"{high:,} values are above 2 after dividing by the scale. Reflectance goes"
@@ -147,7 +151,7 @@ def ndvi(context: RunContext, image: Raster, red: int, near_infrared: int) -> Ra
     empty. The scale of the values does not matter, but both bands need the same one,
     without an offset.
     """
-    return _index(context, image, [near_infrared, red], "NDVI", ratio)
+    return index_of(context, image, [near_infrared, red], "NDVI", ratio)
 
 
 @tools.tool(
@@ -171,7 +175,7 @@ def evi(
     where vegetation is dense and NDVI does not. The bands must be reflectance from 0
     to 1, so set the scale. Clouds and snow give meaningless values.
     """
-    return _index(context, image, [blue, red, near_infrared], "EVI", enhanced, scale)
+    return index_of(context, image, [blue, red, near_infrared], "EVI", enhanced, scale)
 
 
 @tools.tool(
@@ -207,7 +211,7 @@ def savi(
     much soil is visible between plants. The bands must be reflectance from 0 to 1, so
     set the scale.
     """
-    return _index(
+    return index_of(
         context,
         image,
         [red, near_infrared],
@@ -231,7 +235,7 @@ def ndwi(context: RunContext, image: Raster, green: int, near_infrared: int) -> 
     Buildings can be above 0 as well: use MNDWI in towns. For moisture in plants use
     NDMI.
     """
-    return _index(context, image, [green, near_infrared], "NDWI", ratio)
+    return index_of(context, image, [green, near_infrared], "NDWI", ratio)
 
 
 @tools.tool(
@@ -249,7 +253,7 @@ def mndwi(
     (green - SWIR) / (green + SWIR), from -1 to 1. Open water is mostly above 0,
     buildings are below.
     """
-    return _index(context, image, [green, shortwave_infrared], "MNDWI", ratio)
+    return index_of(context, image, [green, shortwave_infrared], "MNDWI", ratio)
 
 
 @tools.tool(
@@ -267,7 +271,7 @@ def ndmi(
     (NIR - SWIR) / (NIR + SWIR), from -1 to 1. High values mean that plants hold much
     water, low ones dry or missing vegetation.
     """
-    return _index(context, image, [near_infrared, shortwave_infrared], "NDMI", ratio)
+    return index_of(context, image, [near_infrared, shortwave_infrared], "NDMI", ratio)
 
 
 @tools.tool(
@@ -285,7 +289,7 @@ def ndbi(
     (SWIR - NIR) / (SWIR + NIR), from -1 to 1. Buildings and roads are mostly above 0,
     but so is dry bare soil.
     """
-    return _index(context, image, [shortwave_infrared, near_infrared], "NDBI", ratio)
+    return index_of(context, image, [shortwave_infrared, near_infrared], "NDBI", ratio)
 
 
 @tools.tool(
@@ -304,7 +308,7 @@ def nbr(
     have low values. Compare images from before and after a fire with "dNBR burn
     severity".
     """
-    return _index(context, image, [near_infrared, shortwave_infrared], "NBR", ratio)
+    return index_of(context, image, [near_infrared, shortwave_infrared], "NBR", ratio)
 
 
 @tools.tool(
@@ -325,7 +329,7 @@ def custom_normalized_difference(
     The result goes from -1 to 1 if the bands have no negative values. Cells where the
     sum is 0 become empty.
     """
-    return _index(
+    return index_of(
         context, image, [first_band, second_band], "normalized difference", ratio
     )
 

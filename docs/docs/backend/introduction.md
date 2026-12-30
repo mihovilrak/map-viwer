@@ -45,6 +45,7 @@ uv run ruff check . && uv run ruff format --check .
 uv run ty check
 uv run pytest -m "not integration"   # fast unit tests
 uv run pytest                        # + integration tests (needs Docker)
+uv run pytest -n auto                # the same on all processors
 ```
 
 Integration tests start a PostGIS container with testcontainers. Set

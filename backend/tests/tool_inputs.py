@@ -540,6 +540,54 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "ndbi": {"shortwave_infrared": 1, "near_infrared": 2},
     "nbr": {"near_infrared": 1, "shortwave_infrared": 2},
     "custom_normalized_difference": {"first_band": 1, "second_band": 2},
+    "evi2": {"red": 1, "near_infrared": 2},
+    "msavi2": {"red": 1, "near_infrared": 2, "scale": 1000},
+    "osavi": {"red": 1, "near_infrared": 2, "scale": 1000},
+    "gndvi": {"green": 1, "near_infrared": 2},
+    "ndre": {"red_edge": 1, "near_infrared": 2},
+    "arvi": {"blue": 1, "red": 2, "near_infrared": 3},
+    "vari": {"red": 1, "green": 2, "blue": 3},
+    "excess_green": {"red": 1, "green": 2, "blue": 3},
+    "gli": {"red": 1, "green": 2, "blue": 3},
+    "dvi": {"red": 1, "near_infrared": 2},
+    "ratio_vegetation_index": {"red": 1, "near_infrared": 2},
+    "cigreen": {"green": 1, "near_infrared": 2},
+    "cirededge": {"red_edge": 1, "near_infrared": 2},
+    "lai_from_evi": {"blue": 1, "red": 2, "near_infrared": 3, "scale": 200},
+    "fractional_vegetation_cover": {"red": 2, "near_infrared": 1},
+    "awei": {
+        **{"blue": 1, "green": 2, "near_infrared": 3, "shortwave_infrared": 4},
+        "second_shortwave_infrared": 5,
+    },
+    "msi": {"near_infrared": 1, "shortwave_infrared": 2},
+    "ndsi": {
+        **{"green": 1, "near_infrared": 2, "shortwave_infrared": 3},
+        **{"result": "snow", "limit": 0.1, "scale": 1000},
+    },
+    "ndti": {"red": 1, "green": 2},
+    "ndci": {"red": 1, "red_edge": 2},
+    "bsi": {"blue": 1, "red": 2, "near_infrared": 3, "shortwave_infrared": 4},
+    "urban_index": {"near_infrared": 1, "shortwave_infrared": 2},
+    "iron_oxide_ratio": {"blue": 1, "red": 2},
+    "clay_minerals_ratio": {
+        **{"shortwave_infrared": 1, "second_shortwave_infrared": 2},
+    },
+    "bai": {"red": 1, "near_infrared": 2, "scale": 1000},
+    "best_pixel_composite": {"red": 1, "near_infrared": 2},
+    "minimum_distance_classification": {"most_distance": 30},
+    "spectral_angle_mapper": {"most_degrees": 10},
+    "neural_network_classification": {"layers": "5", "iterations": 20},
+    "regression_from_samples": {"trees": 5},
+    "object_based_classification": {"size": 4},
+    "tasseled_cap": {
+        **{"blue": 1, "green": 2, "red": 3, "near_infrared": 4},
+        **{"shortwave_infrared": 5, "second_shortwave_infrared": 6, "scale": 1000},
+    },
+    "spectral_unmixing": {"material_field": "{grp}"},
+    "change_vector_analysis": {"least": 1},
+    "change_detection_pca": {"result": "classes"},
+    "brightness_temperature": {"gain": 0.05},
+    "land_surface_temperature": {"unit": "kelvin"},
     "dnbr_burn_severity": {"near_infrared": 1, "shortwave_infrared": 2},
     "join_by_field": NAMES,
     "join_by_several_fields": {"fields": "{name:q}"},
@@ -728,8 +776,16 @@ INPUTS: dict[str, dict[str, str]] = {
     "import_raster_file": {"file": "heights.tif"},
     # Bands that say the same cannot be used, so the images must not be equal.
     "maximum_likelihood_classification": {"images": "picture+heights"},
+    "mahalanobis_classification": {"images": "picture+heights"},
     "augment_training_chips": {"file": "chips.zip"},
     "cluster_large_rasters": {"raster": "four bands"},
+    "awei": {"image": "six bands"},
+    "tasseled_cap": {"image": "six bands"},
+    "minimum_noise_fraction": {"image": "picture"},
+    "independent_components": {"image": "picture"},
+    "spectral_unmixing": {"images": "picture+heights"},
+    "best_pixel_composite": {"images": "four bands"},
+    "land_surface_temperature": {"temperature": "heights", "ndvi": "index"},
     "export_training_chips": {"image": "picture"},
     "combine_classifiers": {"models": "classifiers"},
     "compare_models": {"models": "classifiers"},
@@ -852,10 +908,21 @@ BANDS_OF_AN_IMAGE: dict[str | tuple[str, str], str] = {
     "raster_histogram": "the number of the band is in the result",
     "pansharpening": "the band is that of the second raster",
     "change_detection_difference": "the band is that of both rasters",
+    "pansharpening_ihs": "the band is that of the second raster",
     "fill_mask_holes": "there are no holes",
     **dict.fromkeys(
         ("unique_values_report", "raster_surface_volume", "landscape_diversity"),
         "the other band has the same values",
+    ),
+    **dict.fromkeys(
+        (
+            ("canopy_height_model", "ground_band"),
+            ("topographic_correction", "heights_band"),
+            ("raster_difference", "subtract_band"),
+            ("phase_correlation_shift", "second_band"),
+            ("displacement_field", "second_band"),
+        ),
+        "with several bands, GDAL also fills empty cells that touch others",
     ),
 }
 """Tools for which a raster with one band cannot give the same result, and why."""
@@ -1404,6 +1471,10 @@ class Data:
                 options["nodata"] = -9999
             case "four bands":
                 pass
+            case "index":
+                cells = (_surface() / 200 - 0.5)[None].astype("float32")
+            case "six bands":
+                cells = np.concatenate([cells, cells[:2, ::-1, ::-1]])
             case "drawing" | "piece":
                 cells = _drawing()[None]
                 if kind == "piece":

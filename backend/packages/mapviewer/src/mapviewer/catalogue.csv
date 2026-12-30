@@ -828,71 +828,71 @@ low_pass_filter,Low-pass filter,Image processing,Texture and frequency,scipy,sci
 high_pass_filter,High-pass filter,Image processing,Texture and frequency,scipy,scipy.fft.rfft2|scipy.fft.irfft2,raster,raster,new|export,3,Keeps fine detail
 ndvi,NDVI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,1,"Green vegetation, from red and near infrared"
 evi,EVI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,1,Vegetation in dense canopy
-evi2,EVI2,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,2,EVI without a blue band
+evi2,EVI2,Remote sensing,Vegetation indices,numpy,numpy.divide,raster,raster,new|export,2,EVI without a blue band
 savi,SAVI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,1,Vegetation over bright soil
-msavi2,MSAVI2,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,2,Soil correction without a setting
-osavi,OSAVI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,3,SAVI with a fixed soil factor
-gndvi,GNDVI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,2,"Chlorophyll, from green and near infrared"
-ndre,NDRE,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,2,"Crop condition, from red edge"
-arvi,ARVI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,3,Vegetation corrected for haze
-vari,VARI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,2,Vegetation from a plain RGB image
-excess_green,Excess green,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,2,Plants in RGB drone images
-gli,GLI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,3,Green leaf index from RGB
-dvi,DVI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,3,Simple infrared minus red
-ratio_vegetation_index,Ratio vegetation index,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,3,Infrared divided by red
-cigreen,CIgreen,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,3,Chlorophyll content from green
-cirededge,CIrededge,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,3,Chlorophyll content from red edge
-lai_from_evi,LAI from EVI,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,3,Estimated leaf area
-fractional_vegetation_cover,Fractional vegetation cover,Remote sensing,Vegetation indices,numexpr,numexpr.evaluate,raster,raster,new|export,2,Share of ground covered
+msavi2,MSAVI2,Remote sensing,Vegetation indices,numpy,numpy.divide,raster,raster,new|export,2,Soil correction without a setting
+osavi,OSAVI,Remote sensing,Vegetation indices,numpy,numpy.divide,raster,raster,new|export,3,SAVI with a fixed soil factor
+gndvi,GNDVI,Remote sensing,Vegetation indices,numpy,numpy.divide,raster,raster,new|export,2,"Chlorophyll, from green and near infrared"
+ndre,NDRE,Remote sensing,Vegetation indices,numpy,numpy.divide,raster,raster,new|export,2,"Crop condition, from red edge"
+arvi,ARVI,Remote sensing,Vegetation indices,numpy,numpy.divide,raster,raster,new|export,3,Vegetation corrected for haze
+vari,VARI,Remote sensing,Vegetation indices,numpy,numpy.divide,raster,raster,new|export,2,Vegetation from a plain RGB image
+excess_green,Excess green,Remote sensing,Vegetation indices,numpy,numpy.divide,raster,raster,new|export,2,Plants in RGB drone images
+gli,GLI,Remote sensing,Vegetation indices,numpy,numpy.divide,raster,raster,new|export,3,Green leaf index from RGB
+dvi,DVI,Remote sensing,Vegetation indices,numpy,numpy.subtract,raster,raster,new|export,3,Simple infrared minus red
+ratio_vegetation_index,Ratio vegetation index,Remote sensing,Vegetation indices,numpy,numpy.divide,raster,raster,new|export,3,Infrared divided by red
+cigreen,CIgreen,Remote sensing,Vegetation indices,numpy,numpy.divide,raster,raster,new|export,3,Chlorophyll content from green
+cirededge,CIrededge,Remote sensing,Vegetation indices,numpy,numpy.divide,raster,raster,new|export,3,Chlorophyll content from red edge
+lai_from_evi,LAI from EVI,Remote sensing,Vegetation indices,numpy,numpy.divide,raster,raster,new|export,3,Estimated leaf area
+fractional_vegetation_cover,Fractional vegetation cover,Remote sensing,Vegetation indices,numpy,numpy.divide,raster,raster,new|export,2,Share of ground covered
 ndwi,NDWI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,1,"Open water, from green and near infrared"
 mndwi,MNDWI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,1,Open water in built-up areas
-awei,AWEI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,3,Water without shadows
+awei,AWEI,Remote sensing,"Water, soil, snow and built-up indices",numpy,numpy.divide,raster,raster,new|export,3,Water without shadows
 ndmi,NDMI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,1,Moisture in vegetation
-msi,MSI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,3,Water stress of plants
-ndsi,NDSI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,2,Snow cover
-ndti,NDTI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,3,Turbid water
-ndci,NDCI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,3,Algae in water
+msi,MSI,Remote sensing,"Water, soil, snow and built-up indices",numpy,numpy.divide,raster,raster,new|export,3,Water stress of plants
+ndsi,NDSI,Remote sensing,"Water, soil, snow and built-up indices",numpy,numpy.divide,raster,raster,new|export,2,Snow cover
+ndti,NDTI,Remote sensing,"Water, soil, snow and built-up indices",numpy,numpy.divide,raster,raster,new|export,3,Turbid water
+ndci,NDCI,Remote sensing,"Water, soil, snow and built-up indices",numpy,numpy.divide,raster,raster,new|export,3,Algae in water
 ndbi,NDBI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,1,Built-up areas
-bsi,BSI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,2,Bare soil
-urban_index,Urban index,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,3,Dense urban areas
-iron_oxide_ratio,Iron oxide ratio,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,3,Iron-rich surfaces
-clay_minerals_ratio,Clay minerals ratio,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,3,Clay-rich surfaces
+bsi,BSI,Remote sensing,"Water, soil, snow and built-up indices",numpy,numpy.divide,raster,raster,new|export,2,Bare soil
+urban_index,Urban index,Remote sensing,"Water, soil, snow and built-up indices",numpy,numpy.divide,raster,raster,new|export,3,Dense urban areas
+iron_oxide_ratio,Iron oxide ratio,Remote sensing,"Water, soil, snow and built-up indices",numpy,numpy.divide,raster,raster,new|export,3,Iron-rich surfaces
+clay_minerals_ratio,Clay minerals ratio,Remote sensing,"Water, soil, snow and built-up indices",numpy,numpy.divide,raster,raster,new|export,3,Clay-rich surfaces
 nbr,NBR,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,1,Burned areas
 dnbr_burn_severity,dNBR burn severity,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster|raster,raster,new|export,1,Burn change with severity classes
-bai,BAI,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,3,Charcoal signal after fire
+bai,BAI,Remote sensing,"Water, soil, snow and built-up indices",numpy,numpy.divide,raster,raster,new|export,3,Charcoal signal after fire
 custom_normalized_difference,Custom normalized difference,Remote sensing,"Water, soil, snow and built-up indices",numexpr,numexpr.evaluate,raster,raster,new|export,1,Index from any two bands
 digital_numbers_to_reflectance,Digital numbers to reflectance,Remote sensing,Correction and composites,numpy,numpy.multiply,raster,raster,new|export,1,"Applies gain, offset and sun angle"
-dark_object_subtraction,Dark object subtraction,Remote sensing,Correction and composites,numpy,numpy.nanpercentile,raster,raster,new|export,2,Simple haze correction
-brightness_temperature,Brightness temperature,Remote sensing,Correction and composites,numpy,numpy.log,raster,raster,new|export,2,Temperature from a thermal band
-land_surface_temperature,Land surface temperature,Remote sensing,Correction and composites,numpy,numpy.log,raster+,raster,new|export,2,Temperature corrected for emissivity
+dark_object_subtraction,Dark object subtraction,Remote sensing,Correction and composites,numpy,numpy.partition,raster,raster,new|export,2,Simple haze correction
+brightness_temperature,Brightness temperature,Remote sensing,Correction and composites,numpy,numpy.log1p,raster,raster,new|export,2,Temperature from a thermal band
+land_surface_temperature,Land surface temperature,Remote sensing,Correction and composites,numpy,numpy.log,raster|raster,raster,new|export,2,Temperature corrected for emissivity
 topographic_correction,Topographic correction,Remote sensing,Correction and composites,numpy,numpy.cos,raster|raster,raster,new|export,3,Reduces shading on slopes
 cloud_mask_from_quality_band,Cloud mask from quality band,Remote sensing,Correction and composites,numpy,numpy.bitwise_and,raster|raster,raster,new|export,1,Hides clouds and shadows
 median_composite,Median composite,Remote sensing,Correction and composites,numpy,numpy.nanmedian,raster+,raster,new|export,1,Cloud-free image from several dates
-best_pixel_composite,Best pixel composite,Remote sensing,Correction and composites,numpy,numpy.nanargmax,raster+,raster,new|export,2,Highest NDVI from each date
+best_pixel_composite,Best pixel composite,Remote sensing,Correction and composites,numpy,numpy.where,raster+,raster,new|export,2,Highest NDVI from each date
 band_composite,Band composite,Remote sensing,Correction and composites,gdal,gdalbuildvrt,raster+,raster,new|export,1,True or false colour image
 pansharpening,Pansharpening,Remote sensing,Correction and composites,gdal,gdal_pansharpen,raster|raster,raster,new|export,1,Sharper colour with a panchromatic band
-pansharpening_ihs,Pansharpening (IHS),Remote sensing,Correction and composites,opencv,cv2.cvtColor,raster|raster,raster,new|export,3,Sharpening by intensity
+pansharpening_ihs,Pansharpening (IHS),Remote sensing,Correction and composites,numpy,numpy.add,raster|raster,raster,new|export,3,Sharpening by intensity
 radar_to_decibels,Radar to decibels,Remote sensing,Correction and composites,numpy,numpy.log10,raster,raster,new|export,2,Logarithmic backscatter
 principal_components,Principal components,Remote sensing,Transform and classify,numpy,numpy.linalg.eigh,raster,raster,new|export,1,Few bands with most information
-minimum_noise_fraction,Minimum noise fraction,Remote sensing,Transform and classify,scipy,scipy.linalg.eigh,raster,raster,new|export,3,Orders bands by noise
-independent_components,Independent components,Remote sensing,Transform and classify,numpy,numpy.linalg.svd,raster,raster,new|export,3,Separates mixed signals
+minimum_noise_fraction,Minimum noise fraction,Remote sensing,Transform and classify,numpy,numpy.linalg.eigh,raster,raster,new|export,3,Orders bands by noise
+independent_components,Independent components,Remote sensing,Transform and classify,sklearn,sklearn.decomposition.FastICA,raster,raster,new|export,3,Separates mixed signals
 tasseled_cap,Tasseled cap,Remote sensing,Transform and classify,numpy,numpy.tensordot,raster,raster,new|export,2,"Brightness, greenness and wetness"
 unsupervised_classification,Unsupervised classification,Remote sensing,Transform and classify,sklearn,sklearn.cluster.KMeans,raster,raster,new|export,1,K-means classes
-training_signatures,Training signatures,Remote sensing,Transform and classify,numpy,numpy.cov,raster|vector,table,new|export,2,Class statistics from samples
+training_signatures,Training signatures,Remote sensing,Transform and classify,numpy,numpy.cov,raster+|vector,table,new|export,2,Class statistics from samples
 maximum_likelihood_classification,Maximum likelihood classification,Remote sensing,Transform and classify,numpy,numpy.linalg.cholesky,raster+|vector,raster,new|export,1,Classes by probability
-minimum_distance_classification,Minimum distance classification,Remote sensing,Transform and classify,scipy,scipy.spatial.distance.cdist,raster|vector,raster,new|export,2,Closest class average
-mahalanobis_classification,Mahalanobis classification,Remote sensing,Transform and classify,scipy,scipy.spatial.distance.cdist,raster|vector,raster,new|export,3,Distance scaled by spread
-spectral_angle_mapper,Spectral angle mapper,Remote sensing,Transform and classify,numpy,numpy.arccos,raster|vector,raster,new|export,2,Classes by spectral shape
+minimum_distance_classification,Minimum distance classification,Remote sensing,Transform and classify,numpy,numpy.linalg.norm,raster+|vector,raster,new|export,2,Closest class average
+mahalanobis_classification,Mahalanobis classification,Remote sensing,Transform and classify,numpy,numpy.linalg.cholesky,raster+|vector,raster,new|export,3,Distance scaled by spread
+spectral_angle_mapper,Spectral angle mapper,Remote sensing,Transform and classify,numpy,numpy.arctan2,raster+|vector,raster,new|export,2,Classes by spectral shape
 random_forest_classification,Random forest classification,Remote sensing,Transform and classify,sklearn,sklearn.ensemble.RandomForestClassifier,raster+|vector,raster,new|export,1,Many decision trees
-support_vector_classification,Support vector classification,Remote sensing,Transform and classify,sklearn,sklearn.svm.SVC,raster|vector,raster,new|export,2,Best separating margin
-k_nearest_classification,K nearest classification,Remote sensing,Transform and classify,sklearn,sklearn.neighbors.KNeighborsClassifier,raster|vector,raster,new|export,2,Vote of similar samples
-neural_network_classification,Neural network classification,Remote sensing,Transform and classify,sklearn,sklearn.neural_network.MLPClassifier,raster|vector,raster,new|export,3,Small neural network
-object_based_classification,Object-based classification,Remote sensing,Transform and classify,opencv,cv2.ximgproc.createSuperpixelSLIC,raster|vector,vector,new|export,2,Classes for segments
-spectral_unmixing,Spectral unmixing,Remote sensing,Transform and classify,scipy,scipy.optimize.nnls,raster|vector,raster,new|export,3,Share of each material per pixel
+support_vector_classification,Support vector classification,Remote sensing,Transform and classify,sklearn,sklearn.svm.SVC,raster+|vector,raster,new|export,2,Best separating margin
+k_nearest_classification,K nearest classification,Remote sensing,Transform and classify,sklearn,sklearn.neighbors.KNeighborsClassifier,raster+|vector,raster,new|export,2,Vote of similar samples
+neural_network_classification,Neural network classification,Remote sensing,Transform and classify,sklearn,sklearn.neural_network.MLPClassifier,raster+|vector,raster,new|export,3,Small neural network
+object_based_classification,Object-based classification,Remote sensing,Transform and classify,opencv,cv2.ximgproc.createSuperpixelSLIC|sklearn.ensemble.RandomForestClassifier,raster|vector,vector,new|export,2,Classes for segments
+spectral_unmixing,Spectral unmixing,Remote sensing,Transform and classify,numpy,numpy.linalg.pinv,raster+|vector,raster,new|export,3,Share of each material per pixel
 change_detection_difference,Change detection (difference),Remote sensing,Transform and classify,numpy,numpy.subtract,raster|raster,raster,new|export,1,Changed pixels by a limit
 change_vector_analysis,Change vector analysis,Remote sensing,Transform and classify,numpy,numpy.arctan2,raster|raster,raster,new|export,3,Size and direction of change
-change_detection_pca,Change detection (PCA),Remote sensing,Transform and classify,numpy,numpy.linalg.eigh,raster|raster,raster,new|export,3,Change from principal components
-regression_from_samples,Regression from samples,Remote sensing,Transform and classify,sklearn,sklearn.ensemble.RandomForestRegressor,raster|vector,raster,new|export,3,Predicts a continuous value
+change_detection_pca,Change detection (PCA),Remote sensing,Transform and classify,numpy,numpy.linalg.norm,raster|raster,raster,new|export,3,Change from principal components
+regression_from_samples,Regression from samples,Remote sensing,Transform and classify,sklearn,sklearn.ensemble.RandomForestRegressor,raster+|vector,raster,new|export,3,Predicts a continuous value
 build_network,Build network,Network analysis,Routing,scipy,scipy.spatial.KDTree|ST_DWithin,vector,vector+,new|export,1,Nodes and edges with costs
 shortest_path_between_points,Shortest path between points,Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector,vector,new|export,1,Fastest or shortest route through points in order
 shortest_path_from_layer_to_point,Shortest path from layer to point,Network analysis,Routing,scipy,scipy.sparse.csgraph.dijkstra,vector|vector|vector,vector,new|export,1,Routes to one destination

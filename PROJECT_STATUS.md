@@ -51,7 +51,7 @@ Last updated: 2026-12-29 (v0.2.0, unreleased).
 - [x] Tools sidebar with categories and search, and a dialog with settings, log and
       help. Results are saved as a new layer, replace the input, or are exported.
 - [x] API to run tools, batches and pipelines, with progress, log and cancelling.
-- [x] 778 GIS and table tools (422 of the 451 in stage 1): vector geometry, overlay,
+- [x] 825 GIS and table tools (422 of the 451 in stage 1): vector geometry, overlay,
       selection, geometry checks, attributes, tables, charts, rasters, terrain,
       hydrology, spectral indices, interpolation, kriging, density, image processing,
       networks, spatial statistics, projections, import (files, WFS, OGC API) and
