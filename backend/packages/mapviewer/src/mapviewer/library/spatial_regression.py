@@ -292,19 +292,35 @@ def ordinary_least_squares(
 
 
 def _with_fields(
-    t: Rows, fids: Sequence[int], columns: dict[str, Numbers], name: str
+    t: Rows,
+    fids: Sequence[int],
+    columns: dict[str, Numbers],
+    name: str,
+    whole: Sequence[str] = (),
 ) -> Any:
-    """Copy the rows with new number fields; NaN is stored as empty."""
+    """Copy the rows with new number fields; NaN is stored as empty.
+
+    Args:
+        t: The rows.
+        fids: Ids of the rows with values.
+        columns: Values by the name of the field.
+        name: Put after the name of the rows.
+        whole: Fields with whole numbers.
+    """
     if len(columns) > MAX_NEW_FIELDS:
         raise ToolError(f"There would be more than {MAX_NEW_FIELDS} new fields")
     fields: list[Field] = []
     taken: set[str] = set()
     for column in columns:
-        fields.append((unique_name(column, taken), "double precision"))
+        kind = "integer" if column in whole else "double precision"
+        fields.append((unique_name(column, taken), kind))
         taken.add(fields[-1][0])
     values = [
-        [v if math.isfinite(v) else None for v in column.tolist()]
-        for column in columns.values()
+        [
+            None if not math.isfinite(v) else int(v) if title in whole else v
+            for v in column.tolist()
+        ]
+        for title, column in columns.items()
     ]
     return add_fields(
         t.ws,

@@ -374,6 +374,10 @@ FIELDS: dict[str, str] = {
     "width_field": "length",
     "height_field": "length",
     "amount_field": "whole",
+    "origin_field": "whole",
+    "destination_field": "whole",
+    "customers_field": "whole",
+    "store_field": "whole",
     "count_field": "whole",
     "label_field": "grp",
     "text_field": "name",
@@ -739,6 +743,9 @@ SETTINGS: dict[str, dict[str, Any]] = {
     "ordinary_least_squares": {"field": "{whole}", "fields": "{num:q}"},
     "geographically_weighted_regression": {"field": "{whole}", "fields": "{num:q}"},
     "principal_components_of_fields": {"fields": "{num:q}, {whole:q}"},
+    "location_quotient": {"field": "{whole}", "total_field": "{id}"},
+    "diversity_index": {"fields": "{whole:q}, {id:q}"},
+    "weighted_overlay_of_fields": {"weights": "{whole:q}=2; {num:q}=-1"},
 }
 
 PICTURE, DRAWING = {"raster": "picture"}, {"raster": "drawing"}
@@ -894,6 +901,7 @@ INPUTS: dict[str, dict[str, str]] = {
     "3d_line_interpolation": {"layer": "lines"},
     "linear_directional_mean": {"layer": "lines"},
     "directional_histogram": {"layer": "lines"},
+    "huff_model": {"customers": "polygons", "stores": "points"},
 }
 
 PORTS: dict[tuple[str, str], str] = {

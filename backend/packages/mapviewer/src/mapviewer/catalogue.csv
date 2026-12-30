@@ -306,11 +306,11 @@ geographically_weighted_regression,Geographically weighted regression,Spatial st
 trend_surface,Trend surface,Spatial statistics,Relationships and models,numpy,numpy.linalg.lstsq,vector,raster,new|export,2,Polynomial surface through values
 correlation_matrix,Correlation matrix,Spatial statistics,Relationships and models,postgresql,corr|rank,table,table,new|export,1,Correlation between numeric fields
 principal_components_of_fields,Principal components of fields,Spatial statistics,Relationships and models,numpy,numpy.linalg.eigh,table,table,new|in_place|export,2,Fewer fields with most of the variation
-location_quotient,Location quotient,Spatial statistics,Relationships and models,postgresql,sum,vector,vector,new|in_place|export,3,Local share against the overall share
-diversity_index,Diversity index,Spatial statistics,Relationships and models,scipy,scipy.stats.entropy,vector,vector,new|in_place|export,3,Shannon or Simpson diversity
-gravity_model,Gravity model,Spatial statistics,Relationships and models,numpy,numpy.exp,vector|vector,table,new|export,3,Expected flow between places
-huff_model,Huff model,Spatial statistics,Relationships and models,numpy,numpy.power,vector|vector,vector,new|export,3,Share of customers per store
-weighted_overlay_of_fields,Weighted overlay of fields,Spatial statistics,Relationships and models,numpy,numpy.average,vector,vector,new|in_place|export,2,Suitability score from several fields
+location_quotient,Location quotient,Spatial statistics,Relationships and models,numpy,numpy.sum,table,table,new|in_place|export,3,Local share against the overall share
+diversity_index,Diversity index,Spatial statistics,Relationships and models,numpy,numpy.log,table,table,new|in_place|export,3,Shannon or Simpson diversity
+gravity_model,Gravity model,Spatial statistics,Relationships and models,numpy,ST_Distance|numpy.exp,vector|vector,table,new|export,3,Expected flow between places
+huff_model,Huff model,Spatial statistics,Relationships and models,numpy,ST_Distance|numpy.exp,vector|vector,vector,new|export,3,Share of customers per store
+weighted_overlay_of_fields,Weighted overlay of fields,Spatial statistics,Relationships and models,numpy,numpy.matmul,table,table,new|in_place|export,2,Suitability score from several fields
 check_validity,Check validity,Geometry checks and repair,Check,postgis,ST_IsValidDetail,vector,vector,new|export,1,Invalid features with reason and place
 check_self_intersections,Check self-intersections,Geometry checks and repair,Check,postgis,ST_IsSimpleDetail,vector,vector,new|export,1,Lines and rings that cross themselves
 check_overlaps,Check overlaps,Geometry checks and repair,Check,postgis,ST_Overlaps|ST_Intersection,vector,vector,new|export,1,Areas covered by more than one polygon
